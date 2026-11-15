@@ -27,11 +27,36 @@ describe('formatKbachCSS', () => {
     const map = new Map([['bg-surface', [{ rule: '.bg-surface { background-color: rgb(var(--kb-color-surface)) }', order: 0 }]]]);
     const modeAware = { ...theme(), colors: { surface: { light: '#ffffff', dark: '#000000' }, brand: '#ff6b35' } };
     const css = formatKbachCSS(map, modeAware);
-    expect(css).toContain(':root {\n  --kb-color-surface: 255,255,255;\n}');
+    // the light value in the one :root, with --kb-dark-mode
+    expect(css).toContain(':root {\n  --kb-dark-mode: attribute;\n  --kb-color-surface: 255,255,255;\n}');
     expect(css).toContain('[data-theme="dark"] {\n  --kb-color-surface: 0,0,0;\n}');
     expect(formatKbachCSS(map, { ...modeAware, darkMode: 'class' })).toContain('.dark {\n  --kb-color-surface: 0,0,0;\n}');
     // a plain color gets no mode variable
     expect(css).not.toContain('--kb-color-brand');
+  });
+
+  it('writes one :root, not a second one for the mode-aware colors', () => {
+    // regression: through @kbach/react 1.0.0-beta.30 the light values had a :root of their own
+    const map = new Map([
+      ['bg-surface', [{ rule: '.bg-surface { background-color: rgb(var(--kb-color-surface)) }', order: 0 }]],
+      ['p-4', [{ rule: '.p-4 { padding: 16px }', order: 0 }]],
+    ]);
+    const css = formatKbachCSS(map, { ...theme(), spacing: { '4': 16 }, colors: { surface: { light: '#ffffff', dark: '#000000' } } });
+    expect(css.match(/^:root \{/gm)).toHaveLength(1);
+    expect(css).toContain('--spacing-4: 16px;\n  --kb-color-surface: 255,255,255;\n}');
+  });
+
+  it('writes only the mode-aware colors the rules use', () => {
+    // regression: every mode-aware color in the theme was written, used or not
+    const map = new Map([['bg-surface', [{ rule: '.bg-surface { background-color: rgb(var(--kb-color-surface)) }', order: 0 }]]]);
+    const colors = { surface: { light: '#ffffff', dark: '#000000' }, card: { light: '#eeeeee', dark: '#111111' } };
+    const css = formatKbachCSS(map, { ...theme(), colors });
+    expect(css).toContain('--kb-color-surface: 255,255,255;');
+    expect(css).not.toContain('--kb-color-card');
+    // none used: no variables and no dark block at all
+    const plain = formatKbachCSS(new Map([['flex', [{ rule: '.flex { display: flex }', order: 0 }]]]), { ...theme(), colors });
+    expect(plain).not.toContain('--kb-color-');
+    expect(plain).not.toContain('[data-theme="dark"] {');
   });
 
   it('writes no mode-aware variables when the theme has none', () => {

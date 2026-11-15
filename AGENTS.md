@@ -185,7 +185,8 @@ may itself be a reference (`'gray-2'`, `'brand/30'`); `@kbach/react`
 merge still skips the per-color pair form. In `@kbach/react`'s static CSS
 (Vite/PostCSS) and in `@kbach/browser`, a mode-aware hex color compiles to
 `rgb(var(--kb-color-<name>))` on the class as written, and the variable is
-defined for both modes; releases up to `@kbach/react` 1.0.0-beta.28
+defined for both modes (`@kbach/react` 1.0.0-beta.31+ writes only the
+colors the page's classes use, in kbach.css's one `:root`); releases up to `@kbach/react` 1.0.0-beta.28
 expanded it into per-mode classes instead, so a plain `className` got no
 style. On native it resolves to the concrete side for the current scheme
 at render time.

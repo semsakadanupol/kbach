@@ -91,11 +91,16 @@ write `className="..."` normally.
 
 Mode-aware colors (`surface: { light, dark }`, built in or from
 `kbach.config.js`) compile to `rgb(var(--kb-color-<name>))` against the
-class as written (`.bg-surface`), and kbach.css defines each variable on
-`:root` plus under the dark-mode selector. `staticCss/engine.ts` gets this
-by handing the engine `withColorVariables(theme)` (colorVariables.ts);
-`format.ts` writes the variables with `colorVariablesCss(theme)`, the same
-text `ensureColorVariablesInjected` injects at runtime. `kb()` uses the
+class as written (`.bg-surface`). `staticCss/engine.ts` gets this by
+handing the engine `withColorVariables(theme)` (colorVariables.ts).
+`format.ts` writes the light values in kbach.css's one `:root` (with
+`--kb-dark-mode` and the extracted `--color-*`/`--spacing-*`) and the dark
+ones under the dark-mode selector after it, via `colorVariableParts(theme,
+used)`: only the colors the rules reference (`var(--kb-color-<name>)`).
+Up to 1.0.0-beta.30 it wrote every mode-aware color in the theme, used or
+not, in a second `:root` of its own. Pruning is safe because `kb()` and
+`useColors()` inject the full set at runtime (`ensureColorVariablesInjected`,
+`colorVariablesCss(theme)`). `kb()` uses the
 same variable form (kb.ts `refreshEngineTheme`, 1.0.0-beta.29+) and
 injects the variables, so `kb('bg-surface')` returns `bg-surface`
 unchanged; only a mode-aware color whose values aren't hex still comes

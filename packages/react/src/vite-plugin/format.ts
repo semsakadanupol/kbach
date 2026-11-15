@@ -4,7 +4,7 @@ import { buildColorVarMap, buildSpacingVarMap, applyVarMap } from './cssVars';
 import { mergeResponsiveMediaBlocks } from './mediaMerge';
 import { prettifyCSS } from './prettify';
 import { buildResetCSS } from '../reset';
-import { colorVariablesCss } from '../colorVariables';
+import { colorVariableParts } from '../colorVariables';
 
 // Exported so vite-plugin/index.ts's auto-detection (findMainCSSFile) can
 // recognize an existing marked file without duplicating these literals.
@@ -56,13 +56,18 @@ export function formatKbachCSS(tokenRules: Map<string, RuleEntry[]>, theme: Them
   // quoted string, since every valid DarkModeStrategy value ('attribute'/
   // 'class'/'media') already is one — no quote-stripping needed to read it
   // back.
+  // Mode-aware colors resolve to rgb(var(--kb-color-<name>)) (see
+  // staticCss/engine.ts): the light values go in the same :root (one block,
+  // not a second one), the dark ones under the dark-mode selector after it.
+  // Only the colors the rules use; before @kbach/react 1.0.0-beta.31 every
+  // mode-aware color in the theme was written, in a :root of its own.
+  const usedColors = new Set([...text.matchAll(/var\(--kb-color-([\w-]+)\)/g)].map((m) => m[1]!));
+  const colorVars = colorVariableParts(theme, usedColors);
   lines.push('', ':root {', `  --kb-dark-mode: ${theme.darkMode};`);
   for (const [varName, val] of declarations) lines.push(`  ${varName}: ${val};`);
+  for (const decl of colorVars.light) lines.push(`  ${decl}`);
   lines.push('}');
-  // Mode-aware colors resolve to rgb(var(--kb-color-<name>)) (see
-  // staticCss/engine.ts), so their light and dark values are defined here.
-  const colorVars = colorVariablesCss(theme);
-  if (colorVars) lines.push('', prettifyCSS(colorVars));
+  if (colorVars.dark) lines.push('', prettifyCSS(colorVars.dark));
   lines.push('', prettifyCSS(text));
 
   return lines.join('\n');

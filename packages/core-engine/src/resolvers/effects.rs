@@ -639,6 +639,11 @@ mod tests {
             resolve(&parse_class("animate-[wiggle_1s_ease-in-out_infinite]"), &t),
             Some(vec![decl("animation", "wiggle 1s ease-in-out infinite")]),
         );
+        // animate-(<custom-property>) is shorthand for animate-[var(<custom-property>)]
+        assert_eq!(
+            resolve(&parse_class("animate-(--my-animation)"), &t),
+            Some(vec![decl("animation", "var(--my-animation)")]),
+        );
     }
 
     #[test]

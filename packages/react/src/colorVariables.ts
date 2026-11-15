@@ -30,12 +30,15 @@ function wrapDarkDecls(strategy: DarkModeStrategy, decls: string): string {
   }
 }
 
-/** Each mode-aware hex color's channels for light and dark, as `--kb-color-<name>` declarations. */
-function modeAwareDecls(theme: ThemeConfig): { light: string[]; dark: string[] } {
+/**
+ * Each mode-aware hex color's channels for light and dark, as
+ * `--kb-color-<name>` declarations: every one, or only the names in `used`.
+ */
+function modeAwareDecls(theme: ThemeConfig, used?: Set<string>): { light: string[]; dark: string[] } {
   const light: string[] = [];
   const dark: string[] = [];
   for (const [name, value] of Object.entries(theme.colors)) {
-    if (typeof value === 'string') continue;
+    if (typeof value === 'string' || (used && !used.has(name))) continue;
     const l = parseHexRgb(value.light);
     const d = parseHexRgb(value.dark);
     if (!l || !d) continue;
@@ -56,6 +59,19 @@ export function colorVariablesCss(theme: ThemeConfig): string {
   const { light, dark } = modeAwareDecls(theme);
   if (light.length === 0) return '';
   return `:root { ${light.join(' ')} }\n${wrapDarkDecls(theme.darkMode, dark.join(' '))}`;
+}
+
+/**
+ * For kbach.css: the light `--kb-color-<name>` declarations, to go in its
+ * one `:root` with the other variables, and the dark ones wrapped in the
+ * theme's dark-mode selector (empty when there are none). Only the colors in
+ * `used`, the ones its rules reference: `kb()` and `useColors()` inject every
+ * one at runtime themselves (`ensureColorVariablesInjected`), so a color no
+ * class uses needs nothing in the static file.
+ */
+export function colorVariableParts(theme: ThemeConfig, used: Set<string>): { light: string[]; dark: string } {
+  const { light, dark } = modeAwareDecls(theme, used);
+  return { light, dark: dark.length ? wrapDarkDecls(theme.darkMode, dark.join(' ')) : '' };
 }
 
 /**

@@ -193,6 +193,15 @@ also unavailable in Expo Go (no full-vocabulary resolver to check against).
 This is also exactly what iOS gets in every build type (§3) — the coverage
 gap isn't Expo-Go-specific, it's "whatever the JS-fallback engine covers."
 
+Measured 2026-11-17 against every class in the docs' reference tables
+(1,048), the JS fallback matches the Rust engine except: the `object-*`
+classes (no `objectFit`), the small container sizes `3xs`/`2xs`/`xs` on
+`w-`/`min-w-`/`max-w-`/`basis-` (no value), and `container`. The other
+differences are properties React Native ignores anyway (`float`, `columns`,
+`break-*`, `clear`, `visibility`, `isolation`, logical `rounded-s`/`border-s`
+with `"0.5rem"`/`"1px"` strings), which the Rust engine returns and the JS
+one doesn't.
+
 Within that scope it must match the Rust native engine exactly.
 `src/jsEngine/parity.test.ts` runs class strings through both (Rust via
 `packages/core-engine/dist-node`, so core-engine must be built first) and
@@ -375,7 +384,9 @@ and `react` at `projectRoot/node_modules/...`. A plain non-monorepo
 `H5`, `H6` (§14). Types: `ThemeConfig`, `ColorEntry`, `ContainerConfig`,
 `StyleObject`, `KbachConfig`, `ThemeState`, `ThemeProviderProps`,
 `ThemeStorageAdapter`, `ThemeMode`, `ColorsAPI`, `ColorScale`,
-`ClassValue`, `ButtonProps`, `ParagraphProps`, `HeadingProps`.
+`ClassValue`, `ClassDictionary`, `ClassArray`, `ButtonProps`, `ParagraphProps`,
+`HeadingProps`. The docs site's `tests/e2e/api-reference.mjs` fails when an
+export here is missing from the React Native API page.
 
 Subpath exports: `@kbach/react-native/babel-plugin`,
 `@kbach/react-native/jsx-runtime`, `@kbach/react-native/jsx-dev-runtime`.

@@ -53,9 +53,35 @@ kbach doctor
 | Expo | `@kbach/react-native` | `babel.config.js` |
 | React Native CLI | `@kbach/react-native` | `babel.config.js`, offers to run the native rebuild |
 
+At the end, `init` asks whether to add Kbach's rules for AI assistants
+(see below); the default is yes.
+
 Every edit is a real codemod (via [`recast`](https://github.com/benjamn/recast)),
 not string templating — your existing formatting and comments survive,
 and re-running `init` never adds a duplicate entry.
+
+## `ai` — teach your AI assistant Kbach
+
+```sh
+npx @kbach/cli ai
+```
+
+AI assistants learned Tailwind CSS, not Kbach, so they write classes
+Kbach doesn't have (`text-amber-700` instead of `text-amber-8`) and put
+settings in the wrong place. `ai` writes Kbach's rules into the files
+those tools read for project instructions:
+
+| File | When |
+| :-- | :-- |
+| `AGENTS.md` | Always (created if missing). Read by Codex, Copilot, Cursor, Gemini CLI and others |
+| `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md` | Only if the project already has them |
+
+The rules go between `<!-- kbach:ai-rules:start -->` and
+`<!-- kbach:ai-rules:end -->`; everything else in the file is left
+alone. Run it again after upgrading to get the latest rules; when they're
+already current it changes nothing. Claude Code reads `CLAUDE.md`, not
+`AGENTS.md`: if you use it without a `CLAUDE.md`, create one containing
+the line `@AGENTS.md`.
 
 ## `doctor` — diagnose an existing setup
 
@@ -93,6 +119,7 @@ kbach init --dry-run              # show what would change, write nothing
 kbach init -y                     # skip every prompt, take the documented defaults
 kbach init --pm pnpm              # override package-manager auto-detection
 kbach init --cwd apps/mobile      # run against a different directory (monorepos)
+kbach ai --dry-run                # show which instruction files would change
 ```
 
 Package-manager auto-detection walks up to the workspace root for a

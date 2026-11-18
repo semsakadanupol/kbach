@@ -11,6 +11,7 @@ package's own `AGENTS.md`, not here:
 - [`packages/browser/AGENTS.md`](packages/browser/AGENTS.md) — `@kbach/browser`, the no-build CDN `<script>`
 - [`packages/cli/AGENTS.md`](packages/cli/AGENTS.md) — `@kbach/cli`, the setup-automation CLI
 - [`packages/vscode-extension/AGENTS.md`](packages/vscode-extension/AGENTS.md) — `kbach-vscode`, the editor extension
+- [`apps/docs/AGENTS.md`](apps/docs/AGENTS.md) — the documentation site (English and Khmer), its build and its tests
 
 The user-facing package READMEs are deliberately short; these `AGENTS.md`
 files are the authoritative reference.
@@ -62,7 +63,7 @@ core** compiled to different targets, and two thin bindings on top:
 | `@kbach/react` | Web / DOM | Class strings are scanned at **build time** and compiled to a real CSS file. |
 | `@kbach/react-native` | Android (JNI), Expo Web (WASM), Expo Go (JS fallback) | Class strings are resolved to a **style object at render time**. |
 | `@kbach/browser` | Plain HTML via a CDN `<script>` (no bundler, no React) | Class strings in the page are resolved **in the browser at load time** (WASM) and watched for changes. Bundles `@kbach/react`'s runtime from source — see [`packages/browser/AGENTS.md`](packages/browser/AGENTS.md). |
-| `@kbach/cli` | Node CLI | Not a runtime dependency — automates the setup below via codemods (`init`) and read-only diagnostics (`doctor`). |
+| `@kbach/cli` | Node CLI | Not a runtime dependency — automates the setup below via codemods (`init`), read-only diagnostics (`doctor`), and writes Kbach's rules for AI assistants into a project's `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` (`ai`). |
 | `kbach-vscode` | VS Code extension | Not a runtime dependency — `className` completion/hover/diagnostics in the editor, validated against the real engine. |
 
 Both bindings read the same optional `kbach.config.js` and expose the same

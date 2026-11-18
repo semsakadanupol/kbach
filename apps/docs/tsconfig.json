@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["vite/client"],
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["src", "kbach.config.d.ts"]
+}

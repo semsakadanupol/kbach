@@ -172,7 +172,9 @@ it if `postcss.config.js` isn't at the project root.
 `getGlobalThemeMode`, `setGlobalThemeMode`, `toggleGlobalDarkMode`,
 `subscribeGlobalDarkMode`. Types: `ThemeConfig`, `ColorEntry`,
 `ContainerConfig`, `DarkModeStrategy`, `KbachConfig`, `ThemeState`,
-`ThemeProviderProps`, `ThemeMode`, `ColorsAPI`, `ColorScale`, `ClassValue`.
+`ThemeProviderProps`, `ThemeMode`, `ColorsAPI`, `ColorScale`, `ClassValue`,
+`ClassDictionary`, `ClassArray`. The docs site's `tests/e2e/api-reference.mjs`
+fails when an export here is missing from the React API page.
 
 ## 7. Editing kbach.config.js
 

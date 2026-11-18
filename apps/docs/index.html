@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kbach Docs</title>
+    <meta
+      name="description"
+      content="Documentation for Kbach: utility classes for React, React Native and plain HTML, compiled by one Rust engine."
+    />
+    <link
+      id="kb-icon"
+      rel="icon"
+      type="image/png"
+      sizes="64x64"
+      href="/kbach-icon-light-64.png"
+    />
+    <meta name="theme-color" content="#faf7f0" />
+    <link rel="apple-touch-icon" href="/kbach-logo-256.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      // The tab icon: the browser's theme now, and again whenever it switches.
+      (function () {
+        try {
+          var browserDark = matchMedia("(prefers-color-scheme: dark)");
+          var setIcon = function () {
+            document.getElementById("kb-icon").href = browserDark.matches
+              ? "/kbach-icon-64.png"
+              : "/kbach-icon-light-64.png";
+          };
+          setIcon();
+          browserDark.addEventListener("change", setIcon);
+        } catch (e) {}
+      })();
+
+      // Apply the saved theme before the first paint, so a dark-mode reader
+      // never sees a flash of the light page. Same key @kbach/react uses.
+      (function () {
+        try {
+          var saved = localStorage.getItem("kbach-theme");
+          var dark =
+            saved === "dark" ||
+            ((!saved || saved === "system") &&
+              matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.add(dark ? "dark" : "light");
+          document.querySelector('meta[name="theme-color"]').content = dark
+            ? "#1a2125"
+            : "#faf7f0";
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-page">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

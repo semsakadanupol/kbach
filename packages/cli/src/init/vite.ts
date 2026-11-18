@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { runAiRulesStep } from './aiStep';
 import * as p from '@clack/prompts';
 import { installPackage } from '../pm';
 import { patchViteConfig } from '../codemods/viteConfig';
@@ -73,6 +74,8 @@ export async function runViteInit(opts: InitFlowOptions): Promise<void> {
   } else if (configResult === 'skipped-exists') {
     p.log.step('kbach.config.js already exists — left untouched');
   }
+
+  await runAiRulesStep({ root: opts.root, dryRun: opts.dryRun, yes: opts.yes, ask: true });
 
   p.outro('Done. Write your first class:\n\n  <div className="flex items-center justify-center bg-white dark:bg-black">\n    <p className="text-lg font-bold">Hello Kbach</p>\n  </div>');
 }

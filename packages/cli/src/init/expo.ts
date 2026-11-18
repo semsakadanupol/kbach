@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { runAiRulesStep } from './aiStep';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import * as p from '@clack/prompts';
@@ -100,6 +101,8 @@ export async function runExpoInit(opts: InitFlowOptions): Promise<void> {
   } else if (configResult === 'skipped-exists') {
     p.log.step('kbach.config.js already exists — left untouched');
   }
+
+  await runAiRulesStep({ root: opts.root, dryRun: opts.dryRun, yes: opts.yes, ask: true });
 
   p.outro(
     'Done. Restart with a cleared cache so Metro picks up the babel change:\n\n  npx expo start --clear\n\nThen write your first class:\n\n  <View className="flex-1 items-center justify-center bg-white dark:bg-black">\n    <Text className="text-lg font-bold">Hello Kbach</Text>\n  </View>',

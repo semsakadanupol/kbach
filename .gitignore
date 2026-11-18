@@ -64,12 +64,14 @@ old-kbach/
 #   .claude/   — Claude Code session/tooling state, per-machine
 #   .vscode/   — personal editor settings
 #   .github/   — CI config; not maintained here
-#   apps/      — local dev/integration sandboxes; not part of the published packages
+#   apps/*     — local dev/integration sandboxes; not part of the published packages
+#                (except apps/docs, the documentation site, which is tracked)
 # All still present on disk, just not tracked.
 .claude/
 .vscode/
 .github/
-apps/
+apps/*
+!apps/docs/
 
 # Copied from the root LICENSE by the VS Code extension package script (vsce needs it in the extension folder)
 packages/vscode-extension/LICENSE

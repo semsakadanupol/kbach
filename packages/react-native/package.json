@@ -29,6 +29,7 @@
   },
   "files": [
     "dist",
+    "llms.txt",
     "src/babel-plugin.js",
     "android/build.gradle",
     "android/src",

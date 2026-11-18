@@ -26,6 +26,7 @@
   },
   "files": [
     "dist",
+    "llms.txt",
     "AGENTS.md",
     "THIRD_PARTY_NOTICES.md"
   ],

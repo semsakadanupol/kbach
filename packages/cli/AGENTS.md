@@ -26,6 +26,23 @@ the repo root's
 
 Both commands share the same detection step (§2).
 
+- **`ai`** (and the last step of every `init` flow, as a yes-by-default
+  question) — writes Kbach's rules for AI assistants into the project's
+  instruction files: `AGENTS.md` always (created if missing), and
+  `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md` only if they
+  exist. The section sits between `<!-- kbach:ai-rules:start -->` /
+  `<!-- kbach:ai-rules:end -->` markers: added once, replaced in place when
+  the rules change, a no-op when current; the file's line endings are kept
+  (`src/aiRules.ts`, tests in `src/aiRules.test.ts`). Added 2026-11-17 after
+  an AI assistant asked for a Kbach page wrote Tailwind shades and put
+  `window.kbachConfig` after the CDN script.
+- **`AI_RULES` in `src/aiRules.ts` is the one source of those rules.** Exact
+  copies live in the docs (`apps/docs/content/ai-assistants.md` and its
+  Khmer page, which feed the docs' `llms.txt`) and in
+  `packages/{react,react-native,browser}/llms.txt` and README sections.
+  After changing the rules run `node scripts/sync-ai-rules.mjs` from the
+  repository root; `apps/docs/tests/e2e/ai-rules.mjs` fails until you do.
+
 ---
 
 ## 2. Detection logic

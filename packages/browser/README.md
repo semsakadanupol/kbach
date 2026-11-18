@@ -67,6 +67,46 @@ That makes it great for prototypes, but the page is unstyled for a moment
 while the engine loads. For production apps, use [`@kbach/react`](https://www.npmjs.com/package/@kbach/react)'s
 build plugin instead: zero runtime cost and no flash.
 
+<!-- kbach:ai-rules:start -->
+## For AI assistants
+
+AI models learned Tailwind CSS, not Kbach. Give your assistant these rules (they're also in `llms.txt` in this package, and `npx @kbach/cli ai` writes them into your project's `AGENTS.md`):
+
+```text
+Kbach rules. Follow them in every class you write.
+
+1. Color shades go from 1 (lightest) to 12 (darkest). Never use 50 to 950.
+   Convert: 50→1 100→2 200→3 300→4 400→5 500→6 600→7 700→8 800→9 900→10 950→11.
+   Write bg-blue-6, text-gray-11, border-slate-3. Never bg-blue-500.
+2. Color families: amber blue cyan emerald fuchsia gray green indigo lime
+   mauve mist neutral olive orange pink purple red rose sky slate stone taupe
+   teal violet yellow zinc. Single colors: white black transparent current
+   gold silver bronze copper coal.
+3. Every other class follows Tailwind CSS v4.3 names and values: spacing in
+   steps of 4px (p-4 is 16px), variants such as hover:, md: and dark:,
+   values in square brackets, a slash for opacity (bg-black/50).
+   Gradients: bg-linear-to-r from-* via-* to-*.
+4. There is no tailwind.config.js, no @tailwind, no @import "tailwindcss",
+   no @theme and no @apply. Settings go in kbach.config.js
+   (export default { darkMode, theme, extend }).
+5. Plain HTML page: put <script>window.kbachConfig = { ... }</script> BEFORE
+   <script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>.
+   A theme button calls Kbach.toggle() and needs darkMode: 'class' or
+   'attribute' in that config.
+6. React with Vite: import { kbach } from '@kbach/react/vite' and add kbach()
+   to plugins; import './kbach.css' once in the entry file. Write every class
+   in full: never build one from pieces like 'bg-' + color.
+7. React Native: '@kbach/react-native/babel-plugin' must be in
+   babel.config.js. On a phone there is no grid, no gradients, no filters, no
+   transitions or animations, no group-*, peer-*, before: or after:. Use
+   flex-row for rows (a View is a column). Values in brackets: px or rem only.
+8. Dark mode switches use useTheme() from '@kbach/react' or
+   '@kbach/react-native': { mode, isDark, setMode, toggle }.
+
+Full documentation: https://github.com/semsakadanupol/kbach
+```
+<!-- kbach:ai-rules:end -->
+
 ## License
 
 MIT

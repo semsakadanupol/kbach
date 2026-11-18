@@ -1,6 +1,8 @@
 import { resolve } from 'node:path';
 import { runInit } from './init';
 import { runDoctor } from './doctor';
+import { runAiRulesStep } from './init/aiStep';
+import * as p from '@clack/prompts';
 import type { PackageManager } from './pm';
 import { kbachTag, red } from './style';
 
@@ -50,13 +52,21 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (command === 'ai') {
+    // just the AI-assistant rules, for a project that's already set up
+    p.intro(kbachTag() + ' ai');
+    await runAiRulesStep({ root: cwd, dryRun: rest.includes('--dry-run'), yes: true, ask: false });
+    p.outro('Done. AI assistants that read these files now know Kbach’s rules.');
+    return;
+  }
+
   if (command === 'doctor') {
     const code = await runDoctor({ cwd });
     process.exitCode = code;
     return;
   }
 
-  console.log(`${kbachTag()} usage: kbach <init|doctor> [--dry-run] [-y|--yes] [--pm <npm|pnpm|yarn|bun>] [--cwd <path>]`);
+  console.log(`${kbachTag()} usage: kbach <init|doctor|ai> [--dry-run] [-y|--yes] [--pm <npm|pnpm|yarn|bun>] [--cwd <path>]`);
   process.exitCode = command ? 1 : 0;
 }
 

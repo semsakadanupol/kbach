@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { runAiRulesStep } from './aiStep';
 import { join } from 'node:path';
 import * as p from '@clack/prompts';
 import { installPackage } from '../pm';
@@ -76,6 +77,8 @@ export async function runReactNativeCliInit(opts: InitFlowOptions): Promise<void
       }
     }
   }
+
+  await runAiRulesStep({ root: opts.root, dryRun: opts.dryRun, yes: opts.yes, ask: true });
 
   p.outro(
     'Done. Changed babel.config.js or kbach.config.js later? Restart with:\n\n  npx react-native start --reset-cache\n\nThen write your first class:\n\n  <View className="flex-1 items-center justify-center bg-white dark:bg-black">\n    <Text className="text-lg font-bold">Hello Kbach</Text>\n  </View>',

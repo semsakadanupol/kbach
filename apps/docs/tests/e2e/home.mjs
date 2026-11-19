@@ -16,10 +16,10 @@ await p.waitForTimeout(600);
 
 check((await p.title()).startsWith('Kbach'), 'the home page has its own title (' + (await p.title()) + ')');
 const h1 = await p.$eval('h1', (e) => e.textContent);
-check(h1.includes('One set of classes'), 'the hero headline: ' + h1);
+check(h1.includes('Write a class once'), 'the hero headline: ' + h1);
 check((await p.$('aside nav[aria-label="Documentation"]')) === null, 'no docs sidebar on the home page');
 const sections = await p.$$eval('main h2', (hs) => hs.map((h) => h.textContent));
-check(sections.length >= 4, 'it has its sections: ' + sections.join(' / '));
+check(sections.join(' / ') === 'Styling you can read, wherever your code runs / Explore the documentation / Try Kbach in your browser', 'it has its sections: ' + sections.join(' / '));
 
 // every class on the page has CSS (a class the engine doesn't know would be bare)
 const missing = await p.evaluate(() => {
@@ -36,12 +36,32 @@ const missing = await p.evaluate(() => {
 check(missing.length === 0, 'every class on it has CSS' + (missing.length ? ': missing ' + missing.join(' ') : ''));
 
 // the install box: tabs switch the command, Copy copies it
-await p.click('[role="tab"]:has-text("React Native")');
+await p.click('[aria-label="Install for"] [role="tab"]:has-text("React Native")');
 const cmd = await p.$eval('[aria-label="Install for"] + div code', (c) => c.textContent);
 check(cmd === 'npm install @kbach/react-native', 'the React Native tab shows its command (' + cmd + ')');
 await p.click('[aria-label="Install for"] + div button[aria-label="Copy code"]');
 await p.waitForTimeout(200);
 check((await p.evaluate(() => navigator.clipboard.readText())) === cmd, 'Copy copies it');
+
+// the hero's code card: the highlighted lines carry the same classes in all three tabs, and no line runs past the card
+{
+  const card = p.locator('main section').first().locator('[role="tablist"]:not([aria-label]) >> xpath=..');
+  const tabs = await card.locator('[role="tab"]').allTextContents();
+  check(tabs.map((t) => t.trim()).join(',') === 'React,React Native,HTML', 'the code card has the React, React Native and HTML tabs (' + tabs.join(',') + ')');
+  const seen = [];
+  for (const name of ['React', 'React Native', 'HTML']) {
+    await card.locator('[role="tab"]', { hasText: new RegExp('^\\s*' + name + '\\s*$') }).click();
+    await p.waitForTimeout(100);
+    seen.push(await card.evaluate((c) => ({
+      classes: [...c.querySelectorAll('pre code > span.border-gold')].map((l) => (l.textContent.match(/class(?:Name)?="([^"]+)"/) ?? [])[1]),
+      sideways: c.querySelector('pre').scrollWidth - c.querySelector('pre').clientWidth,
+    })));
+  }
+  const same = seen.every((t) => t.classes.length === 3 && t.classes.every(Boolean) && JSON.stringify(t.classes) === JSON.stringify(seen[0].classes));
+  check(same, 'the highlighted lines have the same three class lists in every tab ' + JSON.stringify(seen.map((t) => t.classes)));
+  check(seen.every((t) => t.sideways <= 0), '1440px: every tab fits the card, no sideways scroll ' + JSON.stringify(seen.map((t) => t.sideways)));
+  await card.locator('[role="tab"]').first().click();
+}
 
 // every internal link lands on a real page
 const links = [...new Set(await p.$$eval('main a[href^="/"]', (as) => as.map((a) => a.getAttribute('href'))))];
@@ -123,17 +143,14 @@ for (const [w, scheme] of [[320, 'light'], [390, 'dark'], [768, 'light'], [1024,
   await t.close();
 }
 
-// the hero's and the closing card's two buttons are the same size; How it works follows the theme
+// the hero's and the closing card's two buttons are the same size
 for (const [w, scheme] of [[1440, 'light'], [390, 'dark']]) {
   const t = await b.newPage({ viewport: { width: w, height: 900 }, colorScheme: scheme });
   await t.goto(BASE + '/', { waitUntil: 'networkidle' });
   const r = await t.evaluate(() => ({
     pairs: [...document.querySelectorAll('main .grid.max-w-md')].map((g) => [...g.children].map((a) => Math.round(a.getBoundingClientRect().width) + 'x' + Math.round(a.getBoundingClientRect().height))),
-    how: getComputedStyle([...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('From a class name')).closest('section')).backgroundColor,
   }));
   check(r.pairs.length === 2 && r.pairs.every((p) => p.length === 2 && p[0] === p[1]), w + 'px ' + scheme + ': both button pairs are the same size ' + JSON.stringify(r.pairs));
-  // light: the white card color; dark: the logo's slate (#2e393f)
-  check(scheme === 'light' ? r.how === 'rgb(255, 255, 255)' : r.how === 'rgb(46, 57, 63)', w + 'px ' + scheme + ': How it works has the ' + scheme + ' look (' + r.how + ')');
   await t.close();
 }
 
@@ -180,34 +197,30 @@ for (const scheme of ['light', 'dark']) {
   await t.close();
 }
 
-// motion: chips beside the hero, cards that rise in, numbers that count, a bar on page change
+// motion and layout: the code card beside the headline on a desktop, under it on a phone; cards that rise in; a bar on page change
 {
+  const place = async (t) =>
+    t.evaluate(() => {
+      const h1 = document.querySelector('h1').getBoundingClientRect();
+      const code = document.querySelector('main section pre').closest('div.group\\/code, div[class*="rounded"]').getBoundingClientRect();
+      return { beside: code.left >= h1.right - 1 && code.top < h1.bottom, below: code.top >= h1.bottom, inView: code.left >= 0 && code.right <= innerWidth };
+    });
+  const phone = await b.newPage({ viewport: { width: 390, height: 800 } });
+  await phone.goto(BASE + '/', { waitUntil: 'networkidle' });
+  const onPhone = await place(phone);
+  check(onPhone.below && onPhone.inView, '390px: the code card sits under the headline, inside the window ' + JSON.stringify(onPhone));
+  await phone.close();
   const t = await b.newPage({ viewport: { width: 1440, height: 900 } });
   await t.goto(BASE + '/', { waitUntil: 'networkidle' });
   await t.waitForTimeout(900);
-  const chips = await t.evaluate(() => {
-    const boxes = [...document.querySelectorAll('section .animate-\\[kbd-float_7s_ease-in-out_infinite\\]')].map((c) => c.getBoundingClientRect());
-    const h1 = document.querySelector('h1').getBoundingClientRect();
-    const overlap = (a, c) => a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom;
-    return {
-      count: boxes.length,
-      piled: boxes.some((a, i) => boxes.some((c, j) => j > i && overlap(a, c))),
-      onHeadline: boxes.some((a) => overlap(a, h1)),
-      inView: boxes.every((a) => a.left >= 0 && a.right <= innerWidth),
-    };
-  });
-  check(chips.count === 6 && !chips.piled && !chips.onHeadline && chips.inView, 'the six class chips sit apart, clear of the headline, inside the window ' + JSON.stringify(chips));
+  const onDesktop = await place(t);
+  check(onDesktop.beside && onDesktop.inView, '1440px: the code card sits beside the headline ' + JSON.stringify(onDesktop));
   // below the fold: hidden until scrolled to, then shown
   const before = await t.evaluate(() => {
     const r = [...document.querySelectorAll('[data-reveal]')].find((e) => e.getBoundingClientRect().top > innerHeight + 200);
     return r ? { shown: r.hasAttribute('data-in'), opacity: getComputedStyle(r).opacity } : null;
   });
   check(before && !before.shown && before.opacity === '0', 'content below the fold waits to be scrolled to ' + JSON.stringify(before));
-  const stat = await t.$('section[aria-label="Kbach in numbers"]');
-  await stat.scrollIntoViewIfNeeded();
-  await t.waitForTimeout(1500);
-  const numbers = await stat.evaluate((s) => [...s.querySelectorAll('p.font-display')].map((p) => p.textContent));
-  check(numbers.join(',') === '1,3,312,0', 'the numbers count up to their values (' + numbers.join(',') + ')');
   await t.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await t.waitForTimeout(1200);
   const hidden = await t.evaluate(() => [...document.querySelectorAll('[data-reveal]')].filter((e) => e.getBoundingClientRect().bottom < innerHeight && getComputedStyle(e).opacity !== '1').length);

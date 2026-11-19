@@ -34,8 +34,15 @@ import { documentParts, editableParts, skeletonKey } from '../playground/documen
 // In HTML that's class="…"; in a script it's classList.add('…'),
 // className = '…', and class="…" inside template strings.
 
-/** html and js/ts are the reader's files; css is the generated stylesheet, read-only. */
-export type EditorMode = 'html' | 'js' | 'ts' | 'css';
+/**
+ * html and js/ts are the reader's files. css (the generated stylesheet) and
+ * native (the React Native style objects, as JavaScript) are Kbach's output:
+ * read-only, never checked for classes, never formatted.
+ */
+export type EditorMode = 'html' | 'js' | 'ts' | 'css' | 'native';
+
+/** Kbach's output, not the reader's code. */
+const generated = (mode: EditorMode) => mode === 'css' || mode === 'native';
 
 const modeFacet = Facet.define<EditorMode, EditorMode>({ combine: (v) => v[0] ?? 'html' });
 
@@ -49,7 +56,7 @@ const SCRIPT_OPEN = [
 
 /** The class text before `pos`, when `pos` is inside a class list. */
 function classContext(state: EditorState, pos: number): { start: number; token: string } | null {
-  if (state.facet(modeFacet) === 'css') return null;
+  if (generated(state.facet(modeFacet))) return null;
   const before = state.sliceDoc(Math.max(0, pos - 2000), pos);
   for (const re of state.facet(modeFacet) === 'html' ? HTML_OPEN : SCRIPT_OPEN) {
     const m = re.exec(before);
@@ -76,7 +83,7 @@ function tokenAt(state: EditorState, pos: number): { from: number; to: number; t
 
 /** Every class name in the document, with where it is (for the checks). */
 function classRanges(doc: string, mode: EditorMode): { from: number; cls: string }[] {
-  if (mode === 'css') return [];
+  if (generated(mode)) return [];
   const found: { from: number; cls: string }[] = [];
   const addValue = (value: string, at: number) => {
     for (const tm of value.matchAll(/[^\s]+/g)) {
@@ -866,6 +873,7 @@ const kbachHighlight = HighlightStyle.define([
 function languageFor(mode: EditorMode): Extension {
   // the generated stylesheet: selectable, searchable, copyable, but Kbach writes it
   if (mode === 'css') return [cssLanguage(), modeFacet.of(mode), EditorState.readOnly.of(true)];
+  if (mode === 'native') return [javascript(), modeFacet.of(mode), EditorState.readOnly.of(true)];
   if (mode !== 'html') return [javascript({ typescript: mode === 'ts' }), modeFacet.of(mode)];
   return [
     html({ autoCloseTags: true }),
@@ -950,7 +958,7 @@ export const KbachEditor = forwardRef<EditorHandle, KbachEditorProps>(function K
   const format = async () => {
     const v = view.current;
     // the generated stylesheet is Kbach's to write (and a program's change gets past read-only)
-    if (!v || cb.current.mode === 'css') return;
+    if (!v || generated(cb.current.mode)) return;
     const before = v.state.doc.toString();
     try {
       const out = await formatCode(before, cb.current.mode);

@@ -1,24 +1,15 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { clsx } from "@kbach/react";
 import { KBACH_VERSION, NAV, getPage, hrefFor } from "../docs";
 import { onLinkClick } from "../router";
 import { localHref, tr } from "../i18n";
-import { CopyButton } from "./CodeBlock";
+import { CodeTabs, CopyButton } from "./CodeBlock";
+import type { CodeBlock as CodeBlockData } from "../markdown/parse";
 import { SECTION_INFO } from "./sections";
 import { Logo } from "./Logo";
 import { BrandIcon, type Brand } from "./BrandIcon";
-import { CountUp, Reveal } from "./Motion";
-import {
-  ArrowRightIcon,
-  BoltIcon,
-  CodeIcon,
-  GlobeIcon,
-  LayersIcon,
-  PaletteIcon,
-  PhoneIcon,
-  PlayIcon,
-  TerminalIcon,
-} from "./icons";
+import { Reveal } from "./Motion";
+import { ArrowRightIcon, CheckIcon, CodeIcon, LayersIcon, PlayIcon } from "./icons";
 
 // The home page (/). The docs proper start at /introduction; this page says
 // what Kbach is in one screen and points into them.
@@ -42,10 +33,10 @@ const INSTALL = [
   },
 ];
 
-function Install() {
+function Install({ className }: { className?: string }) {
   const [tab, setTab] = useState(INSTALL[0]);
   return (
-    <div className="mx-auto mt-10 w-full max-w-2xl rounded-2xl border border-line bg-card/80 p-1.5 shadow-lg shadow-black/5 backdrop-blur sm:flex sm:items-center sm:gap-2">
+    <div className={clsx("w-full max-w-xl rounded-2xl border border-line bg-card/80 p-1.5 shadow-lg shadow-black/5 backdrop-blur sm:flex sm:items-center sm:gap-2", className)}>
       <div
         role="tablist"
         aria-label={tr("Install for")}
@@ -85,82 +76,6 @@ function Install() {
   );
 }
 
-/**
- * Class names drifting in the empty space beside the hero, on a wide screen:
- * the thing Kbach is about, as decoration. Each has its own place, tilt and
- * timing, and a color class shows its swatch. Those are inline styles, not
- * classes: the build only sees class strings written in className or clsx(),
- * so classes kept in this list would have no CSS.
- */
-const CHIPS: {
-  cls: string;
-  dot?: string;
-  pos: CSSProperties;
-  tilt: number;
-  delay: number;
-}[] = [
-  { cls: "rounded-2xl", pos: { top: "14%", left: "3%" }, tilt: -6, delay: 0 },
-  {
-    cls: "bg-amber-6",
-    dot: "#d97706",
-    pos: { top: "42%", left: "7%" },
-    tilt: 3,
-    delay: -2.5,
-  },
-  { cls: "md:flex-row", pos: { top: "70%", left: "2%" }, tilt: -2, delay: -4 },
-  {
-    cls: "dark:bg-gray-11",
-    dot: "#030712",
-    pos: { top: "16%", right: "3%" },
-    tilt: 6,
-    delay: -1.5,
-  },
-  {
-    cls: "hover:scale-105",
-    pos: { top: "45%", right: "6%" },
-    tilt: -3,
-    delay: -3.2,
-  },
-  {
-    cls: "text-sky-7",
-    dot: "#0284c7",
-    pos: { top: "72%", right: "2%" },
-    tilt: 2,
-    delay: -5,
-  },
-];
-
-function Chips() {
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 -z-10 hidden xl:block"
-      aria-hidden="true"
-    >
-      {CHIPS.map((c) => (
-        <div
-          key={c.cls}
-          className="absolute"
-          style={{ ...c.pos, transform: "rotate(" + c.tilt + "deg)" }}
-        >
-          <span
-            className="flex items-center gap-2 rounded-full border border-line bg-card/80 px-3 py-1.5 font-mono text-xs whitespace-nowrap text-muted shadow-md shadow-black/5 backdrop-blur animate-[kbd-float_7s_ease-in-out_infinite]"
-            style={{ animationDelay: c.delay + "s" }}
-          >
-            {c.dot ? (
-              <span
-                className="size-2.5 rounded-full ring-1 ring-black/10"
-                style={{ background: c.dot }}
-              />
-            ) : (
-              <span className="text-accent">.</span>
-            )}
-            {c.cls}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** What Kbach works with, under the install bar, each with its official mark (BrandIcon). */
 const WORKS_WITH: { name: string; brand: Brand }[] = [
@@ -173,65 +88,126 @@ const WORKS_WITH: { name: string; brand: Brand }[] = [
   { name: "Plain HTML", brand: "html5" },
 ];
 
+/**
+ * The same small card in each of the three places Kbach runs. The classes
+ * are identical in all three (and every one of them works on a phone too);
+ * only the element names change. Kept as plain strings, not template
+ * literals: the build plugin reads template literals, and these are code
+ * to show, not classes for this page.
+ */
+const SAMPLE_CLASSES = {
+  card: "rounded-2xl bg-white p-6 shadow-lg dark:bg-gray-10",
+  title: "text-lg font-semibold text-gray-12 dark:text-white",
+  text: "mt-2 text-sm text-gray-7 dark:text-gray-4",
+};
+const SAMPLES: CodeBlockData[] = [
+  {
+    t: "code",
+    tab: "React",
+    title: "Card.tsx",
+    lang: "tsx",
+    highlight: new Set([3, 4, 5]),
+    code: [
+      "export function Card() {",
+      "  return (",
+      '    <div className="' + SAMPLE_CLASSES.card + '">',
+      '      <h2 className="' + SAMPLE_CLASSES.title + '">Kbach</h2>',
+      '      <p className="' + SAMPLE_CLASSES.text + '">Any platform.</p>',
+      "    </div>",
+      "  );",
+      "}",
+    ].join("\n"),
+  },
+  {
+    t: "code",
+    tab: "React Native",
+    title: "Card.tsx",
+    lang: "tsx",
+    highlight: new Set([5, 6, 7]),
+    code: [
+      "import { Text, View } from 'react-native';",
+      "",
+      "export function Card() {",
+      "  return (",
+      '    <View className="' + SAMPLE_CLASSES.card + '">',
+      '      <Text className="' + SAMPLE_CLASSES.title + '">Kbach</Text>',
+      '      <Text className="' + SAMPLE_CLASSES.text + '">Any platform.</Text>',
+      "    </View>",
+      "  );",
+      "}",
+    ].join("\n"),
+  },
+  {
+    t: "code",
+    tab: "HTML",
+    title: "index.html",
+    lang: "html",
+    highlight: new Set([1, 2, 3]),
+    code: [
+      '<div class="' + SAMPLE_CLASSES.card + '">',
+      '  <h2 class="' + SAMPLE_CLASSES.title + '">Kbach</h2>',
+      '  <p class="' + SAMPLE_CLASSES.text + '">Any platform.</p>',
+      "</div>",
+    ].join("\n"),
+  },
+];
+
 function Hero() {
+  // a template literal, not a plain string: the build plugin reads those, so the class gets its CSS
+  const rise = `animate-[kbd-fade-up_800ms_cubic-bezier(0.22,1,0.36,1)_both]`;
   return (
-    <section className="relative isolate pt-14 pb-20 text-center sm:pt-20 lg:pt-24">
-      <Chips />
-      <a
-        href={localHref("/playground")}
-        onClick={onLinkClick}
-        className="group inline-flex items-center gap-2 rounded-full border border-gold/40 bg-card/70 py-1 pr-3 pl-1 text-[13px] text-muted shadow-sm backdrop-blur transition-colors hover:border-gold animate-[kbd-fade-up_800ms_cubic-bezier(0.22,1,0.36,1)_both]"
-      >
-        <span className="rounded-full bg-gold px-2 py-0.5 font-mono text-[11px] font-semibold whitespace-nowrap text-logo">
-          v{KBACH_VERSION}
-        </span>
-        <span className="hidden sm:inline">
-          {tr("New: the playground has an inspector")}
-        </span>
-        <span className="sm:hidden">{tr("Try the playground")}</span>
-        <ArrowRightIcon className="text-accent transition-transform group-hover:translate-x-0.5" />
-      </a>
-      <h1 className="mx-auto mt-7 max-w-4xl font-display text-[2.75rem] leading-[1.02] font-semibold tracking-tight text-balance text-ink sm:text-6xl lg:text-[5.25rem] animate-[kbd-fade-up_800ms_cubic-bezier(0.22,1,0.36,1)_both] [animation-delay:90ms]">
-        {tr("One set of classes.")}
-        <span className="block bg-linear-to-r from-bronze via-gold to-ember bg-clip-text pb-2 text-transparent dark:from-gold dark:via-ember dark:to-[#f3e2b8]">
-          {tr("Every platform.")}
-        </span>
-      </h1>
-      <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-muted sm:text-xl sm:leading-9 animate-[kbd-fade-up_800ms_cubic-bezier(0.22,1,0.36,1)_both] [animation-delay:180ms]">
-        {tr(
-          "Kbach is a styling engine: you style elements with short class names like p-4 and bg-blue-6. Write them once, and they style React on the web, React Native on iOS and Android, and a plain HTML page.",
-        )}
-      </p>
-      {/* two equal buttons: the same width side by side, full width one under the other on a phone */}
-      <div className="mx-auto mt-9 grid w-full max-w-md gap-3 sm:grid-cols-2 animate-[kbd-fade-up_800ms_cubic-bezier(0.22,1,0.36,1)_both] [animation-delay:270ms]">
-        <a
-          href={localHref("/introduction")}
-          onClick={onLinkClick}
-          className="group flex items-center justify-center gap-2 rounded-xl border border-transparent bg-accent px-6 py-3 text-sm font-semibold whitespace-nowrap text-accent-ink shadow-lg shadow-gold/25 transition hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
-        >
-          {tr("Get started")}{" "}
-          <ArrowRightIcon className="transition-transform group-hover:translate-x-0.5" />
-        </a>
-        <a
-          href={localHref("/playground")}
-          onClick={onLinkClick}
-          className="flex items-center justify-center gap-2 rounded-xl border border-line bg-card px-6 py-3 text-sm font-semibold whitespace-nowrap text-ink shadow-sm transition hover:border-gold/60 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
-        >
-          <PlayIcon className="text-accent" /> {tr("Open the playground")}
-        </a>
+    <section className="relative isolate pt-12 pb-16 sm:pt-16 lg:pt-20">
+      <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14">
+        <div className="text-center lg:text-left">
+          <p className={clsx("inline-flex items-center gap-2 rounded-full border border-gold/40 bg-card/70 px-3 py-1 text-[13px] text-muted shadow-sm backdrop-blur", rise)}>
+            <span className="size-1.5 rounded-full bg-gold" aria-hidden="true" />
+            {tr("Open source")} <span className="text-faint">·</span>
+            <span className="font-mono text-xs">v{KBACH_VERSION}</span>
+          </p>
+          <h1 className={clsx("mt-6 font-display text-[2.6rem] leading-[1.05] font-semibold tracking-tight text-balance text-ink sm:text-6xl lg:text-[4.1rem] [animation-delay:90ms]", rise)}>
+            {tr("Write a class once.")}
+            <span className="block bg-linear-to-r from-bronze via-gold to-ember bg-clip-text pb-2 text-transparent dark:from-gold dark:via-ember dark:to-[#f3e2b8]">
+              {tr("Style web, iOS, Android and HTML.")}
+            </span>
+          </h1>
+          <p className={clsx("mx-auto mt-6 max-w-xl text-lg leading-8 text-pretty text-muted lg:mx-0 [animation-delay:180ms]", rise)}>
+            {tr("Kbach styles React, React Native and plain HTML pages with short class names. One Rust engine reads them, so a class means the same thing everywhere.")}
+          </p>
+          <div className={clsx("mx-auto mt-8 grid w-full max-w-md gap-3 sm:grid-cols-2 lg:mx-0 [animation-delay:270ms]", rise)}>
+            <a
+              href={localHref("/introduction")}
+              onClick={onLinkClick}
+              className="group flex items-center justify-center gap-2 rounded-xl border border-transparent bg-accent px-6 py-3 text-sm font-semibold whitespace-nowrap text-accent-ink shadow-lg shadow-gold/25 transition hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            >
+              {tr("Get started")}{" "}
+              <ArrowRightIcon className="transition-transform group-hover:translate-x-0.5" />
+            </a>
+            <a
+              href={localHref("/playground")}
+              onClick={onLinkClick}
+              className="flex items-center justify-center gap-2 rounded-xl border border-line bg-card px-6 py-3 text-sm font-semibold whitespace-nowrap text-ink shadow-sm transition hover:border-gold/60 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+            >
+              <PlayIcon className="text-accent" /> {tr("Open the playground")}
+            </a>
+          </div>
+          <div className={clsx("[animation-delay:360ms]", rise)}>
+            <Install className="mx-auto mt-6 lg:mx-0" />
+          </div>
+        </div>
+        {/* the code: highlighted lines are the classes, the same in every tab */}
+        <div className={clsx("min-w-0 text-left [animation-delay:240ms] [&>div]:my-0 [&>div]:shadow-xl [&>div]:shadow-black/10", rise)}>
+          <CodeTabs items={SAMPLES} />
+          <p className="mt-3 text-center text-[13px] text-muted lg:text-left">
+            {tr("The highlighted lines are the same in all three: switch the tabs.")}
+          </p>
+        </div>
       </div>
-      <div className="animate-[kbd-fade-up_800ms_cubic-bezier(0.22,1,0.36,1)_both] [animation-delay:360ms]">
-        <Install />
-      </div>
-      <div className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm animate-[kbd-fade-up_800ms_cubic-bezier(0.22,1,0.36,1)_both] [animation-delay:450ms]">
+      <div className={clsx("mx-auto mt-14 flex max-w-4xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm [animation-delay:450ms]", rise)}>
         <span className="text-xs font-semibold tracking-[0.12em] text-faint uppercase">
           {tr("Works with")}
         </span>
         {WORKS_WITH.map(({ name, brand }) => (
-          <span
-            key={name}
-            className="flex items-center gap-1.5 font-medium text-muted"
-          >
+          <span key={name} className="flex items-center gap-1.5 font-medium text-muted">
             <BrandIcon brand={brand} className="text-base" />
             {tr(name)}
           </span>
@@ -241,86 +217,6 @@ function Hero() {
   );
 }
 
-const STATS = [
-  { value: 1, label: "Rust engine behind every platform", icon: BoltIcon },
-  { value: 3, label: "targets: React, React Native, HTML", icon: LayersIcon },
-  { value: 312, label: "colors: 26 families of 12 shades", icon: PaletteIcon },
-  {
-    value: 0,
-    label: "JavaScript for styles in the browser, with the build plugin",
-    icon: CodeIcon,
-  },
-];
-
-function Stats() {
-  return (
-    <Reveal>
-      <section
-        aria-label={tr("Kbach in numbers")}
-        className="grid grid-cols-2 overflow-hidden rounded-2xl border border-line bg-card shadow-sm lg:grid-cols-4"
-      >
-        {STATS.map((s, i) => (
-          <div
-            key={s.label}
-            className={clsx(
-              "group relative p-5 transition-colors hover:bg-panel/60 sm:p-7",
-              i % 2 === 1 && "border-l border-line",
-              i >= 2 && "border-t border-line lg:border-t-0",
-              i === 2 && "lg:border-l",
-            )}
-          >
-            <s.icon className="absolute top-5 right-5 text-lg text-gold/60 transition-transform group-hover:scale-110 sm:top-7 sm:right-7" />
-            <p className="font-display text-4xl font-semibold tracking-tight text-accent sm:text-5xl">
-              <CountUp value={s.value} />
-            </p>
-            <p className="mt-2 max-w-[16rem] text-sm leading-6 text-muted">
-              {tr(s.label)}
-            </p>
-          </div>
-        ))}
-      </section>
-    </Reveal>
-  );
-}
-
-const FEATURES = [
-  {
-    icon: LayersIcon,
-    title: "Build time on the web",
-    text: "A Vite or PostCSS plugin scans your source and writes a real kbach.css. className stays a plain string.",
-    href: "/installation?tab=vite",
-  },
-  {
-    icon: PhoneIcon,
-    title: "Native without a stylesheet",
-    text: "In React Native the same classes become style objects as each element renders, on Android, iOS and Expo.",
-    href: "/installation?tab=react-native",
-  },
-  {
-    icon: GlobeIcon,
-    title: "A script tag is enough",
-    text: "For a plain HTML page, one script from a CDN styles it in the browser. No bundler, no React.",
-    href: "/installation?tab=html",
-  },
-  {
-    icon: PaletteIcon,
-    title: "A palette that lines up",
-    text: "26 color families, 12 shades each, light and dark. Add your own theme colors in kbach.config.js.",
-    href: "/colors",
-  },
-  {
-    icon: CodeIcon,
-    title: "Help in your editor",
-    text: "The VS Code extension completes classes, shows their CSS on hover and offers the fix for a typo.",
-    href: "/editor-setup",
-  },
-  {
-    icon: TerminalIcon,
-    title: "Set up in one command",
-    text: "npx @kbach/cli init installs the package, adds the plugin and imports the CSS. doctor checks a project.",
-    href: "/cli",
-  },
-];
 
 function SectionTitle({
   eyebrow,
@@ -344,39 +240,56 @@ function SectionTitle({
   );
 }
 
-function Features() {
+/** Why Kbach, in three points, each pointing to the page that shows it. */
+const POINTS = [
+  {
+    icon: CodeIcon,
+    title: "Read the look from the markup",
+    text: "Each class sets one thing: p-6 is the padding, rounded-2xl rounds the corners. You see how an element looks without opening a stylesheet, and change it in place.",
+    href: "/utility-classes",
+    link: "Utility classes",
+  },
+  {
+    icon: LayersIcon,
+    title: "One engine, three platforms",
+    text: "On the web a build plugin writes a CSS file. In React Native each element gets its styles as it renders. In a plain page, one script tag does it. The class names stay the same.",
+    href: "/how-it-works",
+    link: "How Kbach works",
+  },
+  {
+    icon: CheckIcon,
+    title: "Mistakes don't stay hidden",
+    text: "The terminal, the VS Code extension and the playground name every class that doesn't exist, and the one you meant. AI assistants get Kbach's rules with one command.",
+    href: "/common-mistakes",
+    link: "Common mistakes",
+  },
+];
+
+function Why() {
   return (
-    <section className="relative isolate py-28">
-      {/* a faint dot grid behind the cards, fading out at the edges */}
-      <div
-        className="pointer-events-none absolute inset-0 -z-10 [background-image:radial-gradient(circle,rgb(127_127_127/0.18)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(60%_55%_at_50%_60%,black,transparent)]"
-        aria-hidden="true"
-      />
+    <section className="py-24">
       <SectionTitle
         eyebrow="Why Kbach"
-        title="The class names you know, wherever your code runs"
-        text="One engine resolves every class, so a component looks the same on the web and on a phone, and you learn the names once."
+        title="Styling you can read, wherever your code runs"
+        text="Short class names instead of stylesheets, one engine behind three platforms, and tools that catch mistakes as you type."
       />
-      <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {FEATURES.map(({ icon: Icon, title, text, href }, i) => (
-          <Reveal key={title} delay={(i % 3) * 90} className="h-full">
+      <div className="mt-14 grid gap-5 md:grid-cols-3">
+        {POINTS.map(({ icon: Icon, title, text, href, link }, n) => (
+          <Reveal key={title} delay={n * 90} className="h-full">
             <a
               href={localHref(href)}
               onClick={onLinkClick}
-              className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card p-7 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-gold/50 hover:shadow-xl hover:shadow-gold/10 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-gold"
+              className="group flex h-full flex-col rounded-2xl border border-line bg-card p-7 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-gold/50 hover:shadow-xl hover:shadow-gold/10 focus-visible:outline-2 focus-visible:outline-gold"
             >
-              <span
-                className="pointer-events-none absolute -top-16 -right-16 size-40 rounded-full bg-gold/10 opacity-0 blur-2xl transition-opacity group-hover:opacity-100"
-                aria-hidden="true"
-              />
-              <span className="grid size-12 place-items-center rounded-xl bg-[#f5ead2] text-xl text-bronze shadow-md ring-1 ring-gold/30 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 dark:bg-logo dark:text-gold">
+              <span className="grid size-11 place-items-center rounded-xl bg-gold/12 text-xl text-accent ring-1 ring-gold/25">
                 <Icon />
               </span>
-              <h3 className="mt-5 flex items-center gap-1.5 text-base font-semibold text-ink">
-                {tr(title)}
-                <ArrowRightIcon className="text-sm text-accent opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
-              </h3>
+              <h3 className="mt-5 text-lg font-semibold text-ink">{tr(title)}</h3>
               <p className="mt-2 text-sm leading-6 text-muted">{tr(text)}</p>
+              <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-accent">
+                {tr(link)}
+                <ArrowRightIcon className="transition-transform group-hover:translate-x-0.5" />
+              </span>
             </a>
           </Reveal>
         ))}
@@ -385,68 +298,6 @@ function Features() {
   );
 }
 
-const STEPS = [
-  {
-    n: "1",
-    title: "Write class names",
-    text: "In className, in clsx() or kb(), or in an HTML class attribute.",
-    chip: "flex gap-4 md:p-8 dark:bg-gray-11",
-  },
-  {
-    n: "2",
-    title: "One engine reads them",
-    text: "The Rust engine parses each class and its variants, with your kbach.config.js theme.",
-    chip: "kbach-core-engine",
-  },
-  {
-    n: "3",
-    title: "You get styles",
-    text: "A CSS file on the web, style objects in React Native, a style tag in a plain page.",
-    chip: ".p-4 { padding: 16px }",
-  },
-];
-
-function HowItWorks() {
-  return (
-    // light: a card on the page; dark: the logo's slate
-    <section className="relative overflow-hidden rounded-3xl border border-line bg-card px-6 py-16 text-ink shadow-sm sm:px-12 sm:py-20 dark:border-transparent dark:bg-logo dark:text-[#ece6d8] dark:shadow-none">
-      <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_20rem_at_80%_0%,rgb(199_162_93/0.22),transparent_70%)]"
-        aria-hidden="true"
-      />
-      <div className="relative">
-        <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase dark:text-gold">
-          {tr("How it works")}
-        </p>
-        <h2 className="mt-3 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance text-ink sm:text-4xl dark:text-white">
-          {tr("From a class name to a style, the same way on every platform")}
-        </h2>
-        <ol className="mt-12 grid gap-6 md:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <li key={s.n} className="list-none">
-              <Reveal delay={i * 120} className="h-full">
-                <div className="relative h-full flex flex-col rounded-2xl border border-line bg-panel/70 p-7 backdrop-blur transition duration-300 hover:-translate-y-1 hover:border-gold/40 dark:border-white/10 dark:bg-white/5">
-                  <span className="grid size-9 place-items-center rounded-full bg-gold font-display text-lg font-semibold text-logo">
-                    {s.n}
-                  </span>
-                  <h3 className="mt-4 text-lg font-semibold text-ink dark:text-white">
-                    {tr(s.title)}
-                  </h3>
-                  <p className="mt-2 mb-auto text-sm leading-6 text-muted dark:text-[#b4c0c5]">
-                    {tr(s.text)}
-                  </p>
-                  <code className="mt-5 block truncate rounded-lg border border-line bg-snippet px-3 py-2 font-mono text-xs text-accent dark:border-white/10 dark:bg-black/25 dark:text-ember">
-                    {s.chip}
-                  </code>
-                </div>
-              </Reveal>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
 
 function Explore() {
   return (
@@ -540,11 +391,11 @@ function Closing() {
             />
           </div>
           <h2 className="mt-6 font-display text-3xl font-semibold tracking-tight text-balance text-ink sm:text-4xl">
-            {tr("Try it without installing anything")}
+            {tr("Try Kbach in your browser")}
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted">
             {tr(
-              "The playground runs Kbach in your browser: write HTML with classes, add a script, inspect any element and see the CSS it makes.",
+              "The playground runs the real engine: write HTML with classes, add a script, and inspect any element to see the CSS it gets. Nothing to install.",
             )}
           </p>
           <div className="mx-auto mt-8 grid w-full max-w-md gap-3 sm:grid-cols-2">
@@ -590,9 +441,7 @@ export function Landing() {
   return (
     <div className="pb-8">
       <Hero />
-      <Stats />
-      <Features />
-      <HowItWorks />
+      <Why />
       <Explore />
       <Closing />
     </div>

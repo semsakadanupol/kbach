@@ -69,7 +69,7 @@ check(title === 'Playground', 'the header says Playground (' + title + ')');
 // --- VS Code: the tabs, the status bar in Kbach's gold (no Explorer side panel)
 check(!(await p.$('nav[aria-label="Explorer"]')), 'there is no Explorer side panel');
 const tabs = await p.$$eval('[role="tablist"][aria-label="Files"] [role="tab"]', (ts) => ts.map((x) => x.textContent.trim()));
-check(tabs.length === 4 && tabs[2].includes('kbach.config.js'), 'the tabs show the same four files: ' + tabs.join(' / '));
+check(tabs.length === 5 && tabs[2].includes('kbach.config.js') && tabs[3].includes('kbach.css') && tabs[4].includes('native-styles.js'), 'the tabs show the three files, then kbach.css and native-styles.js: ' + tabs.join(' / '));
 const look = await p.evaluate(() => ({
   status: getComputedStyle(document.querySelector('section[aria-label="Code"] > div:last-of-type')).backgroundColor,
   color: getComputedStyle(document.querySelector('section[aria-label="Code"] > div:last-of-type')).color,

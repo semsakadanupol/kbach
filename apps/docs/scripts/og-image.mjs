@@ -34,9 +34,9 @@ const html = `<!doctype html>
   .brand img { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 6px 20px rgb(135 100 47 / .25), 0 0 0 1px rgb(199 162 93 / .4); }
   .brand span { font-family: Fraunces, serif; font-size: 40px; font-weight: 600; letter-spacing: -.01em; }
   .brand em { margin-left: 6px; font-style: normal; font-family: Geist; font-size: 22px; color: #5b676d; font-weight: 500; }
-  h1 { margin-top: 64px; font-family: Fraunces, serif; font-weight: 600; font-size: 84px; line-height: 1.02; letter-spacing: -.035em; }
+  h1 { margin-top: 44px; max-width: 760px; font-family: Fraunces, serif; font-weight: 600; font-size: 68px; line-height: 1.04; letter-spacing: -.035em; }
   h1 b { display: block; font-weight: 600; color: #b08a45; }
-  p { margin-top: 26px; font-size: 27px; line-height: 1.45; color: #5b676d; max-width: 820px; }
+  p { margin-top: 22px; font-size: 25px; line-height: 1.45; color: #5b676d; max-width: 820px; }
   .chips { position: absolute; right: 64px; top: 150px; display: flex; flex-direction: column; align-items: flex-end; gap: 16px; }
   .chip { font-family: 'Geist Mono', monospace; font-size: 20px; font-weight: 500; padding: 9px 16px; border-radius: 12px; background: #fff; border: 1px solid #e4dccb; box-shadow: 0 4px 14px rgb(31 39 43 / .06); color: #2e393f; }
   .chip:nth-child(odd) { transform: rotate(-3deg) translateX(-24px); }
@@ -49,8 +49,8 @@ const html = `<!doctype html>
   <div class="chips">${chips.map((c) => `<div class="chip">${c}</div>`).join('')}</div>
   <div class="wrap">
     <div class="brand"><img src="${logo}" alt=""><span>Kbach</span><em>Docs</em></div>
-    <h1>One set of classes.<b>Every platform.</b></h1>
-    <p>Style React, React Native and plain HTML with short class names, from one Rust engine.</p>
+    <h1>Write a class once.<b>Style web, iOS, Android and HTML.</b></h1>
+    <p>Short class names for React, React Native and plain HTML pages, read by one Rust engine.</p>
     <div class="foot"><span>React</span><span>React Native</span><span>Expo</span><span>Plain HTML</span></div>
   </div>
 </body></html>`;
@@ -59,7 +59,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await page.setContent(html, { waitUntil: 'networkidle' });
 await page.evaluate(async () => {
-  await Promise.all(['600 84px Fraunces', '500 21px Geist', '500 20px "Geist Mono"'].map((f) => document.fonts.load(f)));
+  await Promise.all(['600 68px Fraunces', '500 21px Geist', '500 20px "Geist Mono"'].map((f) => document.fonts.load(f)));
   await document.fonts.ready;
 });
 await page.screenshot({ path: join(root, 'public', 'og.png') });

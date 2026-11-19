@@ -39,6 +39,33 @@ itself), with a small Markdown reader of its own. The only app under
   "Report an issue"). "Last updated" under each page is its file's last
   commit date, worked out at build time in `vite.config.ts`
   (`__PAGE_DATES__`); a file not committed yet shows its modified time.
+- **Home page:** `src/components/Landing.tsx`: Hero (headline, buttons
+  and the install box on the left; a code card on the right with React /
+  React Native / HTML tabs showing the same classes), Why (three cards),
+  Explore, Closing. No live class demo in the hero: trying classes is the
+  playground's job. Its texts go through `tr()`, so a new one needs a
+  Khmer entry in `src/i18n.ts`. The build plugin scans `className=`,
+  `clsx()`-style calls and template literals, not plain strings: a class
+  kept in a `const x = "..."` gets no CSS (write it as a template
+  literal), and the code card's samples are plain strings on purpose so
+  they aren't scanned. `tests/e2e/home.mjs` checks that every class on
+  the page has CSS and that the samples match across tabs.
+- **Playground editor tabs:** the reader's `index.html`, script and
+  `kbach.config.js`, then two read-only outputs: `kbach.css` (what the
+  build plugin writes) and `native-styles.js`
+  (`src/playground/nativeStyles.ts`): one style object per distinct class
+  list, from `resolve_style_json` with the playground's theme, at the
+  picked device's width (390 when the preview fills the panel) and the
+  preview's light/dark. Properties are sorted with
+  `src/reference/native.ts`: one React Native doesn't have is listed as
+  "ignored", and a class with nothing at any width, mode or press is
+  "web only". `hover:`, `focus:`, `disabled:`, `data-*:` and `aria-*:` are
+  stripped before that check, because `@kbach/react-native`'s JSX runtime
+  applies them from props, not the engine. The web theme's default
+  `surface` color is removed too, since `@kbach/react-native`'s defaults
+  don't have it. The playground offers one example on purpose
+  (`ONLY_EXAMPLE` in `src/playground/examples.ts`); there's no examples
+  menu.
 
 ## Build and deploy
 

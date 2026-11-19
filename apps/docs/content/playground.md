@@ -9,7 +9,7 @@ description: Write HTML with Kbach classes, add a script in JavaScript or TypeSc
 ## How it's laid out
 
 - **The bar on top** is the whole project: the **example** you started from (a dot means you've edited it), **Run** with its **Auto** switch, the layout, full screen, **⋯** and **Share**.
-- **The editor** holds the files: `index.html`, the script, and `kbach.css`, the CSS Kbach generated for your classes (read-only). Its status bar has **Format**, the problem count, and **Fix all** when there are Tailwind CSS classes to rename.
+- **The editor** holds your files, `index.html`, the script and `kbach.config.js`, then two that Kbach writes from them (read-only): `kbach.css`, the CSS for your classes, and `native-styles.js`, the style objects `@kbach/react-native` gives the same classes on a phone. Classes that do nothing there are marked **web only**. Its status bar has **Format**, the problem count, and **Fix all** when there are Tailwind CSS classes to rename.
 - **The preview** is how you look at the page: **Preview** or **Console**, **Inspect**, light or dark, and the device.
 
 Every visit starts from the **Landing page**. The code you edited last time is kept: **Restore my last code** (in the status bar, and in the **⋯** menu) brings it back.

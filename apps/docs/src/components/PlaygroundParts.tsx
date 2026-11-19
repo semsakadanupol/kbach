@@ -17,7 +17,7 @@ export function FileTab({ active, onClick, badge, children, title }: { active: b
       title={title}
       // VS Code's editor tabs: the open one joins the editor, a blue line on top
       className={clsx(
-        'relative flex shrink-0 items-center gap-1.5 border-r border-(--ed-tabs) px-2 font-sans text-[13px] transition-colors @min-[40rem]:px-3',
+        'relative flex shrink-0 items-center gap-1.5 border-r border-(--ed-tabs) px-1.5 font-sans text-[13px] transition-colors @min-[28rem]:px-2 @min-[50rem]:px-3',
         active ? 'bg-(--ed-bg) text-(--ed-tab-on-fg)' : 'bg-(--ed-tab) text-(--ed-tab-fg) hover:text-(--ed-icon-hover)',
       )}
     >

@@ -14,6 +14,7 @@ import { CANVAS_SANDBOX, canvasBase, canvasDocument, classesInHtml, exportDocume
 import { compileScript, type ScriptLang } from '../playground/script';
 import { initialFiles, isPristineExample, saveFiles, savedFiles, shareHash, type PlaygroundFiles } from '../playground/share';
 import { addClassInSource, elementAt, elementForTrail, removeClassInSource, sourceTree, trailForElement, type Trail } from '../playground/sourceMap';
+import { nativeStylesFile } from '../playground/nativeStyles';
 import {
   ArrowLeftIcon,
   InspectIcon,
@@ -39,6 +40,9 @@ const AUTORUN_KEY = 'kbach-playground-autorun';
 /** Narrower than this, side by side leaves neither pane usable: the panes stack. */
 const SIDE_BY_SIDE_MIN = 760;
 const TAG = 'kbach-playground';
+
+/** The editor's tabs: the reader's three files, then Kbach's two outputs. */
+type FileId = 'html' | 'script' | 'config' | 'css' | 'native';
 
 function read(key: string): string | null {
   try {
@@ -122,8 +126,9 @@ export function Playground() {
   const [script, setScript] = useState(initial.script);
   const [lang, setLang] = useState<ScriptLang>(initial.lang);
   const [config, setConfig] = useState(initial.config);
-  // the reader's files, and the stylesheet Kbach generates from them (read-only)
-  const [file, setFile] = useState<'html' | 'script' | 'config' | 'css'>('html');
+  // the reader's files, and what Kbach makes from them (read-only): the
+  // stylesheet, and the React Native style objects
+  const [file, setFile] = useState<FileId>('html');
   // kbach.config.js, read as data: the theme everything here uses. A config
   // that doesn't parse keeps the last good theme, and shows its error.
   const parsedConfig = useMemo(() => parseConfig(config), [config]);
@@ -194,6 +199,7 @@ export function Playground() {
   const htmlEditor = useRef<EditorHandle>(null);
   const scriptEditor = useRef<EditorHandle>(null);
   const cssEditor = useRef<EditorHandle>(null);
+  const nativeEditor = useRef<EditorHandle>(null);
   const configEditor = useRef<EditorHandle>(null);
 
   // the canvas currently showing: its generation, whether it said it's ready,
@@ -417,7 +423,7 @@ export function Playground() {
   }, [notice]);
 
   const activeEditor = () =>
-    file === 'html' ? htmlEditor.current : file === 'script' ? scriptEditor.current : file === 'config' ? configEditor.current : cssEditor.current;
+    file === 'html' ? htmlEditor.current : file === 'script' ? scriptEditor.current : file === 'config' ? configEditor.current : file === 'css' ? cssEditor.current : nativeEditor.current;
   const runAgain = useCallback(() => setRun((r) => r + 1), []);
 
   useEffect(() => {
@@ -606,11 +612,12 @@ export function Playground() {
       {text}
     </span>
   );
-  const projectFiles: { id: 'html' | 'script' | 'config' | 'css'; name: string; short: string; icon: ReactNode; title?: string; error?: boolean }[] = [
+  const projectFiles: { id: FileId; name: string; short: string; icon: ReactNode; title?: string; error?: boolean }[] = [
     { id: 'html', name: 'index.html', short: 'HTML', icon: fileIcon('<>', '#e37933') },
     { id: 'script', name: scriptName, short: lang.toUpperCase(), icon: lang === 'ts' ? fileIcon('TS', '#3178c6') : fileIcon('JS', '#cbcb41') },
     { id: 'config', name: 'kbach.config.js', short: 'Config', icon: fileIcon('{}', '#cbcb41'), title: 'kbach.config.js: colors, breakpoints, dark mode (as in a project)', error: !!parsedConfig.error },
     { id: 'css', name: 'kbach.css', short: 'CSS', icon: fileIcon('#', '#519aba'), title: 'The CSS Kbach generated for your classes (read-only)' },
+    { id: 'native', name: 'native-styles.js', short: 'Native', icon: fileIcon('RN', '#58c4dc'), title: 'The style objects @kbach/react-native gives the same classes on a phone (read-only)' },
   ];
 
   const deviceSize = DEVICES.find((d) => d.id === device)?.size ?? null;
@@ -623,6 +630,14 @@ export function Playground() {
   const ruleCount = css?.ruleCount ?? 0;
   // the file a project gets from the build plugin (read-only: it changes as you edit)
   const cssText = css?.file ?? '';
+  // the same classes on React Native: made only while its tab is open, at the
+  // picked device's width (a phone's, 390, when the preview fills the panel)
+  const nativeWidth = dims?.w ?? 390;
+  const native = useMemo(
+    () => (file === 'native' && engineReady ? nativeStylesFile(html, theme, { dark, width: nativeWidth }) : null),
+    [file, engineReady, html, theme, dark, nativeWidth],
+  );
+  const nativeText = native?.file ?? '';
   const problems = logs.filter((l) => l.level === 'error').length;
   // errors with a line in the script, for the editor to show on those lines
   const runErrors: RunError[] = logs
@@ -742,8 +757,8 @@ export function Playground() {
                 {projectFiles.map((f) => (
                   <FileTab key={f.id} active={file === f.id} onClick={() => setFile(f.id)} title={f.title} badge={f.icon}>
                     {/* the full name when there's room, a short one, then the icon alone on a phone */}
-                    <span className="sr-only @min-[40rem]:not-sr-only">{f.name}</span>
-                    <span aria-hidden="true" className="hidden @min-[28rem]:inline @min-[40rem]:hidden">{f.short}</span>
+                    <span className="sr-only @min-[50rem]:not-sr-only">{f.name}</span>
+                    <span aria-hidden="true" className="hidden @min-[28rem]:inline @min-[50rem]:hidden">{f.short}</span>
                     {f.error && <span className="size-1.5 shrink-0 rounded-full bg-[#f14c4c]" aria-label="(has an error)" />}
                   </FileTab>
                 ))}
@@ -791,7 +806,7 @@ export function Playground() {
               >
                 <TrashIcon className="text-[15px]" />
               </button>
-              <CopyButton text={file === 'html' ? html : file === 'script' ? script : file === 'config' ? config : cssText} tone="editor" className="shrink-0" />
+              <CopyButton text={file === 'html' ? html : file === 'script' ? script : file === 'config' ? config : file === 'css' ? cssText : nativeText} tone="editor" className="shrink-0" />
             </div>
             </div>
             {/* isolate: CodeMirror's gutter is z-index 200; this keeps it (and the
@@ -851,6 +866,17 @@ export function Playground() {
                 onStatus={file === 'css' ? setStatus : undefined}
                 onRun={runAgain}
               />
+              <KbachEditor
+                ref={nativeEditor}
+                label="native-styles.js, the React Native styles Kbach makes (read-only)"
+                mode="native"
+                value={nativeText}
+                onChange={() => {}}
+                wrap={wrap}
+                hidden={file !== 'native'}
+                onStatus={file === 'native' ? setStatus : undefined}
+                onRun={runAgain}
+              />
             </div>
           </div>
         </div>
@@ -861,7 +887,9 @@ export function Playground() {
               ? 'HTML · Emmet'
               : file === 'css'
                 ? 'CSS · ' + ruleCount + ' rules · read-only'
-                : file === 'config'
+                : file === 'native'
+                  ? 'React Native · ' + nativeWidth + ' wide · ' + (dark ? 'dark' : 'light') + ' · read-only'
+                  : file === 'config'
                   ? 'JavaScript · Kbach config'
                   : lang === 'ts'
                     ? 'TypeScript'
@@ -871,7 +899,7 @@ export function Playground() {
           fixes={file === 'html' || file === 'script' ? fixes.length : 0}
           onFixAll={fixAll}
           onProblems={() => activeEditor()?.openProblems()}
-          onFormat={file === 'css' ? undefined : () => activeEditor()?.format()}
+          onFormat={file === 'css' || file === 'native' ? undefined : () => activeEditor()?.format()}
           onShortcuts={() => setShortcuts((s) => !s)}
         />
         {shortcuts && <ShortcutSheet onClose={() => setShortcuts(false)} />}

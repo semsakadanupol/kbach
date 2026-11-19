@@ -172,59 +172,38 @@ export const KM: Record<string, string> = {
 
   // the home page
   'Install for': 'ដំឡើងសម្រាប់',
-  'New: the playground has an inspector': 'ថ្មី៖ playground មាន inspector ហើយ',
-  'Try the playground': 'សាកល្បង playground',
-  'One set of classes.': 'class តែមួយឈុត។',
-  'Every platform.': 'គ្រប់ platform។',
-  'Kbach is a styling engine: you style elements with short class names like p-4 and bg-blue-6. Write them once, and they style React on the web, React Native on iOS and Android, and a plain HTML page.':
-    'Kbach ជា styling engine ដែលឱ្យអ្នករចនា element ដោយឈ្មោះ class ខ្លីៗ ដូចជា p-4 និង bg-blue-6។ សរសេរតែម្តង ប្រើបានទាំង React លើ web, React Native លើ iOS និង Android និងទំព័រ HTML ធម្មតា។',
   'Open the playground': 'បើក playground',
   'Works with': 'ដំណើរការជាមួយ',
-  'Kbach in numbers': 'Kbach តាមតួលេខ',
-  'Rust engine behind every platform': 'Rust engine នៅពីក្រោយគ្រប់ platform',
-  'targets: React, React Native, HTML': 'គោលដៅ៖ React, React Native, HTML',
-  'colors: 26 families of 12 shades': 'ពណ៌៖ 26 ក្រុម ក្រុមនីមួយៗមាន 12 កម្រិត',
-  'JavaScript for styles in the browser, with the build plugin': 'JavaScript សម្រាប់ style ក្នុង browser នៅពេលប្រើ build plugin',
   'Why Kbach': 'ហេតុអ្វីជ្រើសរើស Kbach',
-  'The class names you know, wherever your code runs': 'ឈ្មោះ class ដែលអ្នកស្គាល់ នៅគ្រប់កន្លែងដែលកូដរបស់អ្នកដំណើរការ',
-  'One engine resolves every class, so a component looks the same on the web and on a phone, and you learn the names once.':
-    'Engine តែមួយបំប្លែង class ទាំងអស់ ដូច្នេះ component មើលទៅដូចគ្នាទាំងលើ web និងលើទូរស័ព្ទ ហើយអ្នករៀនឈ្មោះ class តែម្តងគត់។',
-  'Build time on the web': 'នៅពេល build លើ web',
-  'A Vite or PostCSS plugin scans your source and writes a real kbach.css. className stays a plain string.':
-    'Plugin របស់ Vite ឬ PostCSS អានកូដរបស់អ្នក ហើយសរសេរ CSS ចូលឯកសារ kbach.css។ className នៅតែជា string ធម្មតា។',
-  'Native without a stylesheet': 'Native ដោយគ្មាន stylesheet',
-  'In React Native the same classes become style objects as each element renders, on Android, iOS and Expo.':
-    'ក្នុង React Native class ដដែលក្លាយជា style object ពេល element render ទាំងលើ Android, iOS និង Expo។',
-  'A script tag is enough': 'Tag script តែមួយគ្រប់គ្រាន់',
-  'For a plain HTML page, one script from a CDN styles it in the browser. No bundler, no React.':
-    'សម្រាប់ទំព័រ HTML ធម្មតា គ្រាន់តែដាក់ script ពី CDN នោះ browser ដាក់ style ឱ្យទំព័រដោយខ្លួនឯង។ មិនបាច់ bundler មិនបាច់ React។',
-  'A palette that lines up': 'តារាងពណ៌ដែលស៊ីគ្នាល្អ',
-  '26 color families, 12 shades each, light and dark. Add your own theme colors in kbach.config.js.':
-    'ពណ៌ 26 ក្រុម ក្រុមនីមួយៗមាន 12 កម្រិត សម្រាប់ភ្លឺ និងងងឹត។ បន្ថែមពណ៌ theme ផ្ទាល់ខ្លួនរបស់អ្នកក្នុង kbach.config.js។',
-  'Help in your editor': 'ជំនួយក្នុង editor របស់អ្នក',
-  'The VS Code extension completes classes, shows their CSS on hover and offers the fix for a typo.':
-    'VS Code extension ណែនាំ class ពេលវាយ បង្ហាញ CSS ពេល hover និងជួយកែពេលវាយខុស។',
-  'Set up in one command': 'រៀបចំដោយប្រើពាក្យបញ្ជាតែមួយ',
-  'npx @kbach/cli init installs the package, adds the plugin and imports the CSS. doctor checks a project.':
-    'npx @kbach/cli init ដំឡើង package ដាក់ plugin និង import CSS ឱ្យអ្នក។ doctor ពិនិត្យ project ដែលរៀបចំរួច។',
-  'How it works': 'របៀបដែលវាដំណើរការ',
-  'From a class name to a style, the same way on every platform': 'ពីឈ្មោះ class ទៅជា style តាមរបៀបដូចគ្នានៅគ្រប់ platform',
-  'Write class names': 'សរសេរឈ្មោះ class',
-  'In className, in clsx() or kb(), or in an HTML class attribute.': 'ក្នុង className ក្នុង clsx() ឬ kb() ឬក្នុង attribute class របស់ HTML។',
-  'One engine reads them': 'Engine តែមួយអាន class ទាំងនោះ',
-  'The Rust engine parses each class and its variants, with your kbach.config.js theme.':
-    'Rust engine បកស្រាយ class និង variant នីមួយៗ ដោយប្រើ theme ក្នុង kbach.config.js របស់អ្នក។',
-  'You get styles': 'អ្នកទទួលបាន style',
-  'A CSS file on the web, style objects in React Native, a style tag in a plain page.':
-    'ឯកសារ CSS លើ web, style object ក្នុង React Native និង tag style ក្នុងទំព័រធម្មតា។',
+  'Open source': 'Open source',
+  'Write a class once.': 'សរសេរ class តែម្តង។',
+  'Style web, iOS, Android and HTML.': 'ប្រើបានលើ web, iOS, Android និង HTML។',
+  'Kbach styles React, React Native and plain HTML pages with short class names. One Rust engine reads them, so a class means the same thing everywhere.':
+    'Kbach រចនា React, React Native និងទំព័រ HTML ធម្មតា ដោយឈ្មោះ class ខ្លីៗ។ Rust engine តែមួយអាន class ទាំងនោះ ដូច្នេះ class នីមួយៗមានន័យដូចគ្នាគ្រប់ទីកន្លែង។',
+  'The highlighted lines are the same in all three: switch the tabs.':
+    'បន្ទាត់ដែលបន្លិច ដូចគ្នាទាំងបី៖ សាកប្តូរ tab មើល។',
+  'Read the look from the markup': 'មើល markup ក៏ដឹងរូបរាង',
+  'Each class sets one thing: p-6 is the padding, rounded-2xl rounds the corners. You see how an element looks without opening a stylesheet, and change it in place.':
+    'Class នីមួយៗកំណត់តែមួយចំណុច៖ p-6 ជា padding, rounded-2xl ធ្វើឱ្យជ្រុងមូល។ អ្នកដឹងថា element មើលទៅយ៉ាងណា ដោយមិនបាច់បើក stylesheet ហើយកែបាននៅនឹងកន្លែង។',
+  'One engine, three platforms': 'Engine តែមួយ សម្រាប់បី platform',
+  'On the web a build plugin writes a CSS file. In React Native each element gets its styles as it renders. In a plain page, one script tag does it. The class names stay the same.':
+    'លើ web, build plugin សរសេរឯកសារ CSS។ ក្នុង React Native, element នីមួយៗបាន style ពេលវា render។ ក្នុងទំព័រធម្មតា tag script តែមួយគ្រប់គ្រាន់។ ឈ្មោះ class នៅដដែល។',
+  'How Kbach works': 'របៀបដែល Kbach ដំណើរការ',
+  'Mistakes don\'t stay hidden': 'កំហុសមិនលាក់ខ្លួនទេ',
+  'The terminal, the VS Code extension and the playground name every class that doesn\'t exist, and the one you meant. AI assistants get Kbach\'s rules with one command.':
+    'Terminal, VS Code extension និង playground ប្រាប់រាល់ class ដែលមិនមាន ព្រមទាំង class ដែលអ្នកចង់សរសេរ។ AI ក៏ទទួលច្បាប់របស់ Kbach បានដោយពាក្យបញ្ជាតែមួយ។',
+  'Common mistakes': 'កំហុសដែលជួបញឹកញាប់',
+  'Styling you can read, wherever your code runs': 'រចនាដែលអានយល់ នៅគ្រប់កន្លែងដែលកូដរបស់អ្នករត់',
+  'Short class names instead of stylesheets, one engine behind three platforms, and tools that catch mistakes as you type.':
+    'ឈ្មោះ class ខ្លីៗជំនួស stylesheet, engine តែមួយសម្រាប់បី platform និងឧបករណ៍ដែលចាប់កំហុសពេលអ្នកវាយ។',
+  'Try Kbach in your browser': 'សាក Kbach ក្នុង browser របស់អ្នក',
+  'The playground runs the real engine: write HTML with classes, add a script, and inspect any element to see the CSS it gets. Nothing to install.':
+    'Playground រត់ engine ពិតប្រាកដ៖ សរសេរ HTML ជាមួយ class បន្ថែម script ហើយ inspect element ណាក៏បាន ដើម្បីមើល CSS របស់វា។ មិនបាច់ដំឡើងអ្វីទេ។',
   'The docs': 'ឯកសារ',
   'Explore the documentation': 'ស្វែងយល់ពីឯកសារ',
   'Start with the introduction, or jump straight to the part you need.': 'ចាប់ផ្តើមពីសេចក្តីផ្តើម ឬលោតទៅផ្នែកដែលអ្នកត្រូវការភ្លាម។',
   '{n} pages': '{n} ទំព័រ',
   'Start with {page}': 'ចាប់ផ្តើមពី {page}',
-  'Try it without installing anything': 'សាកល្បងវាដោយមិនចាំបាច់ដំឡើងអ្វីទាំងអស់',
-  'The playground runs Kbach in your browser: write HTML with classes, add a script, inspect any element and see the CSS it makes.':
-    'Playground ដំណើរការ Kbach ក្នុង browser របស់អ្នក៖ សរសេរ HTML ជាមួយ class បន្ថែម script ពិនិត្យ element ណាមួយ ហើយមើល CSS ដែលវាបង្កើត។',
   'Install Kbach': 'ដំឡើង Kbach',
 
   // the VS Code extension box (::extension)

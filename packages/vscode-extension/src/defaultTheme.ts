@@ -15,6 +15,10 @@ export interface EngineTheme {
   fontFamily: Record<string, string>;
   darkMode: 'attribute' | 'class' | 'media';
   container: ContainerConfig;
+  /** Custom `@keyframes` bodies by name, from `extend.keyframes` (see kbachConfigResolve.ts). */
+  keyframes?: Record<string, string>;
+  /** Named animations for `animate-<name>`, from `extend.animation`. */
+  animation?: Record<string, string>;
 }
 
 /**

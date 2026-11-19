@@ -24,7 +24,27 @@ export interface KbachConfig {
     screens?: Record<string, number>;
     fontFamily?: Record<string, string>;
     container?: ContainerConfig;
+    /** Custom `@keyframes`: steps as an object (`{ '50%': { transform: 'rotate(3deg)' } }`) or the block's body as CSS text. */
+    keyframes?: Record<string, KeyframesSteps | string>;
+    /** Named animations for `animate-<name>`: `{ wiggle: 'wiggle 1s ease-in-out infinite' }`. */
+    animation?: Record<string, string>;
   };
+}
+
+/** One `@keyframes` block as an object: each step -> its declarations. */
+export type KeyframesSteps = Record<string, Record<string, string | number>>;
+
+/** `animationTimingFunction` -> `animation-timing-function`; `--custom` properties as written. */
+function cssProperty(name: string): string {
+  return name.startsWith('--') ? name : name.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+}
+
+/** A keyframes entry as the CSS text inside `@keyframes name { ... }`, which is what the engine reads. */
+function keyframesBody(steps: KeyframesSteps | string): string {
+  if (typeof steps === 'string') return steps.trim();
+  return Object.entries(steps)
+    .map(([step, decls]) => step + ' { ' + Object.entries(decls).map(([p, v]) => cssProperty(p) + ': ' + v).join('; ') + ' }')
+    .join(' ');
 }
 
 function parseHexRgb(hex: string): [number, number, number] | null {
@@ -122,6 +142,13 @@ export function resolveKbachConfig(config: KbachConfig, base: EngineTheme): Engi
   }
   if (config.extend?.container) {
     theme = { ...theme, container: { ...theme.container, ...config.extend.container } };
+  }
+  if (config.extend?.keyframes) {
+    const bodies = Object.fromEntries(Object.entries(config.extend.keyframes).map(([name, steps]) => [name, keyframesBody(steps)]));
+    theme = { ...theme, keyframes: { ...theme.keyframes, ...bodies } };
+  }
+  if (config.extend?.animation) {
+    theme = { ...theme, animation: { ...theme.animation, ...config.extend.animation } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

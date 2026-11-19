@@ -41,6 +41,15 @@ export interface ThemeConfig {
   darkMode: DarkModeStrategy;
   /** Optional, matching `ContainerConfig`'s own `#[serde(default)]` on the Rust side — an omitted theme.container behaves exactly like `{}`. */
   container?: ContainerConfig;
+  /**
+   * Custom `@keyframes`: name -> the block's body as CSS text
+   * (`'0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) }'`).
+   * `resolveKbachConfig` writes it from `kbach.config.js`'s `extend.keyframes`
+   * (object form allowed there). Any `animation` naming it emits the block.
+   */
+  keyframes?: Record<string, string>;
+  /** Named animations for `animate-<name>`: name -> an `animation` value (`'wiggle 1s ease-in-out infinite'`). */
+  animation?: Record<string, string>;
 }
 
 // PALETTE (imported above) is Kbach's default color palette — generated

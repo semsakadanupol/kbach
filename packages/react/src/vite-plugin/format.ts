@@ -37,7 +37,15 @@ export function formatKbachCSS(tokenRules: Map<string, RuleEntry[]>, theme: Them
   // `Array.prototype.sort` is a stable sort (ES2019+), so same-order rules
   // keep their original relative (scan-discovery) order.
   allEntries.sort((a, b) => a.order - b.order);
-  const allRules = allEntries.map((e) => e.rule);
+  // Each class brings the `@keyframes` its animation needs, so two classes
+  // with the same animation (`animate-spin hover:animate-spin`, or
+  // `animate-wiggle` and `animate-[wiggle_2s]`) bring the same block: keep
+  // one. Only keyframes can repeat; every other rule's selector is its own
+  // class.
+  const seenKeyframes = new Set<string>();
+  const allRules = allEntries
+    .map((e) => e.rule)
+    .filter((rule) => !rule.startsWith('@keyframes ') || (!seenKeyframes.has(rule) && !!seenKeyframes.add(rule)));
 
   const merged = mergeResponsiveMediaBlocks(allRules);
   const compact = merged.join('\n');

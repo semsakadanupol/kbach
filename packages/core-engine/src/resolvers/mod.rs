@@ -24,18 +24,23 @@ use crate::theme::ThemeConfig;
 
 pub use color::{expand_mode_aware_color_classes, substitute_mode_aware_color_token};
 
-/// Looks up the `@keyframes` name + body for an `animate-*` utility's value
-/// (e.g. `"spin"` -> `("kb-spin", "from { ... } to { ... }")`) — consulted
-/// by `lib.rs::resolve_class_string` to emit the keyframes block as a
-/// separate top-level rule alongside the normal `animation: ...` rule
-/// `effects::resolve` produces for the same token. `None` for `"none"` (and
-/// anything else unrecognized) — there's no keyframes body for "no
-/// animation".
-pub fn animation_keyframes(parsed: &ParsedClass) -> Option<(&'static str, &'static str)> {
-    if parsed.utility != "animate" {
-        return None;
+/// The `@keyframes` blocks (name + body) a class's declarations need: every
+/// one its `animation` (or `animation-name`) names, built-in
+/// (`animate-spin` -> `("kb-spin", "from { ... } to { ... }")`) or from the
+/// theme's `keyframes` (`animate-wiggle` -> `("wiggle", ...)`). Consulted by
+/// `lib.rs::resolve_class_string` to emit each block as a separate
+/// top-level rule alongside the class's own rule. Empty for `animate-none`,
+/// a `var()`, or a name nothing defines.
+pub fn animation_keyframes(decls: &[Declaration], theme: &ThemeConfig) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for d in decls.iter().filter(|d| d.property == "animation" || d.property == "animation-name") {
+        for block in effects::keyframes_in(&d.value, theme) {
+            if !out.iter().any(|(name, _)| *name == block.0) {
+                out.push(block);
+            }
+        }
     }
-    effects::keyframes_for(parsed.value.as_deref()?)
+    out
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

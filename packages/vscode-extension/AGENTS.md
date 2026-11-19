@@ -224,7 +224,12 @@ built-in default palette — `resolveEffectiveThemeJson` (`extension.ts`)
 3. `resolveKbachConfig` (`kbachConfigResolve.ts`) is the same kind of
    port of that package's own merge algorithm (`extend` merges onto
    `DEFAULT_THEME`, `theme` replaces a section entirely, color aliasing/
-   opacity-suffix resolution, grouped `dark` block) — not reinvented.
+   opacity-suffix resolution, grouped `dark` block, `extend.keyframes`
+   written as CSS text and `extend.animation`) — not reinvented. The
+   keyframes only reach hovers and diagnostics once the vendored engine is
+   core-engine 1.0.0-beta.22 or later (the `@kbach/core-engine` pin in
+   package.json); with an older one, `animate-wiggle` still shows as
+   unknown.
 
 Both `require()` and `import()` in `kbachConfigLoader.ts` deliberately
 defeat Node's own module cache (a cache-busting `?t=` query string for

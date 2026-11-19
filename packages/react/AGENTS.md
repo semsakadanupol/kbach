@@ -220,6 +220,13 @@ The suggestion is computed only for a class that is really unknown.
   never reached the engine. `kb()` at runtime was unaffected. The scanner
   now lets through a `(--name)` / `(hint:--name)` group that follows a `-`
   or `/`. The bracket spelling (`p-[var(--gap)]`) always worked.
+- **`animate-wiggle` from `extend.keyframes`/`extend.animation` has no
+  style, or `animate-[spin_3s_linear_infinite]` doesn't spin** — you're on
+  `@kbach/react` 1.0.0-beta.34 / core-engine 1.0.0-beta.21 or earlier:
+  config keyframes were lost in the move to the Rust engine. Restored in
+  1.0.0-beta.35 / core-engine 1.0.0-beta.22 (see the root AGENTS.md §6.2).
+  kbach.css keeps one copy of each `@keyframes` block (`format.ts`), even
+  when several classes use it.
 - **Build fails after adding/editing `kbach.config.js`** — an unquoted
   hyphenated object key (`surface-dim:` instead of `'surface-dim':`) is a
   syntax error; `loadConfigFile` (vite-plugin/index.ts) re-throws it

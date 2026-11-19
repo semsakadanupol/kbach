@@ -68,6 +68,19 @@ pub struct ThemeConfig {
     pub dark_mode: DarkModeStrategy,
     #[serde(default)]
     pub container: ContainerConfig,
+    /// Custom `@keyframes` (`kbach.config.js`'s `extend.keyframes`): name ->
+    /// the block's body as CSS text, e.g. `"0%, 100% { transform:
+    /// rotate(-3deg) } 50% { transform: rotate(3deg) }"`. The JS side
+    /// (`@kbach/react`'s `resolveKbachConfig`) turns the config's object
+    /// form into this text. Emitted, under its own name, by any `animation`
+    /// that names it. Web only, like every keyframes animation.
+    #[serde(default)]
+    pub keyframes: HashMap<String, String>,
+    /// Named animations (`extend.animation`): name -> an `animation` value,
+    /// used as `animate-<name>`, e.g. `"wiggle" -> "wiggle 1s ease-in-out
+    /// infinite"`. A name here wins over a built-in one (`spin`…).
+    #[serde(default)]
+    pub animation: HashMap<String, String>,
 }
 
 thread_local! {

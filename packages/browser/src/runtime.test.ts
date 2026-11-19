@@ -101,6 +101,18 @@ describe('startKbachCdn', () => {
     expect(rule).toContain('color-mix(in srgb, rgb(var(--kb-color-card)) 80%, transparent)');
   });
 
+  it('runs config keyframes: animate-<name> writes the animation and its @keyframes', async () => {
+    document.body.innerHTML = '<div class="animate-wiggle"></div><p class="hover:animate-[wiggle_2s]"></p>';
+    const api = startKbachCdn({
+      document,
+      wasmUrl: 'x.wasm',
+      config: { extend: { keyframes: { wiggle: { '0%, 100%': { transform: 'rotate(-3deg)' }, '50%': { transform: 'rotate(3deg)' } } }, animation: { wiggle: 'wiggle 1s ease-in-out infinite' } } },
+    });
+    await api.ready;
+    expect(css()).toMatch(/@keyframes wiggle\s*\{/);
+    expect(css()).toMatch(/\.animate-wiggle\s*\{[^}]*animation:\s*wiggle 1s ease-in-out infinite/);
+  });
+
   it('config() re-styles the page against the new theme', async () => {
     document.body.innerHTML = '<div class="bg-brand"></div>';
     const api = startKbachCdn({ document, wasmUrl: 'x.wasm' });

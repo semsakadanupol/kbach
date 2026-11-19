@@ -8,6 +8,29 @@ describe('resolveKbachConfig', () => {
     setTheme(defaultTheme);
   });
 
+  // Custom keyframes, as asked for in July 2026 (lost in the move to the Rust engine, restored): the
+  // object form is written as the CSS text the engine reads; a string is kept as written.
+  it('extend.keyframes and extend.animation: steps as objects or CSS text, for animate-<name>', () => {
+    const theme = resolveKbachConfig({
+      extend: {
+        keyframes: {
+          wiggle: { '0%, 100%': { transform: 'rotate(-3deg)', animationTimingFunction: 'ease-in' }, '50%': { transform: 'rotate(3deg)', opacity: 0.5 } },
+          glow: '  from { --glow: 0 } to { --glow: 1 }  ',
+          vars: { to: { '--kb-x': '1px' } },
+        },
+        animation: { wiggle: 'wiggle 1s ease-in-out infinite' },
+      },
+    });
+    expect(theme.keyframes).toEqual({
+      wiggle: '0%, 100% { transform: rotate(-3deg); animation-timing-function: ease-in } 50% { transform: rotate(3deg); opacity: 0.5 }',
+      glow: 'from { --glow: 0 } to { --glow: 1 }',
+      vars: 'to { --kb-x: 1px }',
+    });
+    expect(theme.animation).toEqual({ wiggle: 'wiggle 1s ease-in-out infinite' });
+    // nothing changes for a config without them
+    expect(resolveKbachConfig({}).keyframes).toBeUndefined();
+  });
+
   it('returns defaultTheme unchanged for an empty config', () => {
     expect(resolveKbachConfig({})).toEqual(defaultTheme);
   });

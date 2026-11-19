@@ -69,8 +69,8 @@ pub(crate) fn resolve_class_string(class_string: &str, theme_json: &str) -> Stri
             // `@keyframes` block) alongside the normal `animation: ...`
             // class rule below — see `css::build_keyframes_rule`'s doc
             // comment for why that can't go through `build_rule` at all.
-            if let Some((name, body)) = resolvers::animation_keyframes(&parsed) {
-                out.push(css::build_keyframes_rule(name, body));
+            for (name, body) in resolvers::animation_keyframes(&decls, &theme) {
+                out.push(css::build_keyframes_rule(&name, &body));
             }
             if let Some(rule) = css::build_rule(&parsed, &decls, &theme) {
                 // "container" needs its per-breakpoint `max-width` ladder
@@ -124,8 +124,8 @@ pub(crate) fn resolve_class_string_for_attribute(class_string: &str, theme_json:
                 return Vec::new();
             };
             let mut out = Vec::new();
-            if let Some((name, body)) = resolvers::animation_keyframes(&parsed) {
-                out.push(css::build_keyframes_rule(name, body));
+            for (name, body) in resolvers::animation_keyframes(&decls, &theme) {
+                out.push(css::build_keyframes_rule(&name, &body));
             }
             if let Some(rule) = css::build_rule_for_attribute(&parsed, &decls, &theme) {
                 if parsed.utility == "container" {
@@ -264,6 +264,43 @@ mod tests {
         let joined = result.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
         assert!(joined.contains(".animate-spin { animation: kb-spin 1s linear infinite }"));
         assert!(joined.contains("@keyframes kb-spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }"));
+    }
+
+    // Custom keyframes from kbach.config.js (extend.keyframes + extend.animation), as the JS side sends
+    // them. Added in July 2026 in the old TypeScript engine and lost in the Rust rewrite; restored here.
+    #[test]
+    fn config_keyframes_and_animations_emit_their_own_keyframes_block() {
+        let theme = r#"{"keyframes":{"wiggle":"0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) }"},
+            "animation":{"wiggle":"wiggle 1s ease-in-out infinite","spin-slow":"spin 3s linear infinite"}}"#;
+        let rules = |class: &str| parse_result(&generate_css(class, theme)).rules.into_iter().map(|r| r.rule).collect::<Vec<_>>();
+
+        // animate-<name>: the animation, and its keyframes under its own name
+        let wiggle = rules("animate-wiggle");
+        assert_eq!(wiggle.len(), 2);
+        assert!(wiggle.contains(&"@keyframes wiggle { 0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) } }".to_string()));
+        assert!(wiggle.contains(&".animate-wiggle { animation: wiggle 1s ease-in-out infinite }".to_string()));
+
+        // with a variant, and with an arbitrary value naming the config keyframes
+        assert!(rules("hover:animate-wiggle").iter().any(|r| r.starts_with("@keyframes wiggle ")));
+        let arbitrary = rules("animate-[wiggle_2s_linear]");
+        assert!(arbitrary.iter().any(|r| r.starts_with("@keyframes wiggle ")));
+        assert!(arbitrary.iter().any(|r| r.contains("animation: wiggle 2s linear")));
+
+        // a config animation built on a built-in name runs Kbach's own keyframes
+        let slow = rules("animate-spin-slow");
+        assert!(slow.iter().any(|r| r.contains("animation: kb-spin 3s linear infinite")));
+        assert!(slow.iter().any(|r| r.starts_with("@keyframes kb-spin ")));
+
+        // keyframes the config doesn't define: the animation, no block
+        assert_eq!(rules("animate-[shake_1s]").len(), 1);
+    }
+
+    #[test]
+    fn arbitrary_animations_naming_a_built_in_run_kbachs_keyframes() {
+        let result = parse_result(&generate_css("animate-[spin_3s_linear_infinite]", r#"{}"#));
+        let joined = result.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(joined.contains("animation: kb-spin 3s linear infinite"));
+        assert!(joined.contains("@keyframes kb-spin "));
     }
 
     #[test]

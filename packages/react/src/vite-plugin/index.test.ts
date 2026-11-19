@@ -86,6 +86,30 @@ describe('kbach() plugin — kbach.config.js auto-discovery', () => {
     expect(css).toContain('rgba(var(--color-brand-rgb)');
   });
 
+  it("writes a config animation's own @keyframes into kbach.css (animate-<name> and animate-[...])", async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(join(dir, 'src', 'App.tsx'), '<div className="animate-wiggle hover:animate-[wiggle_2s_linear] animate-spin-slow hover:animate-spin" />', 'utf-8');
+    writeFileSync(
+      join(dir, 'kbach.config.js'),
+      "module.exports = { extend: { keyframes: { wiggle: { '0%, 100%': { transform: 'rotate(-3deg)' }, '50%': { transform: 'rotate(3deg)' } } }, animation: { wiggle: 'wiggle 1s ease-in-out infinite', 'spin-slow': 'spin 3s linear infinite' } } };",
+      'utf-8',
+    );
+
+    const plugin = kbach();
+    await (plugin.configResolved as (r: { root: string }) => Promise<void>)({ root: dir });
+    (plugin.buildStart as () => void)();
+
+    const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8').replace(/\s+/g, ' ');
+    expect(css).toContain('@keyframes wiggle {');
+    expect(css).toContain('transform: rotate(-3deg)');
+    expect(css.match(/@keyframes wiggle \{/g)).toHaveLength(1); // once, though two classes use it
+    expect(css).toMatch(/\.animate-wiggle \{ animation: wiggle 1s ease-in-out infinite;? \}/);
+    expect(css).toContain('animation: wiggle 2s linear');
+    expect(css).toContain('animation: kb-spin 3s linear infinite');
+    expect(css.match(/@keyframes kb-spin {/g)).toHaveLength(1); // animate-spin-slow and hover:animate-spin share it
+  });
+
   it('an explicit config option always wins over auto-discovery', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
     mkdirSync(join(dir, 'src'));

@@ -9,6 +9,15 @@ describe('resolveKbachConfig', () => {
     expect(resolveKbachConfig({}, base)).toEqual(base);
   });
 
+  it('writes extend.keyframes as CSS text and keeps extend.animation, like @kbach/react', () => {
+    const theme = resolveKbachConfig(
+      { extend: { keyframes: { wiggle: { '50%': { transform: 'rotate(3deg)', animationTimingFunction: 'ease-in' } }, fade: 'from { opacity: 0 }' }, animation: { wiggle: 'wiggle 1s infinite' } } },
+      base,
+    );
+    expect(theme.keyframes).toEqual({ wiggle: '50% { transform: rotate(3deg); animation-timing-function: ease-in }', fade: 'from { opacity: 0 }' });
+    expect(theme.animation).toEqual({ wiggle: 'wiggle 1s infinite' });
+  });
+
   it('merges a literal hex custom color via extend.colors', () => {
     const theme = resolveKbachConfig({ extend: { colors: { brand: '#ff6b35' } } }, base);
     expect(theme.colors.brand).toBe('#ff6b35');

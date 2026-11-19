@@ -5,7 +5,7 @@ export type { ThemeConfig, ColorEntry, ContainerConfig, DarkModeStrategy } from 
 export { KbachReset } from './KbachReset';
 
 export { resolveKbachConfig, applyKbachConfig } from './config';
-export type { KbachConfig } from './config';
+export type { KbachConfig, KeyframesSteps } from './config';
 
 // Dark mode: `useTheme()` is the one hook — works anywhere, with or
 // without a `<ThemeProvider>` mounted, since it reads darkModeStore.ts's

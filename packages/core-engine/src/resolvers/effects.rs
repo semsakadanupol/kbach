@@ -291,6 +291,63 @@ pub(super) fn keyframes_for(key: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
+/// An `animation` value with each built-in animation's short name (`spin`,
+/// `ping`, `pulse`, `bounce`) swapped for the `kb-` keyframes it really
+/// has, unless the theme defines keyframes of that name itself. So
+/// `animate-[spin_3s_linear_infinite]` and a config animation like
+/// `'spin-slow': 'spin 3s linear infinite'` (Tailwind's own example) run
+/// Kbach's spin, instead of naming keyframes that don't exist.
+fn link_builtin_keyframes(value: &str, theme: &ThemeConfig) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut word = String::new();
+    let flush = |word: &mut String, out: &mut String| {
+        match keyframes_for(word) {
+            Some((kb_name, _)) if !theme.keyframes.contains_key(word.as_str()) => out.push_str(kb_name),
+            _ => out.push_str(word),
+        }
+        word.clear();
+    };
+    // words are split at spaces and commas, which are kept as written
+    for c in value.chars() {
+        if c == ' ' || c == ',' {
+            flush(&mut word, &mut out);
+            out.push(c);
+        } else {
+            word.push(c);
+        }
+    }
+    flush(&mut word, &mut out);
+    out
+}
+
+/// A name a `@keyframes` block can have as written (a CSS identifier):
+/// letters, digits, `-` and `_`, not starting with a digit.
+fn is_keyframes_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with(|c: char| c.is_ascii_digit())
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// Every `@keyframes` block an `animation` value names, each once and in
+/// order: the theme's own (`extend.keyframes`, under their own names) and
+/// the built-in `kb-*` ones.
+pub(super) fn keyframes_in(value: &str, theme: &ThemeConfig) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for word in value.split([' ', ',']) {
+        let found = match theme.keyframes.get(word) {
+            Some(body) if is_keyframes_name(word) => Some((word.to_string(), body.clone())),
+            Some(_) => None,
+            None => word.strip_prefix("kb-").and_then(keyframes_for).map(|(name, body)| (name.to_string(), body.to_string())),
+        };
+        if let Some(block) = found {
+            if !out.iter().any(|(name, _)| *name == block.0) {
+                out.push(block);
+            }
+        }
+    }
+    out
+}
+
 fn ease_value(key: &str) -> Option<&'static str> {
     Some(match key {
         "linear" => "linear",
@@ -374,7 +431,11 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "animate" => {
             let value = parsed.value.as_deref()?;
             if parsed.is_arbitrary {
-                return Some(vec![decl("animation", value)]);
+                return Some(vec![decl("animation", &link_builtin_keyframes(value, theme))]);
+            }
+            // a config animation (`extend.animation`) wins over a built-in of the same name
+            if let Some(custom) = theme.animation.get(value) {
+                return Some(vec![decl("animation", &link_builtin_keyframes(custom, theme))]);
             }
             animation_value(value).map(|v| vec![decl("animation", v)])
         }
@@ -764,5 +825,35 @@ mod tests {
         assert_eq!(keyframes_for("pulse"), Some(("kb-pulse", "50% { opacity: 0.5 }")));
         assert!(keyframes_for("bounce").is_some());
         assert_eq!(keyframes_for("none"), None);
+    }
+
+    #[test]
+    fn resolves_config_animations_and_finds_their_keyframes() {
+        let mut t = ThemeConfig::default();
+        t.keyframes.insert("wiggle".into(), "50% { transform: rotate(3deg) }".into());
+        t.keyframes.insert("spin".into(), "to { transform: rotate(-1turn) }".into());
+        t.keyframes.insert("bad name".into(), "to { opacity: 0 }".into());
+        t.animation.insert("wiggle".into(), "wiggle 1s ease-in-out infinite".into());
+        t.animation.insert("pulse".into(), "wiggle 2s".into());
+        t.animation.insert("both".into(), "wiggle 1s, kb-ping 1s".into());
+
+        assert_eq!(resolve(&parse_class("animate-wiggle"), &t), Some(vec![decl("animation", "wiggle 1s ease-in-out infinite")]));
+        // a config name wins over the built-in of the same name
+        assert_eq!(resolve(&parse_class("animate-pulse"), &t), Some(vec![decl("animation", "wiggle 2s")]));
+        // config keyframes named like a built-in are the config's, not swapped for kb-spin
+        assert_eq!(resolve(&parse_class("animate-[spin_1s]"), &t), Some(vec![decl("animation", "spin 1s")]));
+        // built-in names in a list, commas kept
+        assert_eq!(
+            resolve(&parse_class("animate-[ping_1s,bounce_2s]"), &ThemeConfig::default()),
+            Some(vec![decl("animation", "kb-ping 1s,kb-bounce 2s")]),
+        );
+
+        assert_eq!(keyframes_in("wiggle 1s ease-in-out infinite", &t), vec![("wiggle".to_string(), "50% { transform: rotate(3deg) }".to_string())]);
+        let both: Vec<String> = keyframes_in("wiggle 1s, kb-ping 1s, wiggle 2s", &t).into_iter().map(|(name, _)| name).collect();
+        assert_eq!(both, ["wiggle", "kb-ping"]);
+        assert!(keyframes_in("none", &t).is_empty());
+        assert!(keyframes_in("var(--my-animation)", &t).is_empty());
+        // a name that can't be written as a @keyframes name is never emitted
+        assert!(keyframes_in("bad name", &t).is_empty());
     }
 }

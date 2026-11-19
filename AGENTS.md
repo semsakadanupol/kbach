@@ -200,8 +200,31 @@ extend: {
   screens: { '3xl': 1920, md: 800 },                 // 3xl:flex-row; md: now from 800px
   fontFamily: { display: '"Cal Sans", sans-serif' }, // font-display
   container: { center: true, padding: '2rem' },
+  keyframes: { wiggle: { '0%, 100%': { transform: 'rotate(-3deg)' }, '50%': { transform: 'rotate(3deg)' } } },
+  animation: { wiggle: 'wiggle 1s ease-in-out infinite', 'spin-slow': 'spin 3s linear infinite' }, // animate-wiggle
 }
 ```
+
+**Custom keyframes (web only; core-engine 1.0.0-beta.22, @kbach/react
+1.0.0-beta.35).** `resolveKbachConfig` turns each `extend.keyframes` entry
+(steps as objects, camelCase or kebab-case properties, or the body as a
+CSS string) into the CSS text inside `@keyframes name { … }`, in
+`ThemeConfig.keyframes`; `extend.animation` goes to `ThemeConfig.animation`
+as is. In the engine (`effects.rs`), `animate-<name>` takes
+`theme.animation[name]` before the built-ins, and every `animation` value
+(config or `animate-[…]`) goes through `link_builtin_keyframes`, which swaps
+a built-in's short name for its real `kb-` keyframes (`spin` → `kb-spin`)
+unless the config defines keyframes of that name. `animation_keyframes`
+(resolvers/mod.rs) then emits one `@keyframes` rule (order -1) per name in
+the value that the theme or the built-ins define; a name that isn't a CSS
+identifier is never emitted. The static CSS (`format.ts`) and `kb()` each
+keep one copy of a repeated `@keyframes` block. This was first built in
+July 2026 (commit 7df5573, the old TypeScript engine) and lost in the move
+to the Rust engine; through core-engine 1.0.0-beta.21 `animate-wiggle`
+resolved to nothing, and `animate-[spin_3s_linear_infinite]` named
+keyframes that didn't exist. `kbach-vscode`'s port of the merge
+(`kbachConfigResolve.ts`) does the same. `@kbach/react-native`'s config
+merge ignores both (no CSS keyframes on native).
 
 **Breakpoint variants come from the theme, not only the registry.**
 `registry.rs` registers the five built-in names (`sm`…`2xl`); any other
@@ -296,8 +319,9 @@ same config works unmodified on Expo Web.
 
 `theme.colors` / `theme.spacing` / `theme.screens` / `theme.fontFamily`
 **replace** the built-in section entirely (e.g. `theme.colors` drops the
-default 26-family palette). `extend` merges on top. `container` only exists
-under `extend` (it's inherently additive).
+default 26-family palette). `extend` merges on top. `container`,
+`keyframes` and `animation` only exist under `extend` (they're inherently
+additive).
 
 ### 6.4 Runtime application
 

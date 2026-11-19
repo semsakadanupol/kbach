@@ -71,7 +71,39 @@ export interface KbachConfig {
     fontFamily?: Record<string, string>;
     /** `{ center: true, padding: '2rem' }` — see `ContainerConfig`'s own doc comment. */
     container?: ContainerConfig;
+    /**
+     * Your own `@keyframes`, by name. Each is an object of steps (Tailwind's
+     * shape: `{ '0%, 100%': { transform: 'rotate(-3deg)' }, '50%': {
+     * transform: 'rotate(3deg)' } }`, camelCase or kebab-case properties) or
+     * the block's body as CSS text. Use them through `animation` below, or
+     * directly: `animate-[wiggle_1s_ease-in-out_infinite]`. Web only.
+     */
+    keyframes?: Record<string, KeyframesSteps | string>;
+    /**
+     * Named animations, used as `animate-<name>`: `{ wiggle: 'wiggle 1s
+     * ease-in-out infinite' }`. The value is a CSS `animation`; the
+     * keyframes it names (yours above, or a built-in `spin`/`ping`/`pulse`/
+     * `bounce`, as in `'spin-slow': 'spin 3s linear infinite'`) come with it.
+     * A name here replaces a built-in of the same name.
+     */
+    animation?: Record<string, string>;
   };
+}
+
+/** One `@keyframes` block as an object: each step (`'50%'`, `'from'`, `'0%, 100%'`) -> its declarations. */
+export type KeyframesSteps = Record<string, Record<string, string | number>>;
+
+/** `animationTimingFunction` -> `animation-timing-function`; `--custom` properties as written. */
+function cssProperty(name: string): string {
+  return name.startsWith('--') ? name : name.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
+}
+
+/** A keyframes entry as the CSS text inside `@keyframes name { ... }`, which is what the engine reads. */
+function keyframesBody(steps: KeyframesSteps | string): string {
+  if (typeof steps === 'string') return steps.trim();
+  return Object.entries(steps)
+    .map(([step, decls]) => step + ' { ' + Object.entries(decls).map(([p, v]) => cssProperty(p) + ': ' + v).join('; ') + ' }')
+    .join(' ');
 }
 
 /** `opacityText` is always a plain 0–100 percentage ("30" -> 30%) — no bracket/fraction shape to disambiguate the way a class-name slash suffix has, since this is a config VALUE, not parsed source text. */
@@ -177,6 +209,13 @@ export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
   }
   if (config.extend?.container) {
     theme = { ...theme, container: { ...theme.container, ...config.extend.container } };
+  }
+  if (config.extend?.keyframes) {
+    const bodies = Object.fromEntries(Object.entries(config.extend.keyframes).map(([name, steps]) => [name, keyframesBody(steps)]));
+    theme = { ...theme, keyframes: { ...theme.keyframes, ...bodies } };
+  }
+  if (config.extend?.animation) {
+    theme = { ...theme, animation: { ...theme.animation, ...config.extend.animation } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

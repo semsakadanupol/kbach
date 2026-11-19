@@ -356,7 +356,7 @@ gets cascade/specificity for free from CSS + the registry's per-modifier
 `order` tiers; native reconstructs a small specificity model
 (satisfied-modifier count) in `resolve_style.rs`.
 
-**Older browsers (`fallbacks` in `css.rs`, the release after core-engine 1.0.0-beta.19,
+**Older browsers (`fallbacks` in `css.rs`, core-engine 1.0.0-beta.20,
 2026-11-19).** Kbach writes CSS with no autoprefixer after it, so the
 CSS writer adds, just before a declaration, what older browsers need: a
 `-webkit-` twin for `backdrop-filter`, `background-clip`, `mask-*`

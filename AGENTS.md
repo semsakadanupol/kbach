@@ -375,6 +375,10 @@ No stand-in exists (they do nothing in a browser without them, which is
 fine): `text-wrap: balance/pretty`, `field-sizing`, `@starting-style`,
 `scrollbar-*`, `:has()` and `@container` variants. The docs' FAQ
 ("Which browsers does it work in?") says the same for readers.
+No deprecated properties either: `sr-only` hides with
+`clip-path: inset(50%)` and `not-sr-only` undoes it with `clip-path: none`
+(through core-engine 1.0.0-beta.20 they wrote `clip: rect(0, 0, 0, 0)` /
+`clip: auto`, which Firefox's compatibility panel flags as deprecated).
 
 ### 8.1 Tailwind v4 parity: what matches, and the known differences
 

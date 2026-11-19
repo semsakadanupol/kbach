@@ -47,9 +47,14 @@ fn will_change_value(key: &str) -> Option<&'static str> {
 }
 
 /// The classic visually-hidden-but-screen-reader-visible technique — clips
-/// to a 1px box via `clip`/`overflow` rather than `display: none`, which
+/// to a 1px box via `clip-path`/`overflow` rather than `display: none`, which
 /// would hide it from assistive tech too. `not-sr-only` reverses every one
 /// of these declarations back to a normal in-flow element.
+///
+/// `clip-path: inset(50%)`, not the old `clip: rect(0, 0, 0, 0)`: `clip` is
+/// deprecated (Firefox's compatibility panel flags it), and every browser
+/// Kbach supports has `clip-path`. A browser without it still gets a 1px box
+/// with `overflow: hidden`, so the text stays out of sight.
 const SR_ONLY: &[(&str, &str)] = &[
     ("position", "absolute"),
     ("width", "1px"),
@@ -57,7 +62,7 @@ const SR_ONLY: &[(&str, &str)] = &[
     ("padding", "0"),
     ("margin", "-1px"),
     ("overflow", "hidden"),
-    ("clip", "rect(0, 0, 0, 0)"),
+    ("clip-path", "inset(50%)"),
     ("white-space", "nowrap"),
     ("border-width", "0"),
 ];
@@ -69,7 +74,7 @@ const NOT_SR_ONLY: &[(&str, &str)] = &[
     ("padding", "0"),
     ("margin", "0"),
     ("overflow", "visible"),
-    ("clip", "auto"),
+    ("clip-path", "none"),
     ("white-space", "normal"),
 ];
 
@@ -288,12 +293,16 @@ mod tests {
                 decl("padding", "0"),
                 decl("margin", "-1px"),
                 decl("overflow", "hidden"),
-                decl("clip", "rect(0, 0, 0, 0)"),
+                decl("clip-path", "inset(50%)"),
                 decl("white-space", "nowrap"),
                 decl("border-width", "0"),
             ]),
         );
-        assert_eq!(resolve(&parse_class("not-sr-only"), &t).unwrap()[0], decl("position", "static"));
+        let not = resolve(&parse_class("not-sr-only"), &t).unwrap();
+        assert_eq!(not[0], decl("position", "static"));
+        // the deprecated `clip` is gone from both (Firefox flags it); `clip-path` undoes `sr-only`'s
+        assert!(not.contains(&decl("clip-path", "none")));
+        assert!(!not.iter().chain(resolve(&parse_class("sr-only"), &t).unwrap().iter()).any(|d| d.property == "clip"));
     }
 
     #[test]

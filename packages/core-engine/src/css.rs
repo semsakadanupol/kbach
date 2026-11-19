@@ -176,11 +176,144 @@ fn declarations_to_css(decls: &[Declaration]) -> (String, bool) {
                 parts.push(format!("--kb-space-y-reverse: {}", d.value));
                 needs_child_combinator = true;
             }
-            _ => parts.push(format!("{}: {}", d.property, d.value)),
+            _ => {
+                parts.extend(fallbacks(&d.property, &d.value));
+                parts.push(format!("{}: {}", d.property, d.value));
+            }
         }
     }
 
     (parts.join("; "), needs_child_combinator)
+}
+
+/// Declarations to write just BEFORE `property: value`, for browsers that
+/// don't read it: Kbach writes its CSS itself, with no autoprefixer after
+/// it, so it adds what one would. A browser that knows the real declaration
+/// uses it (it comes last); one that doesn't, drops it and keeps these.
+///
+/// - a `-webkit-` twin, for properties Safari (and older Chrome) still read
+///   only prefixed: `backdrop-filter` (Safari before 18), `background-clip:
+///   text`, `mask-*`, `user-select`, `hyphens`, `box-decoration-break`,
+///   `appearance` (Safari before 15.4). `mask-composite` takes WebKit's own
+///   words (`intersect` is `source-in`).
+/// - `overflow: hidden` before `overflow: clip` (Safari before 16).
+/// - `vh`/`vw` before `dvh`/`svh`/`lvh`/`dvw`/… (Safari before 15.4,
+///   Firefox before 101).
+/// - the color itself before `color-mix(in srgb, <color> N%, transparent)`,
+///   the opacity of a color that isn't a hex code (Safari before 16.2,
+///   Firefox before 113): full opacity, but a color.
+///
+/// Not for custom properties (`--kb-*`): those aren't checked when parsed,
+/// so the last one always wins, and the fallback would only add bytes.
+fn fallbacks(property: &str, value: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if property.starts_with("--") {
+        return out;
+    }
+    match property {
+        "backdrop-filter" | "background-clip" | "user-select" | "hyphens" | "box-decoration-break" | "appearance" | "mask-image"
+        | "mask-size" | "mask-position" | "mask-repeat" | "mask-origin" | "mask-clip" => out.push(format!("-webkit-{property}: {value}")),
+        "mask-composite" => {
+            if let Some(webkit) = webkit_mask_composite(value) {
+                out.push(format!("-webkit-mask-composite: {webkit}"));
+            }
+        }
+        _ => {}
+    }
+    if matches!(property, "overflow" | "overflow-x" | "overflow-y") && value == "clip" {
+        out.push(format!("{property}: hidden"));
+    }
+    if let Some(older) = without_new_viewport_units(value) {
+        out.push(format!("{property}: {older}"));
+    }
+    if let Some(plain) = without_color_mix(value) {
+        out.push(format!("{property}: {plain}"));
+    }
+    out
+}
+
+/// `mask-composite`'s words in WebKit's own `-webkit-mask-composite`.
+fn webkit_mask_composite(value: &str) -> Option<&'static str> {
+    match value.trim() {
+        "add" => Some("source-over"),
+        "subtract" => Some("source-out"),
+        "intersect" => Some("source-in"),
+        "exclude" => Some("xor"),
+        _ => None,
+    }
+}
+
+/// The value with `dvh`/`svh`/`lvh` as `vh` (and the same for `vw`, `vi`,
+/// `vb`, `vmin`, `vmax`), or None when it has none of them. Only a unit
+/// right after a number counts (`100dvh`), never a word that ends in one.
+fn without_new_viewport_units(value: &str) -> Option<String> {
+    const UNITS: &[(&str, &str)] = &[
+        ("dvmin", "vmin"), ("svmin", "vmin"), ("lvmin", "vmin"),
+        ("dvmax", "vmax"), ("svmax", "vmax"), ("lvmax", "vmax"),
+        ("dvh", "vh"), ("svh", "vh"), ("lvh", "vh"),
+        ("dvw", "vw"), ("svw", "vw"), ("lvw", "vw"),
+        ("dvi", "vi"), ("svi", "vi"), ("lvi", "vi"),
+        ("dvb", "vb"), ("svb", "vb"), ("lvb", "vb"),
+    ];
+    let bytes = value.as_bytes();
+    let mut out = String::with_capacity(value.len());
+    let mut changed = false;
+    let mut i = 0;
+    while i < value.len() {
+        let after_number = i > 0 && (bytes[i - 1].is_ascii_digit() || bytes[i - 1] == b'.');
+        let unit = if after_number { UNITS.iter().find(|(new, _)| value[i..].starts_with(new)) } else { None };
+        // a unit, and not the start of a longer word (100dvhx isn't a length)
+        if let Some((new, old)) = unit.filter(|(new, _)| !bytes.get(i + new.len()).is_some_and(|c| c.is_ascii_alphanumeric())) {
+            out.push_str(old);
+            i += new.len();
+            changed = true;
+        } else {
+            let ch = value[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    changed.then_some(out)
+}
+
+/// The value with each `color-mix(in srgb, <color> N%, transparent)` (how
+/// the engine writes the opacity of a color that isn't a hex code) as just
+/// `<color>`, or None when it has none.
+fn without_color_mix(value: &str) -> Option<String> {
+    const START: &str = "color-mix(in srgb, ";
+    if !value.contains(START) {
+        return None;
+    }
+    let mut out = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(at) = rest.find(START) {
+        out.push_str(&rest[..at]);
+        let inner_start = at + START.len();
+        // the closing parenthesis of this color-mix(), past any inside it (rgb(…), var(…))
+        let mut depth = 1;
+        let mut end = None;
+        for (j, ch) in rest[inner_start..].char_indices() {
+            match ch {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = Some(inner_start + j);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let end = end?;
+        let inner = rest[inner_start..end].strip_suffix(", transparent")?;
+        // "<color> 50%": the color is everything before the last space
+        let color = inner.rsplit_once(' ').map(|(c, _)| c)?;
+        out.push_str(color);
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    Some(out)
 }
 
 fn apply_important(decl_text: &str) -> String {
@@ -1119,4 +1252,72 @@ border-left-width: calc(1px * calc(1 - var(--kb-divide-x-reverse, 0))) }",
         let dark = build_rule_for_attribute(&parse_class("dark:bg-blue-8"), &[decl("background-color", "#1e40af")], &theme).unwrap();
         assert_eq!(dark.rule, "[data-theme=\"dark\"] [data-kb~=\"dark:bg-blue-8\"] { background-color: #1e40af }");
     }
+
+    // ---- fallbacks for browsers that don't read the newest CSS (the user found one in Firefox, 2026-11-19) ----
+
+    fn css_of(decls: &[Declaration]) -> String {
+        declarations_to_css(decls).0
+    }
+
+    #[test]
+    fn prefixes_what_safari_still_reads_only_prefixed() {
+        assert_eq!(css_of(&[decl("backdrop-filter", "blur(8px)")]), "-webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px)");
+        assert_eq!(css_of(&[decl("background-clip", "text")]), "-webkit-background-clip: text; background-clip: text");
+        assert_eq!(css_of(&[decl("user-select", "none")]), "-webkit-user-select: none; user-select: none");
+        assert_eq!(css_of(&[decl("mask-image", "url(x.png)")]), "-webkit-mask-image: url(x.png); mask-image: url(x.png)");
+        assert_eq!(css_of(&[decl("hyphens", "auto")]), "-webkit-hyphens: auto; hyphens: auto");
+        assert_eq!(css_of(&[decl("box-decoration-break", "clone")]), "-webkit-box-decoration-break: clone; box-decoration-break: clone");
+        assert_eq!(css_of(&[decl("appearance", "none")]), "-webkit-appearance: none; appearance: none");
+    }
+
+    #[test]
+    fn mask_composite_gets_webkits_own_words() {
+        assert_eq!(css_of(&[decl("mask-composite", "intersect")]), "-webkit-mask-composite: source-in; mask-composite: intersect");
+        assert_eq!(css_of(&[decl("mask-composite", "exclude")]), "-webkit-mask-composite: xor; mask-composite: exclude");
+    }
+
+    #[test]
+    fn overflow_clip_falls_back_to_hidden() {
+        assert_eq!(css_of(&[decl("overflow-x", "clip")]), "overflow-x: hidden; overflow-x: clip");
+        assert_eq!(css_of(&[decl("overflow", "hidden")]), "overflow: hidden");
+    }
+
+    #[test]
+    fn new_viewport_units_fall_back_to_vh_and_vw() {
+        assert_eq!(css_of(&[decl("height", "100dvh")]), "height: 100vh; height: 100dvh");
+        assert_eq!(css_of(&[decl("min-height", "calc(100svh - 4rem)")]), "min-height: calc(100vh - 4rem); min-height: calc(100svh - 4rem)");
+        assert_eq!(css_of(&[decl("width", "50.5dvw")]), "width: 50.5vw; width: 50.5dvw");
+        assert_eq!(css_of(&[decl("max-height", "80dvmin")]), "max-height: 80vmin; max-height: 80dvmin");
+        // only a unit after a number: words and plain vh are left alone
+        assert_eq!(css_of(&[decl("height", "100vh")]), "height: 100vh");
+        assert_eq!(css_of(&[decl("grid-template-areas", "\"dvh\"")]), "grid-template-areas: \"dvh\"");
+    }
+
+    #[test]
+    fn color_mix_falls_back_to_the_color_itself() {
+        assert_eq!(
+            css_of(&[decl("background-color", "color-mix(in srgb, currentColor 50%, transparent)")]),
+            "background-color: currentColor; background-color: color-mix(in srgb, currentColor 50%, transparent)"
+        );
+        assert_eq!(
+            css_of(&[decl("color", "color-mix(in srgb, rgb(0 0 0) 25%, transparent)")]),
+            "color: rgb(0 0 0); color: color-mix(in srgb, rgb(0 0 0) 25%, transparent)"
+        );
+        assert_eq!(
+            css_of(&[decl("box-shadow", "0 1px 2px color-mix(in srgb, var(--brand) 40%, transparent)")]),
+            "box-shadow: 0 1px 2px var(--brand); box-shadow: 0 1px 2px color-mix(in srgb, var(--brand) 40%, transparent)"
+        );
+    }
+
+    #[test]
+    fn custom_properties_get_no_fallbacks() {
+        assert_eq!(css_of(&[decl("--kb-h", "100dvh")]), "--kb-h: 100dvh");
+    }
+
+    #[test]
+    fn important_applies_to_the_fallbacks_too() {
+        let rule = build_rule(&parse_class("overflow-x-clip!"), &[decl("overflow-x", "clip")], &ThemeConfig::default()).unwrap();
+        assert!(rule.rule.contains("overflow-x: hidden !important; overflow-x: clip !important"), "{}", rule.rule);
+    }
 }
+

@@ -784,7 +784,9 @@ mod tailwind_4_3_gap_tests {
         none("grayscale-banana");
         // bare `filter` / `backdrop-filter` turn the composed value on
         assert!(decls("filter").starts_with("filter: var(--kb-blur,)"));
-        assert!(decls("backdrop-filter").starts_with("backdrop-filter: var(--kb-backdrop-blur,)"));
+        // (after the -webkit- twin Safari before 18 reads: css.rs `fallbacks`)
+        assert!(decls("backdrop-filter").starts_with("-webkit-backdrop-filter: var(--kb-backdrop-blur,)"));
+        assert!(decls("backdrop-filter").contains("; backdrop-filter: var(--kb-backdrop-blur,)"));
     }
 
     #[test]
@@ -814,13 +816,14 @@ mod tailwind_4_3_gap_tests {
         assert_eq!(decls("bg-[#ff0000]/[0.37]"), "background-color: rgba(255,0,0,0.37)");
         assert_eq!(decls("bg-[#ff0000]/[37%]"), "background-color: rgba(255,0,0,0.37)");
         assert_eq!(decls("bg-[#ff0000]/2.5"), "background-color: rgba(255,0,0,0.025)");
-        assert_eq!(decls("bg-[#ff0000]/(--o)"), "background-color: color-mix(in srgb, #ff0000 var(--o), transparent)");
+        // (after the plain color, for browsers without color-mix(): css.rs `fallbacks`)
+        assert_eq!(decls("bg-[#ff0000]/(--o)"), "background-color: #ff0000; background-color: color-mix(in srgb, #ff0000 var(--o), transparent)");
         assert_eq!(decls("bg-blue-6/[0.37]"), "background-color: rgba(37,99,235,0.37)");
         assert_eq!(decls("bg-blue-6/[37%]"), "background-color: rgba(37,99,235,0.37)");
         assert_eq!(decls("bg-white/2.5"), "background-color: rgba(255,255,255,0.025)");
-        assert_eq!(decls("bg-blue-6/(--o)"), "background-color: color-mix(in srgb, #2563eb var(--o), transparent)");
+        assert_eq!(decls("bg-blue-6/(--o)"), "background-color: #2563eb; background-color: color-mix(in srgb, #2563eb var(--o), transparent)");
         assert_eq!(decls("bg-blue-6/57"), "background-color: rgba(37,99,235,0.57)");
-        assert_eq!(decls("text-(--c)/50"), "color: color-mix(in srgb, var(--c) 50%, transparent)");
+        assert_eq!(decls("text-(--c)/50"), "color: var(--c); color: color-mix(in srgb, var(--c) 50%, transparent)");
         // not an opacity
         none("bg-blue-6/[20px]");
         none("bg-blue-6/150");
@@ -1004,7 +1007,7 @@ mod tailwind_4_3_gap_tests {
         assert_eq!(decls("w-[--spacing(4)]"), "width: 16px");
         assert_eq!(decls("m-[calc(--spacing(4)-1px)]"), "margin: calc(16px - 1px)");
         assert_eq!(decls("w-[--spacing(var(--n))]"), "width: calc(4px*var(--n))");
-        assert_eq!(decls("bg-[--alpha(var(--c)/50%)]"), "background-color: color-mix(in srgb, var(--c) 50%, transparent)");
+        assert_eq!(decls("bg-[--alpha(var(--c)/50%)]"), "background-color: var(--c); background-color: color-mix(in srgb, var(--c) 50%, transparent)");
         assert_eq!(decls("[margin:--spacing(2)]"), "margin: 8px");
     }
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -68,15 +68,38 @@ describe('kbachPostcss() plugin', () => {
     expect(second.css).not.toContain('255,107,53');
   });
 
-  it('warns and leaves the file untouched when no marker pair is present', async () => {
+  // Regression: in a Next.js app every stylesheet (other global CSS files, CSS
+  // modules) runs through the plugin. Each one without markers used to scan
+  // the whole project, register watcher dependencies on every source folder,
+  // and print a "no marker pair" warning.
+  it('leaves a file with no markers untouched, without scanning, watching or warning', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kbach-postcss-test-'));
     mkdirSync(join(dir, 'src'));
     writeFileSync(join(dir, 'src', 'App.tsx'), '<div className="flex" />', 'utf-8');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const input = '.no-markers { color: green; }';
-    const result = await postcss([kbachPostcss({ root: dir })]).process(input, { from: join(dir, 'globals.css') });
+    const result = await postcss([kbachPostcss({ root: dir })]).process(input, { from: join(dir, 'motion.css') });
 
     expect(result.css.trim()).toBe(input);
+    expect(result.messages.filter((m) => m.plugin === 'kbach')).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('warns, and generates nothing, when a file has only half of the marker pair', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kbach-postcss-test-'));
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(join(dir, 'src', 'App.tsx'), '<div className="flex" />', 'utf-8');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    for (const input of ['/* kbach:start */\n.a { color: red; }', '.a { color: red; }\n/* kbach:end */', '/* kbach:end */\n/* kbach:start */']) {
+      const result = await postcss([kbachPostcss({ root: dir })]).process(input, { from: join(dir, 'globals.css') });
+      expect(result.css).not.toContain('display: flex');
+    }
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(String(warn.mock.calls[0][0])).toContain('globals.css');
+    warn.mockRestore();
   });
 
   it('resolves a safelisted class even when no scanned source file references it', async () => {

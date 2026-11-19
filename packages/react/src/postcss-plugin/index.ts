@@ -57,42 +57,38 @@ function isKbachMarker(node: ChildNode | undefined, text: string): node is Comme
   return !!node && node.type === 'comment' && node.text === text;
 }
 
+/** Where the `kbach:start` / `kbach:end` markers sit among `root`'s top-level nodes (-1: not there). */
+function findMarkers(root: Root): { start: number; end: number } {
+  const nodes = root.nodes;
+  let start = -1;
+  let end = -1;
+  for (let i = 0; i < nodes.length; i++) {
+    if (start === -1 && isKbachMarker(nodes[i], KBACH_START_TEXT)) {
+      start = i;
+      continue;
+    }
+    if (start !== -1 && isKbachMarker(nodes[i], KBACH_END_TEXT)) {
+      end = i;
+      break;
+    }
+  }
+  return { start, end };
+}
+
 /**
  * Replaces everything between the `/* kbach:start *\/`/`/* kbach:end *\/`
  * marker comments in `root` (this file's own top-level nodes — same
  * marker convention `format.ts`'s `writeKbachToFile` uses for the Vite
  * plugin, so a project's `kbach.css` looks and works identically either
- * way) with freshly parsed nodes from `generatedCss`. A no-op (with a
- * one-time console warning, not a thrown error — a misconfigured/missing
- * marker shouldn't fail an entire build) if either marker is missing.
+ * way) with freshly parsed nodes from `generatedCss`.
  */
-function spliceGeneratedCss(root: Root, generatedCss: string): void {
+function spliceGeneratedCss(root: Root, { start, end }: { start: number; end: number }, generatedCss: string): void {
   const nodes = root.nodes;
-  let startIdx = -1;
-  let endIdx = -1;
-  for (let i = 0; i < nodes.length; i++) {
-    if (startIdx === -1 && isKbachMarker(nodes[i], KBACH_START_TEXT)) {
-      startIdx = i;
-      continue;
-    }
-    if (startIdx !== -1 && isKbachMarker(nodes[i], KBACH_END_TEXT)) {
-      endIdx = i;
-      break;
-    }
-  }
-  if (startIdx === -1 || endIdx === -1) {
-    // eslint-disable-next-line no-console
-    console.warn(
-      `${kbachTag()} ${gray('No')} ${highlight('/* kbach:start */')}${gray(' / ')}${highlight('/* kbach:end */')} ${gray('marker pair found in this file — nothing was generated.')}\n  ${bold('fix:')} ${gray('add both markers to the file this plugin processes (same convention the Vite plugin\'s generated kbach.css uses).')}`,
-    );
-    return;
-  }
-
-  for (const stale of nodes.slice(startIdx + 1, endIdx)) stale.remove();
+  for (const stale of nodes.slice(start + 1, end)) stale.remove();
 
   const parsed = postcss.parse(generatedCss);
   const newNodes: ChildNode[] = [...parsed.nodes]; // snapshot — reparenting below mutates parsed.nodes in place
-  let after: ChildNode = nodes[startIdx]!;
+  let after: ChildNode = nodes[start]!;
   for (const node of newNodes) {
     root.insertAfter(after, node);
     after = node;
@@ -106,12 +102,29 @@ function spliceGeneratedCss(root: Root, generatedCss: string): void {
  * ```
  * Processes whichever CSS file carries the `kbach:start`/`kbach:end`
  * markers (conventionally `app/globals.css`/`src/kbach.css` — the same
- * file you'd `@import`/reference like any other global stylesheet).
+ * file you'd `@import`/reference like any other global stylesheet). Every
+ * other CSS file passes through untouched, without a project scan.
  */
 export default function kbachPostcss(options: KbachPostcssPluginOptions = {}): PostcssPlugin {
   return {
     postcssPlugin: 'kbach',
     async Once(root, { result }) {
+      // Only the file with the markers gets Kbach's CSS. Every other
+      // stylesheet the bundler runs through PostCSS (a project's own CSS
+      // files, CSS modules) is left alone, before any scanning: no project
+      // scan, no watcher dependencies, no warning. Half a marker pair is a
+      // mistake, though, and says so.
+      const markers = findMarkers(root);
+      const hasStart = markers.start !== -1;
+      const hasEnd = root.nodes.some((n) => isKbachMarker(n, KBACH_END_TEXT));
+      if (!hasStart && !hasEnd) return;
+      if (markers.end === -1) {
+        // eslint-disable-next-line no-console
+        console.warn(
+          `${kbachTag()} ${gray('Only half of the')} ${highlight('/* kbach:start */')}${gray(' / ')}${highlight('/* kbach:end */')} ${gray('marker pair is in ' + (result.opts.from ?? 'this file') + ' — nothing was generated.')}\n  ${bold('fix:')} ${gray("put both markers in the file, kbach:start first (the same convention as the Vite plugin's kbach.css).")}`,
+        );
+        return;
+      }
       const projectRoot = options.root ?? process.cwd();
       const theme = await resolveEffectiveTheme(projectRoot, options);
       const includeDirs = options.include ?? DEFAULT_SCAN_DIRS;
@@ -149,7 +162,7 @@ export default function kbachPostcss(options: KbachPostcssPluginOptions = {}): P
         if (existsSync(file)) result.messages.push({ type: 'dependency', plugin: 'kbach', file });
       }
 
-      spliceGeneratedCss(root, engine.generateCSS());
+      spliceGeneratedCss(root, markers, engine.generateCSS());
     },
   };
 }

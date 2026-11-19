@@ -10,7 +10,7 @@ import { writeFileAtomic } from './fsAtomic';
  * project's AI instruction files.
  *
  * THE source of these rules. Exact copies live in the docs
- * (apps/docs/content/ai-assistants.md, whose first ```text block also feeds
+ * (apps/kbach-docs/content/ai-assistants.md, whose first ```text block also feeds
  * the docs' llms.txt) and in each package's llms.txt; the docs' test
  * tests/e2e/ai-rules.mjs fails if any copy differs from this one.
  */

@@ -337,8 +337,11 @@ describe('kbach() plugin — mode-aware colors', () => {
 
     const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
     expect(css).toContain('.bg-page {\n  background-color: rgb(var(--kb-color-page));\n}');
-    // (the formatter swaps "transparent" for its --color-transparent variable)
-    expect(css).toMatch(/\.text-ink\\\/50 \{\n {2}color: color-mix\(in srgb, rgb\(var\(--kb-color-ink\)\) 50%, (transparent|var\(--color-transparent\))\);/);
+    // (the formatter swaps "transparent" for its --color-transparent variable; the plain color comes
+    // first, for browsers without color-mix(): core-engine css.rs `fallbacks`)
+    expect(css).toMatch(
+      /\.text-ink\\\/50 \{\n {2}color: rgb\(var\(--kb-color-ink\)\);\n {2}color: color-mix\(in srgb, rgb\(var\(--kb-color-ink\)\) 50%, (transparent|var\(--color-transparent\))\);/,
+    );
     // a built-in mode-aware color works the same way
     expect(css).toContain('.border-surface {');
     expect(css).toContain('rgb(var(--kb-color-surface))');

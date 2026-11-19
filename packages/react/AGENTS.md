@@ -67,6 +67,14 @@ module.exports = { plugins: { '@kbach/react/postcss': {} } };
 /* kbach:end */
 ```
 
+The bundler runs every stylesheet through PostCSS (other global CSS files,
+CSS modules); the plugin fills only the one with the markers and returns
+at once for the rest: no project scan, no watcher dependencies, no
+warning. Only half a marker pair warns. Through 1.0.0-beta.32 each
+stylesheet without markers scanned the whole project, made itself rebuild
+on every source change, and printed a "no marker pair" warning (found
+moving the docs site to Next.js, 2026-11-19).
+
 Then import the generated CSS once from your entry point
 (`import './kbach.css'` for Vite; `import './globals.css'` for PostCSS) and
 write `className="..."` normally.

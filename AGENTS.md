@@ -11,7 +11,7 @@ package's own `AGENTS.md`, not here:
 - [`packages/browser/AGENTS.md`](packages/browser/AGENTS.md) — `@kbach/browser`, the no-build CDN `<script>`
 - [`packages/cli/AGENTS.md`](packages/cli/AGENTS.md) — `@kbach/cli`, the setup-automation CLI
 - [`packages/vscode-extension/AGENTS.md`](packages/vscode-extension/AGENTS.md) — `kbach-vscode`, the editor extension
-- [`apps/docs/AGENTS.md`](apps/docs/AGENTS.md) — the documentation site (English and Khmer), its build and its tests
+- [`apps/kbach-docs/AGENTS.md`](apps/kbach-docs/AGENTS.md) — the documentation site (English and Khmer), its build and its tests
 
 The user-facing package READMEs are deliberately short; these `AGENTS.md`
 files are the authoritative reference.
@@ -355,6 +355,26 @@ web) or **`resolve_style.rs`** (emits an RN style object, native). Web
 gets cascade/specificity for free from CSS + the registry's per-modifier
 `order` tiers; native reconstructs a small specificity model
 (satisfied-modifier count) in `resolve_style.rs`.
+
+**Older browsers (`fallbacks` in `css.rs`, the release after core-engine 1.0.0-beta.19,
+2026-11-19).** Kbach writes CSS with no autoprefixer after it, so the
+CSS writer adds, just before a declaration, what older browsers need: a
+`-webkit-` twin for `backdrop-filter`, `background-clip`, `mask-*`
+(`mask-composite` in WebKit's own words: `intersect` → `source-in`),
+`user-select`, `hyphens`, `box-decoration-break` and `appearance`;
+`overflow: hidden` before `overflow: clip`; `vh`/`vw`/`vmin`… before
+`dvh`/`svh`/`lvh`/`dvw`/…; and the plain color before
+`color-mix(in srgb, <color> N%, transparent)` (the opacity of a non-hex
+color). Never for custom properties (`--kb-*`). Every declaration of
+every rule goes through it, so a new utility gets its fallbacks for free;
+a property that needs a new prefix goes in that one list. The CSS
+minifier of a Next.js app (Lightning CSS) drops a fallback that none of
+the project's `browserslist` targets need: with Next's default targets,
+the `overflow: clip` and `dvh` stand-ins go, the `-webkit-` twins stay.
+No stand-in exists (they do nothing in a browser without them, which is
+fine): `text-wrap: balance/pretty`, `field-sizing`, `@starting-style`,
+`scrollbar-*`, `:has()` and `@container` variants. The docs' FAQ
+("Which browsers does it work in?") says the same for readers.
 
 ### 8.1 Tailwind v4 parity: what matches, and the known differences
 

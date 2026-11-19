@@ -1,4 +1,0 @@
-# build output, and the screenshots the end-to-end checks write
-dist/
-shots/
-tests/e2e/shots/

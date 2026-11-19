@@ -21,7 +21,7 @@ vi.mock('../../react/src/wasmLoader', async () => {
   };
 });
 
-import { startKbachCdn } from './runtime';
+import { startKbachCdn, HOLD_TRANSITIONS_CSS } from './runtime';
 import { initKbachFrom } from '../../react/src/wasmLoader';
 import { _resetForTests as resetKb } from '../../react/src/kb';
 import { _resetForTests as resetColorVariables } from '../../react/src/colorVariables';
@@ -40,6 +40,7 @@ beforeEach(() => {
   document.documentElement.className = '';
   document.documentElement.removeAttribute('data-theme');
   document.body.innerHTML = '';
+  document.querySelectorAll('style[data-kbach-hold]').forEach((s) => s.remove());
 });
 
 describe('startKbachCdn', () => {
@@ -129,5 +130,33 @@ describe('startKbachCdn', () => {
     document.body.appendChild(again);
     await settle();
     expect(css()).toBe(before);
+  });
+
+  // Regression: with the CDN, every transition played on every reload. The CSS arrives after the page has
+  // drawn unstyled, so an element with transition-colors animated from the browser's default colors to its
+  // own. Transitions are held off until the first styles are in, then come back for later changes.
+  it('holds transitions off until the first styles are in, then gives them back', async () => {
+    document.body.innerHTML = '<button class="bg-blue-6 transition-colors duration-300"></button>';
+    const hold = () => document.querySelectorAll('style[data-kbach-hold]');
+    let finish!: () => void;
+    vi.mocked(initKbachFrom).mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    const api = startKbachCdn({ document, wasmUrl: 'x.wasm' });
+    expect(hold()).toHaveLength(1);
+    expect(hold()[0].textContent).toBe(HOLD_TRANSITIONS_CSS);
+    finish();
+    await api.ready;
+    // the page's styles are written while the hold is still there
+    expect(css()).toContain('.transition-colors');
+    expect(hold()).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(hold()).toHaveLength(0);
+  });
+
+  it("gives transitions back even when the engine can't load", async () => {
+    vi.mocked(initKbachFrom).mockImplementationOnce(() => Promise.reject(new Error('404')));
+    const api = startKbachCdn({ document, wasmUrl: 'missing.wasm' });
+    await expect(api.ready).rejects.toThrow('404');
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(document.querySelectorAll('style[data-kbach-hold]')).toHaveLength(0);
   });
 });

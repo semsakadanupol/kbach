@@ -34,6 +34,33 @@ function classTokens(el: Element): string[] {
   return value ? value.split(/\s+/).filter(Boolean) : [];
 }
 
+/** The rule that keeps transitions off while the first styles go in. */
+export const HOLD_TRANSITIONS_CSS = '*,*::before,*::after{transition:none!important}';
+
+/**
+ * Turns every transition off now, and returns the function that turns them
+ * back on. That function first makes the browser apply the CSS written so far
+ * (reading a layout value flushes the pending styles), still with transitions
+ * off, then removes the hold two frames later. When transitions come back,
+ * nothing has changed value, so nothing animates; later changes (a hover, a
+ * class toggled by a script) animate as usual.
+ */
+export function holdTransitions(document: Document): () => void {
+  const hold = document.createElement('style');
+  hold.setAttribute('data-kbach-hold', '');
+  hold.textContent = HOLD_TRANSITIONS_CSS;
+  (document.head ?? document.documentElement).appendChild(hold);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    void document.documentElement.offsetHeight;
+    const win = document.defaultView;
+    const nextFrame = (fn: () => void) => (win?.requestAnimationFrame ? win.requestAnimationFrame(fn) : setTimeout(fn, 16));
+    nextFrame(() => nextFrame(() => hold.remove()));
+  };
+}
+
 /**
  * @kbach/browser's whole behavior, as a function of the document it runs
  * against (index.ts is the thin entry that calls it with the real page).
@@ -77,6 +104,12 @@ export function startKbachCdn({ document, wasmUrl, config }: StartKbachCdnOption
   // variables are on <html> from the start.
   applyConfig(config);
 
+  // Transitions stay off until the page's first styles are in. The CSS only
+  // arrives after the page has drawn unstyled, so without this every element
+  // with a `transition-*` class animates from the browser's defaults to its
+  // real look on every load (its color, background, transform…).
+  const releaseTransitions = holdTransitions(document);
+
   const observer = new document.defaultView!.MutationObserver((records) => {
     const touched: Element[] = [];
     for (const record of records) {
@@ -91,18 +124,25 @@ export function startKbachCdn({ document, wasmUrl, config }: StartKbachCdnOption
     styleTokens(touched);
   });
 
-  const ready = initKbachFrom(wasmUrl).then(() => {
-    engineReady = true;
-    scanAll();
-    // Started only after the full scan, and on <html> so a script placed in
-    // <head> still sees every element the parser adds to <body> afterwards.
-    observer.observe(document.documentElement, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-  });
+  const ready = initKbachFrom(wasmUrl).then(
+    () => {
+      engineReady = true;
+      scanAll();
+      releaseTransitions();
+      // Started only after the full scan, and on <html> so a script placed in
+      // <head> still sees every element the parser adds to <body> afterwards.
+      observer.observe(document.documentElement, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['class'],
+      });
+    },
+    (error: unknown) => {
+      releaseTransitions(); // the page's own transitions must still work
+      throw error;
+    },
+  );
 
   return {
     ready,

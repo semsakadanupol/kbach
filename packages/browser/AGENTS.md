@@ -41,7 +41,17 @@ only. For the cross-package overview, see the repo root's
    `kb()` call per scan). Non-Kbach classes produce no rules.
 4. Watches `<html>` with a `MutationObserver` (added nodes plus `class`
    attribute changes), started after the first full scan.
-5. Exposes `window.Kbach`: `ready`, `config(cfg)` (re-resolve plus a full
+5. Holds transitions off while the page's first styles go in
+   (`holdTransitions`: a `<style data-kbach-hold>` with
+   `*,*::before,*::after{transition:none!important}`, added before the
+   engine loads). After the first scan it reads a layout value, so the
+   browser applies the new CSS with transitions still off, and removes the
+   hold two frames later. It also removes it if the engine fails to load.
+   Without it, every `transition-*` element animated from the browser's
+   defaults to its own look on every reload (the CSS arrives after the page
+   has drawn), through 1.0.0-beta.8. Hovers and later class changes
+   animate as usual.
+6. Exposes `window.Kbach`: `ready`, `config(cfg)` (re-resolve plus a full
    re-scan), `refresh()`, `setMode()`, `toggle()` (the last two are
    `@kbach/react`'s dark-mode store).
 
@@ -129,6 +139,10 @@ immediately.
 - **`Kbach.toggle()` does nothing visible.** The default
   `darkMode: 'media'` follows the OS only. Set `darkMode: 'class'` or
   `'attribute'` in `window.kbachConfig`.
+- **Every transition plays each time the page loads** (buttons fade from
+  gray to their color, boxes grow their corners): you're on
+  `1.0.0-beta.8` or earlier. Fixed in `1.0.0-beta.9`, which holds
+  transitions off until the first styles are in (step 5 above).
 - **A brief unstyled flash on load.** Expected: classes resolve in the
   browser after the WASM loads, like Tailwind's Play CDN. Use
   `@kbach/react`'s build plugin for production.

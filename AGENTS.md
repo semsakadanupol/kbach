@@ -380,6 +380,18 @@ gets cascade/specificity for free from CSS + the registry's per-modifier
 `order` tiers; native reconstructs a small specificity model
 (satisfied-modifier count) in `resolve_style.rs`.
 
+**Rule order with several variants (`build_rule` in `css.rs`,
+core-engine 1.0.0-beta.23).** A rule's `order` is its highest variant
+tier plus its second-highest × 1e-5 plus its third-highest × 1e-8. That
+tie-break is below the 0.001 gap between the closest registry tiers, so
+it never moves a rule into another tier. Through beta.22 only the highest tier
+counted: `dark:hover:` and `dark:active:` (likewise `md:…`,
+`motion-safe:…`) both sorted at 30, and the stable sort kept whichever
+the page used first, so `motion-safe:active:animate-none` beat
+`motion-safe:hover:animate-spin` on one page and lost on another. The
+user-facing order is documented in the docs' Variants page
+(`#which-class-wins`); keep that list in step with `registry.rs`.
+
 **Older browsers (`fallbacks` in `css.rs`, core-engine 1.0.0-beta.20,
 2026-11-19).** Kbach writes CSS with no autoprefixer after it, so the
 CSS writer adds, just before a declaration, what older browsers need: a

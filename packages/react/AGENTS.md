@@ -227,6 +227,15 @@ The suggestion is computed only for a class that is really unknown.
   1.0.0-beta.35 / core-engine 1.0.0-beta.22 (see the root AGENTS.md §6.2).
   kbach.css keeps one copy of each `@keyframes` block (`format.ts`), even
   when several classes use it.
+- **A press style loses to the hover style under `dark:`, `md:` or
+  `motion-safe:`** (`dark:hover:bg-x dark:active:bg-y` keeps the hover
+  color while pressed; `motion-safe:active:animate-none` doesn't stop
+  `motion-safe:hover:animate-spin`), and only on some pages: you're on
+  `@kbach/react` 1.0.0-beta.35 / core-engine 1.0.0-beta.22 or earlier,
+  where two rules with the same highest variant tied and the first one used
+  on the page won. Fixed in core-engine 1.0.0-beta.23 (root AGENTS.md,
+  "Rule order with several variants"). A plain `active:` still loses to
+  `motion-safe:hover:` by design: `motion-safe:` is a later tier.
 - **Build fails after adding/editing `kbach.config.js`** — an unquoted
   hyphenated object key (`surface-dim:` instead of `'surface-dim':`) is a
   syntax error; `loadConfigFile` (vite-plugin/index.ts) re-throws it

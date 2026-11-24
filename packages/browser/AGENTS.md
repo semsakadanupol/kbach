@@ -143,6 +143,11 @@ immediately.
   gray to their color, boxes grow their corners): you're on
   `1.0.0-beta.8` or earlier. Fixed in `1.0.0-beta.9`, which holds
   transitions off until the first styles are in (step 5 above).
+- **A press style loses to the hover style under `dark:`, `md:` or
+  `motion-safe:`**, depending on which class the page used first: you're
+  on `1.0.0-beta.10` or earlier (core-engine 1.0.0-beta.22). Fixed with
+  core-engine 1.0.0-beta.23; see the same entry in
+  `packages/react/AGENTS.md`.
 - **A brief unstyled flash on load.** Expected: classes resolve in the
   browser after the WASM loads, like Tailwind's Play CDN. Use
   `@kbach/react`'s build plugin for production.

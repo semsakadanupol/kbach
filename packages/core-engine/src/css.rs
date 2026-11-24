@@ -386,7 +386,7 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
     let mut supports_wrappers: Vec<String> = Vec::new();
     let mut dark_scheme: Option<DarkScheme> = None;
     let mut needs_important = parsed.important;
-    let mut order = 0.0_f64;
+    let mut tiers: Vec<f64> = Vec::new();
     let mut min_width: Option<f64> = None;
     let mut needs_starting_style = false;
 
@@ -401,19 +401,19 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
             match theme_modifier(modifier, theme)? {
                 ThemeModifier::MinWidth(width, tier) => {
                     min_width = Some(min_width.map_or(width, |w: f64| w.max(width)));
-                    order = order.max(tier);
+                    tiers.push(tier);
                 }
                 ThemeModifier::MaxWidth(width) => {
                     media_wrappers.push(format!("(width < {width}px)"));
-                    order = order.max(45.0);
+                    tiers.push(45.0);
                 }
                 ThemeModifier::Container(condition) => {
                     container_wrappers.push(condition);
-                    order = order.max(45.2);
+                    tiers.push(45.2);
                 }
                 ThemeModifier::Media(condition) => {
                     media_wrappers.push(condition);
-                    order = order.max(45.0);
+                    tiers.push(45.0);
                 }
                 // `not-dark:` — the opposite of whatever `dark:` is under
                 // this theme's strategy.
@@ -423,7 +423,7 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
                         DarkModeStrategy::Class => pseudo_suffix.push_str(":not(.dark *)"),
                         DarkModeStrategy::Attribute => pseudo_suffix.push_str(":not([data-theme=\"dark\"] *)"),
                     }
-                    order = order.max(30.0);
+                    tiers.push(30.0);
                 }
             }
             continue;
@@ -469,10 +469,23 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
             let width = theme.screens.get(modifier).copied().unwrap_or(0.0);
             min_width = Some(min_width.map_or(width, |w: f64| w.max(width)));
         }
-        if def.order > order {
-            order = def.order;
-        }
+        tiers.push(def.order);
     }
+
+    // A rule sorts by its highest variant tier, and ties between two rules
+    // with the same highest tier are broken by their next-highest tiers, so
+    // `dark:active:` sorts after `dark:hover:` the same way `active:` sorts
+    // after `hover:`. Before, only the highest tier counted: `dark:hover:`
+    // and `dark:active:` (or `md:…`, `motion-safe:…`) tied, and the stable
+    // sort left whichever the page used FIRST in front, so a press color or
+    // `motion-safe:active:animate-none` could silently lose to the hover one.
+    // The second tier is scaled to at most ~5e-4 and the third to ~5e-7,
+    // below the 0.001 gap between the closest registry tiers (17.011…), so a
+    // tie-break never lifts a rule into the next tier.
+    tiers.sort_by(|a, b| b.total_cmp(a));
+    let mut order = tiers.first().copied().unwrap_or(0.0)
+        + tiers.get(1).copied().unwrap_or(0.0) * 1e-5
+        + tiers.get(2).copied().unwrap_or(0.0) * 1e-8;
 
     // Gradient color-stop sub-tier: `from-*`/`via-*`/`to-*` (background.rs)
     // each write to the shared `--kb-gradient-to`/`--kb-gradient-stops`
@@ -737,6 +750,26 @@ mod tests {
         // The sub-tier offset must stay well inside the base (order 0.0)
         // band, clear of the next modifier tier (hover, order 10.0).
         assert!(to.order < 1.0);
+    }
+
+    #[test]
+    fn rules_tied_on_their_highest_variant_sort_by_the_next_one() {
+        // Regression test: only the highest variant tier used to count, so
+        // `dark:hover:` and `dark:active:` tied and the page's first-used class
+        // sorted first: `motion-safe:hover:animate-spin` could beat
+        // `motion-safe:active:animate-none` on one page and lose on another.
+        let theme = ThemeConfig::default();
+        let order = |c: &str| build_rule(&parse_class(c), &[decl("color", "x")], &theme).unwrap().order;
+        for prefix in ["dark:", "md:", "motion-safe:", "group-hover:"] {
+            assert!(order(&format!("{prefix}hover:a")) < order(&format!("{prefix}active:a")), "{prefix}");
+            assert!(order(&format!("{prefix}a")) < order(&format!("{prefix}hover:a")), "{prefix}");
+        }
+        // The variant order doesn't matter, and a tie-break never crosses a tier.
+        assert_eq!(order("hover:dark:a"), order("dark:hover:a"));
+        assert!(order("dark:active:hover:focus:a") < order("motion-safe:a"));
+        assert!(order("md:2xl:dark:a") < order("starting:a"));
+        assert!(order("hover:active:a") < order("enabled:a"));
+        assert!(order("enabled:dark:a") < order("dark:read-only:a"));
     }
 
     #[test]

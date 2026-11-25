@@ -31,7 +31,7 @@
     "AGENTS.md"
   ],
   "bin": {
-    "kbach": "./dist/cli.js"
+    "kbach": "dist/cli.js"
   },
   "scripts": {
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup",

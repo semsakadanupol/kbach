@@ -226,10 +226,15 @@ built-in default palette — `resolveEffectiveThemeJson` (`extension.ts`)
    `DEFAULT_THEME`, `theme` replaces a section entirely, color aliasing/
    opacity-suffix resolution, grouped `dark` block, `extend.keyframes`
    written as CSS text and `extend.animation`) — not reinvented. The
-   keyframes only reach hovers and diagnostics once the vendored engine is
-   core-engine 1.0.0-beta.22 or later (the `@kbach/core-engine` pin in
-   package.json); with an older one, `animate-wiggle` still shows as
-   unknown.
+   keyframes only reach hovers and diagnostics with core-engine
+   1.0.0-beta.22 or later. The packaged extension always carries the engine
+   `scripts/copy-engine.mjs` copies from `packages/core-engine/dist-node`
+   at build time (0.1.5 shipped with core-engine 1.0.0). The
+   `@kbach/core-engine` devDependency pin only decides what the tests run
+   against: keep it equal to the workspace version so it links to
+   `packages/core-engine`. A pin that doesn't match installs a separate
+   copy under this package's `node_modules` (it was `1.0.0-beta.19` until
+   0.1.5), and that copy can stay on disk after the pin changes.
 
 Both `require()` and `import()` in `kbachConfigLoader.ts` deliberately
 defeat Node's own module cache (a cache-busting `?t=` query string for

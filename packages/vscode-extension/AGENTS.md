@@ -84,8 +84,12 @@ never by checking against a static set. That's sufficient for validation
 (hover/diagnostics, §2) but useless for completion, which needs a
 positive list to suggest FROM.
 
-`scripts/generate-vocabulary.mjs` builds `src/generatedVocabulary.ts`
-from TWO sources, merged:
+The list lives in `@kbach/react` since react 1.1.0 (`@kbach/react/tools`:
+`MODIFIERS`, `BASE_UTILITIES`, `COLOR_PREFIXES`), so the docs' playground
+uses the same one; this extension imports it from there and tsup bundles
+it into `extension.js`. `packages/react/scripts/generate-vocabulary.mjs`
+builds `packages/react/src/tools/generatedVocabulary.ts` from TWO
+sources, merged:
 
 1. **Scraped** — every `parse_class("...")` string literal out of
    `packages/core-engine/src/**/*.rs`'s own `#[cfg(test)]` modules
@@ -125,7 +129,8 @@ vocabulary) is only the fallback, for a vendored engine that predates
 the export.
 
 Regenerate either generated file after a relevant Rust/palette change:
-`npm run generate:vocabulary` / `npm run generate:colors`.
+`npm run generate:vocabulary` (in `packages/react`) / `npm run
+generate:colors` (here).
 
 ---
 
@@ -196,7 +201,7 @@ live).
 `scripts/generate-vocabulary.mjs` keeps a plain-JS copy only because it
 runs before any TS build — keep the two in sync.
 
-`COLOR_PREFIXES` (`colorPrefixes.ts`) is `divide-color`, not bare
+`COLOR_PREFIXES` (`packages/react/src/tools/colorPrefixes.ts`) is `divide-color`, not bare
 `divide` — confirmed against the real engine: `divide-x`/`divide-y`/
 `divide-solid`/etc. are real `divide-*` utilities with nothing to do with
 color; the actual color-bearing one is `divide-color-*`. Every other

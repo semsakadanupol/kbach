@@ -184,6 +184,18 @@ it if `postcss.config.js` isn't at the project root.
 `ClassDictionary`, `ClassArray`. The docs site's `tests/e2e/api-reference.mjs`
 fails when an export here is missing from the React API page.
 
+Subpaths: `/vite`, `/postcss`, `/jsx-runtime`, `/jsx-dev-runtime`,
+`/tools` (since 1.1.0) and `/package.json`. `/tools` is for tools built
+on Kbach, so they never keep a copy of this package's code:
+`formatKbachCSS`, `KBACH_START`, `KBACH_END` (kbach.css as the plugin
+writes it), `withColorVariables`, the completion list `MODIFIERS` /
+`BASE_UTILITIES` (`src/tools/generatedVocabulary.ts`, `npm run
+generate:vocabulary`) and `COLOR_PREFIXES`, type `RuleEntry`. The docs'
+playground and kbach-vscode use it. Each subpath has `.d.mts` types for
+`import` and `.d.ts` for `require`, plus a `typesVersions` entry for
+TypeScript's older `node` resolution, which ignores `exports`;
+`src/packageExports.test.ts` fails when a new subpath misses either.
+
 ## 7. Editing kbach.config.js
 
 The Vite plugin watches `kbach.config.{js,mjs,cjs}` at the root: on a

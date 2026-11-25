@@ -2,13 +2,16 @@
 // packages/cli/src/aiRules.ts (AI_RULES), into:
 //   - packages/{react,react-native,browser}/llms.txt (published with each package)
 //   - the "For AI assistants" section of each package's README.md
-//   - the first ```text block of apps/kbach-docs/content/ai-assistants.md and
-//     content/km/ai-assistants.md (which the docs' llms.txt is built from)
+//
+// The docs (their own repository since 2026-11-25, github.com/semsakadanupol/
+// kbach-docs) keep a copy too: their tests/e2e/ai-rules.mjs compares it with
+// the rules in the published @kbach/react's llms.txt, so a rules change
+// reaches the docs with the next react release.
 //
 //   node scripts/sync-ai-rules.mjs          write the copies
 //   node scripts/sync-ai-rules.mjs --check  only report copies that differ (exit 1)
 //
-// apps/kbach-docs/tests/e2e/ai-rules.mjs runs the --check.
+// `npm run verify:generated` (at the root, and in CI) runs the --check.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,10 +55,6 @@ for (const [pkg, about] of Object.entries(PACKAGES)) {
         ? readme.replace('\n## License', '\n' + readmeSection + '\n\n## License')
         : readme.trimEnd() + '\n\n' + readmeSection + '\n';
   wanted.set(readmePath, next);
-}
-for (const docs of ['apps/kbach-docs/content/ai-assistants.md', 'apps/kbach-docs/content/km/ai-assistants.md']) {
-  const text = readFileSync(join(root, docs), 'utf-8').replace(/\r\n/g, '\n');
-  wanted.set(docs, text.replace(/^```text\n[\s\S]*?^```/m, '```text\n' + RULES + '\n```'));
 }
 
 let differ = 0;

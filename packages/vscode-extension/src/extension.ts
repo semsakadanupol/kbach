@@ -1,12 +1,11 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { MODIFIERS, BASE_UTILITIES } from './generatedVocabulary';
+import { MODIFIERS, BASE_UTILITIES, COLOR_PREFIXES } from '@kbach/react/tools';
 import { isKnownToken, describeToken, suggestFromEngine, resolveThemeJsonForDir, invalidateThemeJsonForRoot, DEFAULT_THEME_JSON } from './engine';
 import { rootsDependingOn } from './kbachConfigLoader';
 import { scanClassTokens } from './scanTokens';
 import { isInsideClassNameContext } from './completionContext';
 import { suggestCorrection } from './suggestCorrection';
-import { COLOR_PREFIXES } from './colorPrefixes';
 import { parseColorFromText } from './colorValue';
 import { buildColorReplacement, isArbitraryColorToken } from './colorToken';
 import { isReactNativeProject, nativeUnsupportedReason } from './nativeUnsupported';

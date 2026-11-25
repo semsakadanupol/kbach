@@ -1,4 +1,4 @@
-import { BASE_UTILITIES } from './generatedVocabulary';
+import { BASE_UTILITIES } from '@kbach/react/tools';
 
 /**
  * Same Norvig-style edit-distance-1 approach `resolve_style.rs`'s own

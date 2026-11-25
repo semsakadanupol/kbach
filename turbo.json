@@ -14,10 +14,6 @@
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**"]
     },
-    "kbach-docs#build": {
-      "dependsOn": ["^build"],
-      "outputs": ["out/**", ".next/**", "!.next/cache/**"]
-    },
     "dev": {
       "dependsOn": ["^build"],
       "persistent": true,

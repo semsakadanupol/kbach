@@ -1,4 +1,4 @@
-import { COLOR_PREFIXES } from './colorPrefixes';
+import { COLOR_PREFIXES } from '@kbach/react/tools';
 import { formatColor, type RgbaColor } from './colorValue';
 import { splitRespectingBrackets } from './scanTokens';
 

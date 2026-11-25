@@ -11,6 +11,7 @@ export default defineConfig({
     'jsx-dev-runtime': 'src/jsx-dev-runtime.tsx',
     'vite-plugin': 'src/vite-plugin/index.ts',
     'postcss-plugin': 'src/postcss-plugin/index.ts',
+    tools: 'src/tools/index.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,

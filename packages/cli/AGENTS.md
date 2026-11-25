@@ -37,11 +37,12 @@ Both commands share the same detection step (§2).
   an AI assistant asked for a Kbach page wrote Tailwind shades and put
   `window.kbachConfig` after the CDN script.
 - **`AI_RULES` in `src/aiRules.ts` is the one source of those rules.** Exact
-  copies live in the docs (`apps/kbach-docs/content/ai-assistants.md` and its
-  Khmer page, which feed the docs' `llms.txt`) and in
-  `packages/{react,react-native,browser}/llms.txt` and README sections.
-  After changing the rules run `node scripts/sync-ai-rules.mjs` from the
-  repository root; `apps/kbach-docs/tests/e2e/ai-rules.mjs` fails until you do.
+  copies live in `packages/{react,react-native,browser}/llms.txt` and README
+  sections. After changing the rules run `node scripts/sync-ai-rules.mjs`
+  from the repository root; `npm run verify:generated` fails until you do.
+  The docs (their own repository, kbach-docs) keep a copy in
+  `content/ai-assistants.md`, checked against the published `@kbach/react`'s
+  `llms.txt`: update it there after the release that carries the change.
 
 ---
 

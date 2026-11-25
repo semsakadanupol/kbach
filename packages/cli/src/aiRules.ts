@@ -9,10 +9,10 @@ import { writeFileAtomic } from './fsAtomic';
  * script, and so on. `init` and `kbach ai` write this block into the
  * project's AI instruction files.
  *
- * THE source of these rules. Exact copies live in the docs
- * (apps/kbach-docs/content/ai-assistants.md, whose first ```text block also feeds
- * the docs' llms.txt) and in each package's llms.txt; the docs' test
- * tests/e2e/ai-rules.mjs fails if any copy differs from this one.
+ * THE source of these rules. scripts/sync-ai-rules.mjs copies them into each
+ * package's llms.txt and README (`npm run verify:generated` fails if a copy
+ * differs). The docs repository (kbach-docs) keeps its own copy, checked
+ * against the published @kbach/react's llms.txt by its tests/e2e/ai-rules.mjs.
  */
 export const AI_RULES = String.raw`Kbach rules. Follow them in every class you write.
 

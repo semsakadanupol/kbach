@@ -1,6 +1,6 @@
 {
   "name": "@kbach/react",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A utility-first styling engine for React, powered by a Rust/WASM core: Tailwind CSS-compatible utility class names with Kbach's own color palette.",
   "keywords": [
     "css",
@@ -34,6 +34,25 @@
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "jsx-runtime": [
+        "./dist/jsx-runtime.d.ts"
+      ],
+      "jsx-dev-runtime": [
+        "./dist/jsx-dev-runtime.d.ts"
+      ],
+      "vite": [
+        "./dist/vite-plugin.d.ts"
+      ],
+      "postcss": [
+        "./dist/postcss-plugin.d.ts"
+      ],
+      "tools": [
+        "./dist/tools.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "import": {
@@ -85,6 +104,16 @@
         "default": "./dist/postcss-plugin.js"
       }
     },
+    "./tools": {
+      "import": {
+        "types": "./dist/tools.d.mts",
+        "default": "./dist/tools.mjs"
+      },
+      "require": {
+        "types": "./dist/tools.d.ts",
+        "default": "./dist/tools.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -93,7 +122,8 @@
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "lint": "tsc --noEmit",
-    "generate:colors": "node ../core-engine/scripts/generate-palette.mjs src/generatedPalette.ts"
+    "generate:colors": "node ../core-engine/scripts/generate-palette.mjs src/generatedPalette.ts",
+    "generate:vocabulary": "node scripts/generate-vocabulary.mjs src/tools/generatedVocabulary.ts"
   },
   "dependencies": {
     "@kbach/core-engine": "1.0.0"

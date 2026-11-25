@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { suggestCorrection } from './suggestCorrection';
-import { BASE_UTILITIES } from './generatedVocabulary';
+import { BASE_UTILITIES } from '@kbach/react/tools';
 
 describe('suggestCorrection', () => {
   it('returns null for an already-known token', () => {

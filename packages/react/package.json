@@ -1,6 +1,6 @@
 {
   "name": "@kbach/react",
-  "version": "1.0.0-beta.36",
+  "version": "1.0.0",
   "description": "A utility-first styling engine for React, powered by a Rust/WASM core: Tailwind CSS-compatible utility class names with Kbach's own color palette.",
   "keywords": [
     "css",
@@ -17,7 +17,7 @@
     "url": "git+https://github.com/semsakadanupol/kbach.git",
     "directory": "packages/react"
   },
-  "homepage": "https://github.com/semsakadanupol/kbach#readme",
+  "homepage": "https://kbach.vercel.app",
   "bugs": {
     "url": "https://github.com/semsakadanupol/kbach/issues"
   },
@@ -36,35 +36,56 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "source": "./src/index.ts",
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     },
     "./jsx-runtime": {
-      "types": "./dist/jsx-runtime.d.ts",
-      "source": "./src/jsx-runtime.tsx",
-      "import": "./dist/jsx-runtime.mjs",
-      "require": "./dist/jsx-runtime.js"
+      "import": {
+        "types": "./dist/jsx-runtime.d.mts",
+        "default": "./dist/jsx-runtime.mjs"
+      },
+      "require": {
+        "types": "./dist/jsx-runtime.d.ts",
+        "default": "./dist/jsx-runtime.js"
+      }
     },
     "./jsx-dev-runtime": {
-      "types": "./dist/jsx-dev-runtime.d.ts",
-      "source": "./src/jsx-dev-runtime.tsx",
-      "import": "./dist/jsx-dev-runtime.mjs",
-      "require": "./dist/jsx-dev-runtime.js"
+      "import": {
+        "types": "./dist/jsx-dev-runtime.d.mts",
+        "default": "./dist/jsx-dev-runtime.mjs"
+      },
+      "require": {
+        "types": "./dist/jsx-dev-runtime.d.ts",
+        "default": "./dist/jsx-dev-runtime.js"
+      }
     },
     "./vite": {
-      "types": "./dist/vite-plugin.d.ts",
-      "source": "./src/vite-plugin/index.ts",
-      "import": "./dist/vite-plugin.mjs",
-      "require": "./dist/vite-plugin.js"
+      "import": {
+        "types": "./dist/vite-plugin.d.mts",
+        "default": "./dist/vite-plugin.mjs"
+      },
+      "require": {
+        "types": "./dist/vite-plugin.d.ts",
+        "default": "./dist/vite-plugin.js"
+      }
     },
     "./postcss": {
-      "types": "./dist/postcss-plugin.d.ts",
-      "source": "./src/postcss-plugin/index.ts",
-      "import": "./dist/postcss-plugin.mjs",
-      "require": "./dist/postcss-plugin.js"
-    }
+      "import": {
+        "types": "./dist/postcss-plugin.d.mts",
+        "default": "./dist/postcss-plugin.mjs"
+      },
+      "require": {
+        "types": "./dist/postcss-plugin.d.ts",
+        "default": "./dist/postcss-plugin.js"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "tsup && node scripts/fix-postcss-cjs-interop.mjs",
@@ -75,7 +96,7 @@
     "generate:colors": "node ../core-engine/scripts/generate-palette.mjs src/generatedPalette.ts"
   },
   "dependencies": {
-    "@kbach/core-engine": "1.0.0-beta.23"
+    "@kbach/core-engine": "1.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",

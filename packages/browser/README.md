@@ -4,8 +4,6 @@ Kbach from a CDN: one `<script>` tag styles a plain HTML page with Kbach's
 utility classes, the same vocabulary as [`@kbach/react`](https://www.npmjs.com/package/@kbach/react).
 No build step, no bundler, no React.
 
-> Beta — API may still change before 1.0.0.
-
 ## Quick start
 
 ```html
@@ -26,7 +24,7 @@ The script loads the Rust/WASM engine (about 7 KB of JS plus 158 KB of
 WASM, gzipped), styles every `class` already on the page, and keeps
 watching: elements added later and `class` changes are styled
 automatically. Pin a version in production
-(`https://cdn.jsdelivr.net/npm/@kbach/browser@1.0.0-beta.1`).
+(`https://cdn.jsdelivr.net/npm/@kbach/browser@1.0.0`).
 `https://unpkg.com/@kbach/browser` works too.
 
 ## Config
@@ -104,7 +102,7 @@ Kbach rules. Follow them in every class you write.
 8. Dark mode switches use useTheme() from '@kbach/react' or
    '@kbach/react-native': { mode, isDark, setMode, toggle }.
 
-Full documentation: https://github.com/semsakadanupol/kbach
+Full documentation: https://kbach.vercel.app
 ```
 <!-- kbach:ai-rules:end -->
 

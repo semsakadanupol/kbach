@@ -23,7 +23,7 @@ export async function runViteInit(opts: InitFlowOptions): Promise<void> {
   s.start('Installing @kbach/react...');
   if (!opts.dryRun) {
     try {
-      await installPackage(opts.pm, '@kbach/react@beta', opts.root);
+      await installPackage(opts.pm, '@kbach/react', opts.root);
     } catch (err) {
       s.stop(red('Install failed'));
       p.log.error((err as Error).message);

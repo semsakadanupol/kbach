@@ -26,7 +26,7 @@ export async function runReactNativeCliInit(opts: InitFlowOptions): Promise<void
   s.start('Installing @kbach/react-native...');
   if (!opts.dryRun) {
     try {
-      await installPackage(opts.pm, '@kbach/react-native@beta', opts.root);
+      await installPackage(opts.pm, '@kbach/react-native', opts.root);
     } catch (err) {
       s.stop(red('Install failed'));
       p.log.error((err as Error).message);

@@ -45,7 +45,7 @@ export const AI_RULES = String.raw`Kbach rules. Follow them in every class you w
 8. Dark mode switches use useTheme() from '@kbach/react' or
    '@kbach/react-native': { mode, isDark, setMode, toggle }.
 
-Full documentation: https://github.com/semsakadanupol/kbach`;
+Full documentation: https://kbach.vercel.app`;
 
 const START = '<!-- kbach:ai-rules:start -->';
 const END = '<!-- kbach:ai-rules:end -->';

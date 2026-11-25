@@ -22,6 +22,7 @@
 // Usage: node build-android.mjs
 
 import { spawnSync } from 'child_process';
+import { rustEnv } from './rust-env.mjs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -40,7 +41,7 @@ const targets = ['arm64-v8a', 'x86_64'];
 const args = ['ndk', ...targets.flatMap((t) => ['-t', t]), '-o', jniLibsDir, 'build', '--release', '--lib'];
 
 console.log(`Running: cargo ${args.join(' ')}`);
-const result = spawnSync('cargo', args, { cwd: coreEngineDir, stdio: 'inherit' });
+const result = spawnSync('cargo', args, { cwd: coreEngineDir, stdio: 'inherit', env: rustEnv() });
 
 if (result.status !== 0) {
   console.error(

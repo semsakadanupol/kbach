@@ -30,7 +30,7 @@ export function checkPackageInstalled(root: string, pkg: '@kbach/react' | '@kbac
     return {
       label: `${pkg} installed`,
       status: 'fail',
-      fix: `npm install ${pkg}@beta`,
+      fix: `npm install ${pkg}`,
     };
   }
   try {
@@ -40,7 +40,7 @@ export function checkPackageInstalled(root: string, pkg: '@kbach/react' | '@kbac
     return {
       label: `${pkg} installed`,
       status: 'fail',
-      fix: `${pkgJsonPath} exists but isn't valid JSON — reinstall: npm install ${pkg}@beta`,
+      fix: `${pkgJsonPath} exists but isn't valid JSON — reinstall: npm install ${pkg}`,
     };
   }
 }

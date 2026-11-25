@@ -1,6 +1,6 @@
 {
   "name": "@kbach/browser",
-  "version": "1.0.0-beta.11",
+  "version": "1.0.0",
   "description": "Kbach from a CDN: one <script> tag styles a plain HTML page with Kbach's utility classes. No build step, no bundler, no React.",
   "keywords": [
     "css",
@@ -17,7 +17,7 @@
     "url": "git+https://github.com/semsakadanupol/kbach.git",
     "directory": "packages/browser"
   },
-  "homepage": "https://github.com/semsakadanupol/kbach#readme",
+  "homepage": "https://kbach.vercel.app",
   "bugs": {
     "url": "https://github.com/semsakadanupol/kbach/issues"
   },

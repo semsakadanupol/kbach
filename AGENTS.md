@@ -369,6 +369,21 @@ produces:
   them at a consumer's build time; the maintainer must re-run
   `build:android` and republish. Verify with a `strings` grep against the
   `.so` when in doubt.
+- **After any of those, regenerate React Native's web copy**
+  (`npm run generate:wasm-base64` in `packages/react-native`) and rebuild
+  `@kbach/browser` (it copies `dist/`'s `.wasm`). `npm run verify:generated`
+  at the root fails when a copy is stale. React Native 1.0.0-beta.58 shipped
+  an Expo Web engine from 2026-11-14 because this step was skipped for
+  core-engine beta.20 to beta.23.
+
+Every cargo run goes through `scripts/rust-env.mjs` (`scripts/build.mjs`
+for the two wasm-pack builds, `build-android.mjs`, and the `.so` check in
+`verify-generated.mjs`): `--remap-path-prefix` replaces the build
+machine's home, `CARGO_HOME`, `RUSTUP_HOME` and crate folder in the panic
+paths Rust embeds. Through core-engine 1.0.0-beta.23 every published
+`.wasm` and `.so` carried the maintainer's Windows home folder. Run a new
+cargo build through `rustEnv()` too, or the drift check and the published
+binaries stop matching.
 
 Internal pipeline (shared by all targets): **parser** (tokenizes a class
 into modifiers + utility + arbitrary value) → **registry** (maps each

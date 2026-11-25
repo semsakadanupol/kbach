@@ -84,10 +84,10 @@ checks happen to run first" carries none of `init`'s file-mutation risk.
 
 | Framework | Installs | Patches | Prints as next step |
 | :-- | :-- | :-- | :-- |
-| Vite | `@kbach/react@beta` | `vite.config.{ts,js,mts,mjs}` (adds `kbach()`); entry file (`import './kbach.css'`) | — |
-| Expo | `@kbach/react-native@beta` | `babel.config.js` (function-export form) | `npx expo start --clear` |
-| React Native CLI | `@kbach/react-native@beta` | `babel.config.js` (object-export form) | `npx react-native start --reset-cache` |
-| Next.js | `@kbach/react@beta` | `postcss.config.{js,mjs,cjs}`; `globals.css` marker pair | — |
+| Vite | `@kbach/react` | `vite.config.{ts,js,mts,mjs}` (adds `kbach()`); entry file (`import './kbach.css'`) | — |
+| Expo | `@kbach/react-native` | `babel.config.js` (function-export form) | `npx expo start --clear` |
+| React Native CLI | `@kbach/react-native` | `babel.config.js` (object-export form) | `npx react-native start --reset-cache` |
+| Next.js | `@kbach/react` | `postcss.config.{js,mjs,cjs}`; `globals.css` marker pair | — |
 
 Every flow ends with the shared dark-mode-strategy step (§6 of the root
 AGENTS.md's config reference) via `resolveDarkModeStrategy()` +

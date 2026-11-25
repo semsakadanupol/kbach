@@ -3,7 +3,7 @@
 The Rust/WASM utility-resolution engine that powers
 [`@kbach/react`](https://www.npmjs.com/package/@kbach/react).
 
-> **Beta.** This package is an internal dependency of `@kbach/react` (the
+> This package is an internal dependency of `@kbach/react` (the
 > web package — this build is the browser/Node WASM target). If you're
 > building a React web app, install `@kbach/react` instead — it re-exports
 > everything you need and pulls this package in automatically.

@@ -54,6 +54,6 @@ describe('checkPackageInstalled', () => {
 
     const result = checkPackageInstalled(project, '@kbach/react');
     expect(result.status).toBe('fail');
-    expect(result.fix).toBe('npm install @kbach/react@beta');
+    expect(result.fix).toBe('npm install @kbach/react');
   });
 });

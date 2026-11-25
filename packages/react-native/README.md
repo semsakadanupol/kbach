@@ -4,7 +4,7 @@ Utility-class styling for React Native — the same class names as
 [`@kbach/react`](https://www.npmjs.com/package/@kbach/react), resolved to a
 `StyleSheet`-ready style object instead of CSS.
 
-> **Beta.** Native is Android-only (no iOS bridge yet) — on iOS, every
+> Native is Android-only (no iOS bridge yet) — on iOS, every
 > build (dev client, CLI, EAS) runs the same reduced-coverage JS-fallback
 > engine as Expo Go, not the full native engine. Ships a prebuilt native
 > module — no Rust toolchain or manual linking.
@@ -12,7 +12,7 @@ Utility-class styling for React Native — the same class names as
 ## Install
 
 ```sh
-npm install @kbach/react-native@beta
+npm install @kbach/react-native
 ```
 
 Or skip straight to a working setup: `npx @kbach/cli init` detects Expo
@@ -241,7 +241,7 @@ Kbach rules. Follow them in every class you write.
 8. Dark mode switches use useTheme() from '@kbach/react' or
    '@kbach/react-native': { mode, isDark, setMode, toggle }.
 
-Full documentation: https://github.com/semsakadanupol/kbach
+Full documentation: https://kbach.vercel.app
 ```
 <!-- kbach:ai-rules:end -->
 

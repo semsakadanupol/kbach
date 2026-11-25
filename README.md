@@ -3,17 +3,18 @@
 A utility-first styling engine powered by a shared Rust/WASM core, with
 separate bindings for web and React Native.
 
-> Beta — APIs may still change before 1.0.0.
+**Documentation: [kbach.vercel.app](https://kbach.vercel.app)** (English and Khmer).
 
 ## Packages
 
 | Package                                              | What it is                                                     |
 | :---------------------------------------------------- | :--------------------------------------------------------------- |
-| [`@kbach/core-engine`](packages/core-engine)         | Rust parser/style engine (WASM for web, JNI for native Android). Not published standalone — consumed by the two packages below. |
+| [`@kbach/core-engine`](packages/core-engine)         | Rust parser/style engine (WASM for web, JNI for native Android). Installed for you by `@kbach/react`; you never add it yourself. |
 | [`@kbach/react`](packages/react)                     | Web bindings — Vite plugin, static CSS generation, React hooks.   |
 | [`@kbach/browser`](packages/browser)                 | No-build CDN script for plain HTML: `<script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>`. |
 | [`@kbach/react-native`](packages/react-native)       | React Native bindings — native (Android), Expo Web, and Expo Go. |
 | [`@kbach/cli`](packages/cli)                         | Setup automation — `npx @kbach/cli init` detects your framework and wires up whichever binding above you need; `doctor` diagnoses an existing setup. |
+| [`kbach-vscode`](packages/vscode-extension)           | VS Code extension ("Kbach IntelliSense" on the Marketplace): class completion, hover CSS, color swatches, typo warnings. |
 
 Setting up `@kbach/react` or `@kbach/react-native` in an existing
 project? Start with `npx @kbach/cli init` — it automates the install and
@@ -28,6 +29,7 @@ and how the engine works underneath.
 ```sh
 npm install
 npx turbo run lint test build
+npm run verify:generated   # every generated copy of the engine is current
 ```
 
 Building `packages/core-engine` requires a Rust toolchain with the

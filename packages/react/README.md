@@ -4,8 +4,6 @@ A utility-first styling engine for React, powered by a Rust/WASM core.
 Uses Tailwind CSS-compatible utility class names, plus Kbach's own color
 palette.
 
-> Beta — API may still change before 1.0.0.
-
 ## Install
 
 ```sh
@@ -356,7 +354,7 @@ Kbach rules. Follow them in every class you write.
 8. Dark mode switches use useTheme() from '@kbach/react' or
    '@kbach/react-native': { mode, isDark, setMode, toggle }.
 
-Full documentation: https://github.com/semsakadanupol/kbach
+Full documentation: https://kbach.vercel.app
 ```
 <!-- kbach:ai-rules:end -->
 

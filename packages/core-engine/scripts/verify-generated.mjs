@@ -17,6 +17,7 @@ import { readFileSync, mkdtempSync, mkdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { rustEnv } from './rust-env.mjs';
 
 const thisDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(thisDir, '..', '..', '..');
@@ -89,7 +90,7 @@ const soTmpDir = join(tmpDir, 'android-so');
 mkdirSync(soTmpDir, { recursive: true });
 const coreEngineDir = join(repoRoot, 'packages', 'core-engine');
 const ndkArgs = ['ndk', ...soTargets.flatMap(({ ndkTarget }) => ['-t', ndkTarget]), '-o', soTmpDir, 'build', '--release', '--lib'];
-const ndkResult = spawnSync('cargo', ndkArgs, { cwd: coreEngineDir, stdio: 'pipe' });
+const ndkResult = spawnSync('cargo', ndkArgs, { cwd: coreEngineDir, stdio: 'pipe', env: rustEnv() });
 
 if (ndkResult.status !== 0) {
   console.warn(

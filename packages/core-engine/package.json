@@ -1,6 +1,6 @@
 {
   "name": "@kbach/core-engine",
-  "version": "1.0.0-beta.23",
+  "version": "1.0.0",
   "description": "Rust/WASM utility-class resolution engine powering @kbach/react and @kbach/react-native.",
   "keywords": [
     "css",
@@ -17,7 +17,7 @@
     "url": "git+https://github.com/semsakadanupol/kbach.git",
     "directory": "packages/core-engine"
   },
-  "homepage": "https://github.com/semsakadanupol/kbach#readme",
+  "homepage": "https://kbach.vercel.app",
   "bugs": {
     "url": "https://github.com/semsakadanupol/kbach/issues"
   },
@@ -43,7 +43,7 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "wasm-pack build --target web --out-dir dist && wasm-pack build --target nodejs --out-dir dist-node && node -e \"require('fs').rmSync('dist/.gitignore',{force:true});require('fs').rmSync('dist-node/.gitignore',{force:true})\" && node scripts/build-android-if-available.mjs",
+    "build": "node scripts/build.mjs",
     "build:android": "node scripts/build-android.mjs",
     "test": "cargo test",
     "test:coverage": "cargo llvm-cov --all-features --html --output-dir coverage",

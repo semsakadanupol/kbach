@@ -5,7 +5,7 @@ detects your framework, installs the right package, and wires up the
 build-tool config so you don't have to copy-paste it by hand. Also ships
 `doctor`, a read-only diagnostic for a project that's already set up.
 
-> Beta. Works with Vite, Next.js, Expo, and React Native CLI.
+> Works with Vite, Next.js, Expo, and React Native CLI.
 
 ## Use it without installing
 
@@ -97,7 +97,7 @@ npx @kbach/cli doctor
 ```
 ┌  → [Kbach] doctor
 │
-◆  @kbach/react-native installed (1.0.0-beta.50)
+◆  @kbach/react-native installed (1.0.0)
 │
 ◆  babel.config.js has the kbach plugin
 │

@@ -917,4 +917,62 @@ describe('jsx-runtime (react-native)', () => {
       expect(mockResolveStyle).toHaveBeenCalledTimes(1);
     });
   });
+
+  // Regression (found testing @kbach/react-native 1.1.1-beta.0 from npm, 2026-11-29): only the
+  // engines expanded a variant group, so the runtime's reactivity checks missed a variant written
+  // first inside one (`active:(dark:...)` has a `(` before `dark:`): no re-render on a theme toggle
+  // or a width change, no hover/focus handlers. The runtime now expands a group before reading the
+  // string, so everything here (and the mock engine) sees the flat classes.
+  describe('variant groups', () => {
+    it('applies a hover: group once hovered, each class in it', async () => {
+      const { jsx } = await import('./jsx-runtime');
+      const el = jsx('View', { className: 'flex hover:(bg-red-6 opacity-50)' }, undefined);
+      const renderer = mount(el);
+      expect(mockResolveStyle).toHaveBeenLastCalledWith('flex', false);
+
+      act(() => {
+        renderer.root.findByType('View' as any).props.onHoverIn({});
+      });
+      expect(mockResolveStyle).toHaveBeenLastCalledWith('flex _kbon:bg-red-6 _kbon:opacity-50', false);
+    });
+
+    it('applies a disabled: group, and a focus: written first inside another group', async () => {
+      const { jsx } = await import('./jsx-runtime');
+      mount(jsx('View', { className: 'flex disabled:(opacity-50 bg-red-6)', disabled: true }, undefined));
+      expect(mockResolveStyle).toHaveBeenLastCalledWith('flex _kbon:opacity-50 _kbon:bg-red-6', false);
+
+      const renderer = mount(jsx('View', { className: 'flex active:(focus:ring-2)' }, undefined));
+      expect(typeof renderer.root.findByType('View' as any).props.onFocus).toBe('function');
+    });
+
+    it('re-resolves on a theme toggle for a dark: written first inside a group', async () => {
+      const { jsx } = await import('./jsx-runtime');
+      const renderer = mount(jsx('View', { className: 'p-4 active:(dark:bg-blue-9)' }, undefined));
+      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
+      act(() => {
+        toggleGlobalDarkMode();
+      });
+      expect(mockResolveStyle).toHaveBeenCalledTimes(2);
+      expect(renderer.root.findByType('View' as any).props.style).toMatchObject({ dark: true });
+    });
+
+    it('re-resolves on a width change for a breakpoint written first inside a group', async () => {
+      const { jsx } = await import('./jsx-runtime');
+      mount(jsx('View', { className: 'p-4 active:(md:p-8)' }, undefined));
+      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
+      act(() => {
+        setMockWidth(900);
+      });
+      expect(mockResolveStyle).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the className a custom component receives as written', async () => {
+      const { jsx } = await import('./jsx-runtime');
+      function Custom(_props: { className?: string }) {
+        return null;
+      }
+      const renderer = mount(jsx(Custom, { className: 'p-4 hover:(bg-red-6)' }, undefined));
+      expect(renderer.root.findByType(Custom).props.className).toBe('p-4 hover:(bg-red-6)');
+    });
+  });
 });

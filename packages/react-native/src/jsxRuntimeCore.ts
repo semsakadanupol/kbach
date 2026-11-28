@@ -24,6 +24,7 @@ import { classStringUsesModeAwareColor } from './jsEngine/resolvers/color';
 import { getDynamicToken, subscribeDynamicTokens, getDynamicTokensVersion } from './dynamicTokens';
 import { parsePercentRelativeExpr, type PercentRelativeExpr } from './layoutCalc';
 import { splitRespectingBrackets } from './jsEngine/parser';
+import { expandVariantGroups } from './jsEngine/groups';
 
 export { Fragment };
 export type { JSX } from 'react';
@@ -383,7 +384,10 @@ function usesModeAwareColor(classStrRaw: string): boolean {
 interface ReactiveProps {
   hostType: unknown;
   hostRest: Record<string, unknown>;
+  /** the class string, variant groups expanded (what everything here reads) */
   classStrRaw: string;
+  /** the `className` prop as written, put back on the outgoing props */
+  classNameProp: string;
   userStyle: unknown;
   resolveStyle: ResolveStyleFn;
   elementKey: string | undefined;
@@ -462,6 +466,7 @@ function ReactiveElement({
   hostType,
   hostRest,
   classStrRaw,
+  classNameProp,
   userStyle,
   resolveStyle,
   elementKey,
@@ -602,7 +607,7 @@ function ReactiveElement({
   return makeElement(
     isStaticChildren,
     hostType,
-    { ...hostRestWithLayout, className: classStrRaw, style: finalStyle },
+    { ...hostRestWithLayout, className: classNameProp, style: finalStyle },
     elementKey,
   );
 }
@@ -618,13 +623,20 @@ function processElement(
     return makeElement(isStaticChildren, type, rawProps ?? {}, key);
   }
 
-  const { className: classStrRaw, style: userStyle, ...rest } = rawProps;
+  const { className: classNameProp, style: userStyle, ...rest } = rawProps;
 
   // Not a plain string (undefined, or a function-valued className some
   // third-party component might use its own way) — not ours to resolve.
-  if (typeof classStrRaw !== 'string') {
+  if (typeof classNameProp !== 'string') {
     return makeElement(isStaticChildren, type, rawProps, key);
   }
+
+  // Variant groups (`hover:(bg-blue-7 shadow-lg)`) become their flat classes before anything
+  // below reads the string. The reactivity checks look for `dark:`/`md:`/`hover:`/`focus:` after
+  // a space or a `:`, never after a group's `(`: in 1.1.1-beta.0, where only the engines expanded
+  // groups, `active:(dark:bg-x)` never re-rendered on a theme toggle, `active:(md:p-8)` on a width
+  // change, and `active:(hover:x)` never got its hover handlers.
+  const classStrRaw = classNameProp.includes(':(') ? expandVariantGroups(classNameProp) : classNameProp;
 
   // `type` here can be a REAL RN host primitive (View, Text, Pressable, an
   // Animated.* wrapper, ...) or a plain component YOU wrote — jsx()/jsxs()
@@ -651,7 +663,7 @@ function processElement(
   ) {
     return _jsx(
       ReactiveElement,
-      { hostType: type, hostRest: rest, classStrRaw, userStyle, resolveStyle, elementKey: key, isStaticChildren },
+      { hostType: type, hostRest: rest, classStrRaw, classNameProp, userStyle, resolveStyle, elementKey: key, isStaticChildren },
       key,
     ) as ReactElement;
   }
@@ -670,7 +682,7 @@ function processElement(
       ? (state: PressableStateCallbackType) => resolvedStyleFor(resolveStyle, classStrRaw, userStyle, state.pressed, rest, undefined, staticStates)
       : resolvedStyleFor(resolveStyle, classStrRaw, userStyle, false, rest, undefined, staticStates);
 
-  return makeElement(isStaticChildren, type, { ...rest, className: classStrRaw, style: finalStyle }, key);
+  return makeElement(isStaticChildren, type, { ...rest, className: classNameProp, style: finalStyle }, key);
 }
 
 /**

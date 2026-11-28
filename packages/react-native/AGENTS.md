@@ -133,6 +133,18 @@ as the Rust one by `groups.test.ts`, which reads
 two engines on grouped strings, light and dark, pressed or not). Root
 AGENTS.md §8.2 has the syntax.
 
+The JSX runtime (`jsxRuntimeCore.ts`'s `processElement`) also expands a group
+before it reads the class string, since its reactivity checks
+(`DARK_MODIFIER_RE`, `BREAKPOINT_MODIFIER_RE`, `HOVER_`/`FOCUS_MODIFIER_RE`,
+`usesModeAwareColor`) only look for a variant after a space or a `:`. The
+`className` prop passed on to a custom component stays as written. In
+1.1.1-beta.0, where only the engines expanded groups, a variant written first
+inside a group was missed: `active:(dark:bg-x)` didn't re-render on a theme
+toggle, `active:(md:p-8)` didn't re-render on a width change, and
+`active:(hover:x)` got no hover handlers. A group with its variant outside
+(`hover:(a b)`, `dark:(a b)`) always worked. Fixed in 1.1.1-beta.1; see the
+"variant groups" tests in `jsx-runtime.test.ts`.
+
 ## 4. Modifiers on native
 
 Native has no selector/cascade engine. Two groups:

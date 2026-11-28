@@ -11,7 +11,7 @@ package's own `AGENTS.md`, not here:
 - [`packages/browser/AGENTS.md`](packages/browser/AGENTS.md) — `@kbach/browser`, the no-build CDN `<script>`
 - [`packages/cli/AGENTS.md`](packages/cli/AGENTS.md) — `@kbach/cli`, the setup-automation CLI
 - [`packages/vscode-extension/AGENTS.md`](packages/vscode-extension/AGENTS.md) — `kbach-vscode`, the editor extension
-- The documentation site (English and Khmer, https://kbach.vercel.app) is its own repository, [semsakadanupol/kbach-docs](https://github.com/semsakadanupol/kbach-docs), checked out at `apps/kbach-docs` but not part of this one; its `AGENTS.md` covers its build, tests and deploys. It installs the `@kbach/*` packages from npm, so a change here reaches the docs only once it's published.
+- The documentation site (English only since 2026-11-27, https://kbach.vercel.app) is its own repository, [semsakadanupol/kbach-docs](https://github.com/semsakadanupol/kbach-docs), checked out at `apps/kbach-docs` but not part of this one; its `AGENTS.md` covers its build, tests and deploys. It installs the `@kbach/*` packages from npm, so a change here reaches the docs only once it's published.
 
 The user-facing package READMEs are deliberately short; these `AGENTS.md`
 files are the authoritative reference.

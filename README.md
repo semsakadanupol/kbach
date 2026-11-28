@@ -3,7 +3,7 @@
 A utility-first styling engine powered by a shared Rust/WASM core, with
 separate bindings for web and React Native.
 
-**Documentation: [kbach.vercel.app](https://kbach.vercel.app)** (English and Khmer).
+**Documentation: [kbach.vercel.app](https://kbach.vercel.app)**
 
 ## Packages
 

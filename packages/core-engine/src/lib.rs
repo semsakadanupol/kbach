@@ -1,5 +1,6 @@
 mod calc;
 mod css;
+mod groups;
 #[cfg(target_os = "android")]
 mod jni_bridge;
 mod parser;
@@ -51,10 +52,12 @@ pub(crate) fn resolve_class_string(class_string: &str, theme_json: &str) -> Stri
         }
     };
 
-    // Mode-aware color names (theme colors defined as { light, dark }) are
-    // expanded into a literal light/dark class pair before tokenizing, so
-    // every downstream step — including the className returned to the
-    // caller — only ever deals with plain values.
+    // Variant groups (`hover:(a b)`, groups.rs) first, then mode-aware color
+    // names (theme colors defined as { light, dark }) into a literal
+    // light/dark class pair, before tokenizing: every downstream step —
+    // including the className returned to the caller — only ever deals with
+    // plain classes.
+    let class_string = &groups::expand_variant_groups(class_string);
     let class_name = resolvers::expand_mode_aware_color_classes(class_string, &theme);
 
     let rules: Vec<css::BuiltRule> = class_name
@@ -114,6 +117,7 @@ pub(crate) fn resolve_class_string_for_attribute(class_string: &str, theme_json:
         }
     };
 
+    let class_string = &groups::expand_variant_groups(class_string);
     let class_name = resolvers::expand_mode_aware_color_classes(class_string, &theme);
 
     let rules: Vec<css::BuiltRule> = class_name
@@ -159,6 +163,16 @@ pub fn generate_css_attr(class_string: &str, theme_json: &str) -> String {
 #[wasm_bindgen]
 pub fn resolve_style_json(class_string: &str, theme_json: &str, color_scheme: &str, pressed: bool, width: f64) -> String {
     resolve_style::resolve_style_json(class_string, theme_json, color_scheme, pressed, width)
+}
+
+/// `class_string` with its variant groups expanded (`hover:(a b)` →
+/// `hover:a hover:b`, groups.rs), nothing resolved: for the tools that put
+/// the flat classes into source or the page itself (the Vite plugin's
+/// transform, the Next.js loader, the CDN script). Unchanged when it has no
+/// group.
+#[wasm_bindgen]
+pub fn expand_groups(class_string: &str) -> String {
+    groups::expand_variant_groups(class_string)
 }
 
 /// "Did you mean …?" for a class that resolves to nothing: a Tailwind CSS
@@ -392,6 +406,26 @@ mod tests {
         let wide = resolve_style_json("sm:flex", theme_json, "light", false, 800.0);
         let parsed: serde_json::Value = serde_json::from_str(&wide).unwrap();
         assert_eq!(parsed["display"], "flex");
+    }
+
+    #[test]
+    fn generate_css_expands_variant_groups_into_the_classname_and_its_rules() {
+        // hover:(…) and a nested dark:(… hover:…): the className handed back is the flat one
+        // (what kb() puts on the element), and each flat class has its rule
+        let theme_json = r##"{
+            "colors": { "blue-6": "#2563eb", "blue-8": "#1e40af", "white": "#ffffff" },
+            "spacing": { "4": 16 },
+            "screens": {},
+            "darkMode": "class"
+        }"##;
+        let result = parse_result(&generate_css("p-4 hover:(bg-blue-8 text-white) dark:(bg-blue-6 hover:bg-blue-8)", theme_json));
+        assert_eq!(result.class_name, "p-4 hover:bg-blue-8 hover:text-white dark:bg-blue-6 dark:hover:bg-blue-8");
+        let joined = result.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(joined.contains(r".hover\:bg-blue-8:hover"), "{joined}");
+        assert!(joined.contains(r".hover\:text-white:hover"), "{joined}");
+        assert!(joined.contains(r".dark\:hover\:bg-blue-8:hover"), "{joined}");
+        assert!(!joined.contains(r"\("), "no rule for the group itself: {joined}");
+        assert_eq!(expand_groups("md:(p-4 hover:(bg-blue-8))"), "md:p-4 md:hover:bg-blue-8");
     }
 
     #[test]

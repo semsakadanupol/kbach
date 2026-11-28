@@ -161,6 +161,14 @@ import { Button, H1, Paragraph } from '@kbach/react-native';
 <Button className="px-4 py-2 rounded bg-blue-6" onPress={...}>Save</Button>
 ```
 
+## Variant groups
+
+Write a variant once for several classes:
+`className="flex active:(bg-blue-6 opacity-50)"` is
+`active:bg-blue-6 active:opacity-50`. Groups nest (`dark:(p-4 active:p-2)`)
+and need no setup: every engine expands them before resolving. This is Kbach's
+own syntax, not Tailwind CSS's.
+
 ## What differs on native
 
 React Native has no CSS cascade, so a fixed subset of modifiers is

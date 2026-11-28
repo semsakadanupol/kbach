@@ -15,3 +15,7 @@ export type { RuleEntry } from '../vite-plugin/wasmNode';
 export { withColorVariables } from '../colorVariables';
 export { MODIFIERS, BASE_UTILITIES } from './generatedVocabulary';
 export { COLOR_PREFIXES } from './colorPrefixes';
+
+// Variant groups for editors: every class in a class string with its group's variants applied,
+// and where its own text is (kbach-vscode, the docs playground).
+export { classesWithOffsets, type ClassAt } from './groups';

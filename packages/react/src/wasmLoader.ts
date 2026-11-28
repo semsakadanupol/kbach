@@ -1,4 +1,4 @@
-import init, { generate_css as wasmGenerateCss } from '@kbach/core-engine';
+import init, { expand_groups as wasmExpandGroups, generate_css as wasmGenerateCss } from '@kbach/core-engine';
 
 let readyPromise: Promise<void> | null = null;
 let ready = false;
@@ -34,6 +34,17 @@ export function initKbachFrom(wasmSource: string | URL | undefined): Promise<voi
 
 export function isKbachReady(): boolean {
   return ready;
+}
+
+/**
+ * A class string with its variant groups expanded (`hover:(a b)` → `hover:a hover:b`, the
+ * engine's groups.rs), nothing resolved; unchanged when it has none. Internal, for
+ * `@kbach/browser` (it rewrites a grouped `class` attribute to the flat classes). Needs the
+ * engine loaded, as `generateCss` does.
+ */
+export function expandGroups(classString: string): string {
+  if (!ready) throw new Error('[Kbach] expandGroups() was called before initKbach() resolved.');
+  return wasmExpandGroups(classString);
 }
 
 /**

@@ -19,20 +19,32 @@
  * reasoning.
  */
 
+import { classesWithOffsets } from '@kbach/react/tools';
+
 export interface TokenMatch {
+  /** the class, its variant group's variants applied (`hover:bg-blue-7` in `hover:(bg-blue-7)`) */
   token: string;
+  /** where its own text is: `bg-blue-7`'s, inside a group */
   start: number;
   end: number;
+  /** the group's variants in front of the written text (`hover:`), '' outside a group: an edit to
+   * the text (a quick fix, the color picker) writes the class without them */
+  prefix: string;
 }
 
+/** Every class in `str`, variant groups applied (2026-11-28; `@kbach/react/tools`'s classesWithOffsets). */
 function splitTokensWithOffsets(str: string, baseOffset: number): TokenMatch[] {
-  const matches: TokenMatch[] = [];
-  const re = /\S+/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(str)) !== null) {
-    matches.push({ token: m[0], start: baseOffset + m.index, end: baseOffset + m.index + m[0].length });
-  }
-  return matches;
+  return classesWithOffsets(str, baseOffset).map(({ cls, start, end }) => {
+    const written = str.slice(start - baseOffset, end - baseOffset);
+    const bang = cls.endsWith('!') && !written.endsWith('!') ? 1 : 0;
+    return { token: cls, start, end, prefix: cls.slice(0, cls.length - written.length - bang) };
+  });
+}
+
+/** A whole class (as `TokenMatch.token`) as its text is written in place: without its group's variants or added `!`. */
+export function writtenForm(cls: string, match: Pick<TokenMatch, 'prefix'>): string {
+  const bare = match.prefix && cls.startsWith(match.prefix) ? cls.slice(match.prefix.length) : cls;
+  return match.prefix && bare.endsWith('!') ? bare.slice(0, -1) : bare;
 }
 
 const SIMPLE_ATTR_RE = /(?:className|kb)=(["'])((?:(?!\1).)*)\1/g;

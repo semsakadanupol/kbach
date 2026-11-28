@@ -12,6 +12,15 @@
  */
 export function default_colors_json(): string;
 
+/**
+ * `class_string` with its variant groups expanded (`hover:(a b)` →
+ * `hover:a hover:b`, groups.rs), nothing resolved: for the tools that put
+ * the flat classes into source or the page itself (the Vite plugin's
+ * transform, the Next.js loader, the CDN script). Unchanged when it has no
+ * group.
+ */
+export function expand_groups(class_string: string): string;
+
 export function generate_css(class_string: string, theme_json: string): string;
 
 export function generate_css_attr(class_string: string, theme_json: string): string;
@@ -45,6 +54,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly default_colors_json: () => [number, number];
+    readonly expand_groups: (a: number, b: number) => [number, number];
     readonly generate_css: (a: number, b: number, c: number, d: number) => [number, number];
     readonly generate_css_attr: (a: number, b: number, c: number, d: number) => [number, number];
     readonly resolve_style_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];

@@ -1,11 +1,24 @@
 import { describe, it, expect } from 'vitest';
-import { scanClassTokens, splitRespectingBrackets } from './scanTokens';
+import { scanClassTokens, splitRespectingBrackets, writtenForm } from './scanTokens';
 
 function tokenAt(code: string, match: { start: number; end: number }): string {
   return code.slice(match.start, match.end);
 }
 
 describe('scanClassTokens', () => {
+  it('reads a variant group as its classes, each anchored to its own text (2026-11-28)', () => {
+    const code = `<a className="p-4 hover:(bg-blue-7 dark:(text-white)) m-2" />`;
+    const matches = scanClassTokens(code);
+    expect(matches.map((m) => m.token)).toEqual(['p-4', 'hover:bg-blue-7', 'hover:dark:text-white', 'm-2']);
+    expect(matches.map((m) => tokenAt(code, m))).toEqual(['p-4', 'bg-blue-7', 'text-white', 'm-2']);
+    expect(matches.map((m) => m.prefix)).toEqual(['', 'hover:', 'hover:dark:', '']);
+    // a fix or a picked color is written as the text is: without the group's variants (or its `!`)
+    expect(writtenForm('hover:bg-blue-6', matches[1]!)).toBe('bg-blue-6');
+    const important = scanClassTokens(`<a className="focus:(ring-2)!" />`)[0]!;
+    expect(important.token).toBe('focus:ring-2!');
+    expect(writtenForm('focus:ring-4!', important)).toBe('ring-4');
+  });
+
   it('finds every token in a className string attribute, at the correct offsets', () => {
     const code = `<div className="flex p-4" />`;
     const matches = scanClassTokens(code);

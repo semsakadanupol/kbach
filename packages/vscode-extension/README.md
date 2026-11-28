@@ -27,6 +27,9 @@ real Rust-powered engine, not a hand-maintained copy of its rules.
   color on hover but is deliberately NOT picker-editable — rewriting a
   curated theme color into a raw literal hex one drag at a time isn't
   something a wheel should make one click away.
+- **Variant groups** (`hover:(bg-blue-7 shadow-lg)`): each class in a
+  group is checked and explained as the class it becomes
+  (`hover:bg-blue-7`), and underlined where it's written.
 - **Reads your own `kbach.config.js`** — a project's custom colors (and
   everything else it extends/replaces) show up correctly everywhere
   above instead of being flagged as unknown, automatically re-applied

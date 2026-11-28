@@ -20,12 +20,19 @@ No build step, no bundler, no React.
 </html>
 ```
 
-The script loads the Rust/WASM engine (about 7 KB of JS plus 158 KB of
-WASM, gzipped), styles every `class` already on the page, and keeps
+The script loads the Rust/WASM engine (about 7 KB of JS plus 164 KB of
+WASM, compressed), styles every `class` already on the page, and keeps
 watching: elements added later and `class` changes are styled
 automatically. Pin a version in production
 (`https://cdn.jsdelivr.net/npm/@kbach/browser@1.0.0`).
 `https://unpkg.com/@kbach/browser` works too.
+
+### Variant groups
+
+`class="hover:(bg-blue-7 shadow-lg)"` is `hover:bg-blue-7 hover:shadow-lg`:
+the script rewrites a grouped `class` attribute to the plain classes, then
+styles them. Groups nest (`dark:(bg-gray-10 hover:bg-gray-9)`). This is
+Kbach's own syntax, not Tailwind CSS's.
 
 ## Config
 

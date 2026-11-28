@@ -26,6 +26,7 @@
  * documented parity subset), not an oversight.
  */
 import { parseClass } from './parser';
+import { expandVariantGroups } from './groups';
 import { resolveUtilityNative } from './resolveUtilityNative';
 import { reduceConstantMath } from './calc';
 import { substituteModeAwareColorToken } from './resolvers/color';
@@ -278,6 +279,8 @@ export function resolveStyleJsWithWarnings(
   pressed: boolean,
   width: number,
 ): { style: StyleObject; warnings: string[] } {
+  // variant groups (`hover:(a b)`) into plain classes first: groups.ts (resolve_style.rs does the same)
+  classString = expandVariantGroups(classString);
   const style: StyleObject = {};
   const warnings: string[] = [];
   let shadowOffset: { width?: number; height?: number } | null = null;

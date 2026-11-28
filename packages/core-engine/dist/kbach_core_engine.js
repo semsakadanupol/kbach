@@ -24,6 +24,30 @@ export function default_colors_json() {
 }
 
 /**
+ * `class_string` with its variant groups expanded (`hover:(a b)` →
+ * `hover:a hover:b`, groups.rs), nothing resolved: for the tools that put
+ * the flat classes into source or the page itself (the Vite plugin's
+ * transform, the Next.js loader, the CDN script). Unchanged when it has no
+ * group.
+ * @param {string} class_string
+ * @returns {string}
+ */
+export function expand_groups(class_string) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(class_string, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.expand_groups(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * @param {string} class_string
  * @param {string} theme_json
  * @returns {string}

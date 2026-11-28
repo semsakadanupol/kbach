@@ -540,6 +540,9 @@ pub fn resolve_style_with_warnings(
     pressed: bool,
     width: f64,
 ) -> (Map<String, Value>, Vec<String>) {
+    // variant groups (`hover:(a b)`) into plain classes first: groups.rs
+    let expanded = crate::groups::expand_variant_groups(class_string);
+    let class_string = expanded.as_str();
     let mut style = Map::new();
     let mut warnings = Vec::new();
     // Accumulates `transform-op-*` markers (`transform::native_resolve`)
@@ -744,6 +747,18 @@ mod tests {
         let mut colors = HashMap::new();
         colors.insert("blue-6".to_string(), ColorValue::Plain("#2563eb".to_string()));
         ThemeConfig { colors, ..Default::default() }
+    }
+
+    #[test]
+    fn expands_variant_groups_as_if_each_class_were_written_out() {
+        // React Native: a group resolves exactly as its classes written out, for both press states
+        for pressed in [false, true] {
+            let grouped = resolve_style("flex active:(bg-blue-6 opacity-50)", &theme(), "light", pressed, W);
+            let flat = resolve_style("flex active:bg-blue-6 active:opacity-50", &theme(), "light", pressed, W);
+            assert_eq!(grouped, flat, "pressed: {pressed}");
+        }
+        let pressed = resolve_style("active:(bg-blue-6 opacity-50)", &theme(), "light", true, W);
+        assert_eq!(pressed.get("backgroundColor").unwrap(), "#2563eb");
     }
 
     #[test]

@@ -55,6 +55,16 @@ only. For the cross-package overview, see the repo root's
    re-scan), `refresh()`, `setMode()`, `toggle()` (the last two are
    `@kbach/react`'s dark-mode store).
 
+**Variant groups (1.1.1-beta.0) are the one case where the page's `class` attribute
+IS rewritten:** a browser splits the attribute on spaces, so
+`class="hover:(bg-blue-7 shadow-lg)"` can never match a selector as written.
+`classTokens` (runtime.ts) turns an attribute containing `:(` into the flat
+classes (`hover:bg-blue-7 hover:shadow-lg`, through `expandGroups` in
+`react/src/wasmLoader.ts`, the engine's `expand_groups`) and styles those; the
+observer then sees the rewrite and finds nothing to do. An attribute without a
+group is never touched. `runtime.test.ts` and `verify-bundle.mjs` check it.
+Root AGENTS.md §8.2 has the syntax.
+
 **Mode-aware colors are mapped to CSS variables, not expanded**
 (`src/cdnTheme.ts`, `toCdnTheme`, a thin wrapper over `@kbach/react`'s
 `withColorVariables` in `react/src/colorVariables.ts`, which the static
@@ -105,7 +115,7 @@ Tests (`npm run test`): `src/cdnTheme.test.ts` and `src/runtime.test.ts`,
 which runs the real Node-target engine in place of the browser loader,
 under jsdom with `@kbach/react`'s `test-setup.ts`.
 
-Sizes (2026-11-07, gzipped): `kbach.js` ~7 KB, `.wasm` ~158 KB.
+Sizes (2026-11-28, brotli as jsDelivr serves them; gzip in brackets): `kbach.js` ~7 KB (9 KB), `.wasm` ~164 KB (209 KB).
 
 **Sandbox:** `apps/web-cdn` (`npm run dev -w web-cdn`, port 5174) is one
 plain `index.html` and a dependency-free `serve.mjs`. `/` is the page as-is,

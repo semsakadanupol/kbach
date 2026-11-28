@@ -10,14 +10,16 @@ vi.mock('../../react/src/wasmLoader', async () => {
   const { dirname, join } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
   const reactLoader = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'react', 'src', 'wasmLoader.ts');
-  const { generate_css } = createRequire(reactLoader)('@kbach/core-engine/node') as {
+  const { generate_css, expand_groups } = createRequire(reactLoader)('@kbach/core-engine/node') as {
     generate_css(classString: string, themeJson: string): string;
+    expand_groups(classString: string): string;
   };
   return {
     initKbach: () => Promise.resolve(),
     initKbachFrom: vi.fn(() => Promise.resolve()),
     isKbachReady: () => true,
     generateCss: generate_css,
+    expandGroups: expand_groups,
   };
 });
 
@@ -70,6 +72,34 @@ describe('startKbachCdn', () => {
     el.setAttribute('class', 'gap-3');
     await settle();
     expect(css()).toMatch(/\.gap-3\s*\{/);
+  });
+
+  it('turns a variant group into its flat classes on the page, and styles them (2026-11-28)', async () => {
+    // a browser splits a class attribute on spaces: a group can't match a selector as written
+    document.body.innerHTML = '<a id="a" class="p-4 hover:(bg-blue-7 shadow-lg) dark:(text-white hover:underline)">x</a>';
+    const api = startKbachCdn({ document, wasmUrl: 'x.wasm' });
+    await api.ready;
+    expect(document.getElementById('a')!.getAttribute('class')).toBe('p-4 hover:bg-blue-7 hover:shadow-lg dark:text-white dark:hover:underline');
+    expect(css()).toContain('.hover\\:bg-blue-7:hover');
+    expect(css()).toContain('.hover\\:shadow-lg:hover');
+    expect(css()).toContain('.dark\\:hover\\:underline:hover');
+
+    // one added later, and a class attribute changed later, too
+    const b = document.createElement('p');
+    b.className = 'md:(px-8 py-3)';
+    document.body.appendChild(b);
+    await settle();
+    expect(b.getAttribute('class')).toBe('md:px-8 md:py-3');
+    b.setAttribute('class', 'focus:(ring-2 ring-sky-6)');
+    await settle();
+    expect(b.getAttribute('class')).toBe('focus:ring-2 focus:ring-sky-6');
+    expect(css()).toContain('.focus\\:ring-sky-6:focus');
+    // a class attribute without a group is never rewritten
+    const c = document.createElement('div');
+    c.className = 'page-own  p-2';
+    document.body.appendChild(c);
+    await settle();
+    expect(c.getAttribute('class')).toBe('page-own  p-2');
   });
 
   it('applies the config: custom colors resolve, mode-aware colors use a CSS variable, and the page class is never rewritten', async () => {

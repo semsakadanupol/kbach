@@ -79,6 +79,23 @@ Then import the generated CSS once from your entry point
 (`import './kbach.css'` for Vite; `import './globals.css'` for PostCSS) and
 write `className="..."` normally.
 
+**Variant groups (1.1.1-beta.0):** `className="p-4 hover:(bg-blue-7 shadow-lg)"`
+works as `hover:bg-blue-7 hover:shadow-lg` (root AGENTS.md §8.2). With Vite
+nothing more to do: the plugin's `transform` hook rewrites groups in your
+files' strings (`src/vite-plugin/groups.ts`). With Next.js wrap the config:
+
+```js
+// next.config.js
+const { withKbach } = require('@kbach/react/next');
+module.exports = withKbach({ /* your config */ });
+```
+
+`withKbach` adds `@kbach/react/loader` (`src/loader.ts`) for Turbopack
+(`turbopack.rules`, `{ not: 'foreign' }`, no `as`: the file stays TSX) and
+for webpack (an `enforce: 'pre'` rule), keeping your own rules and webpack
+function. Without groups you don't need it. The PostCSS plugin reads groups
+on its own (the scanner expands them).
+
 ## 2. How resolution works
 
 1. At build time the plugin walks your `include` dirs (`src`, `app`,
@@ -185,12 +202,16 @@ it if `postcss.config.js` isn't at the project root.
 fails when an export here is missing from the React API page.
 
 Subpaths: `/vite`, `/postcss`, `/jsx-runtime`, `/jsx-dev-runtime`,
-`/tools` (since 1.1.0) and `/package.json`. `/tools` is for tools built
+`/tools` (since 1.1.0), `/loader` and `/next` (since 1.1.1-beta.0: the Next.js side
+of variant groups, see §1) and `/package.json`. `/tools` is for tools built
 on Kbach, so they never keep a copy of this package's code:
 `formatKbachCSS`, `KBACH_START`, `KBACH_END` (kbach.css as the plugin
 writes it), `withColorVariables`, the completion list `MODIFIERS` /
 `BASE_UTILITIES` (`src/tools/generatedVocabulary.ts`, `npm run
-generate:vocabulary`) and `COLOR_PREFIXES`, type `RuleEntry`. The docs'
+generate:vocabulary`) and `COLOR_PREFIXES`, `classesWithOffsets` (1.1.1-beta.0:
+every class in a class string with its variant group's variants applied, and
+where its own text is, for editors; `src/tools/groups.ts`, held to the
+engine's cases by its test), types `RuleEntry` and `ClassAt`. The docs'
 playground and kbach-vscode use it. Each subpath has `.d.mts` types for
 `import` and `.d.ts` for `require`, plus a `typesVersions` entry for
 TypeScript's older `node` resolution, which ignores `exports`;

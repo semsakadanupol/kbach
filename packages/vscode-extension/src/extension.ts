@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { MODIFIERS, BASE_UTILITIES, COLOR_PREFIXES } from '@kbach/react/tools';
 import { isKnownToken, describeToken, suggestFromEngine, resolveThemeJsonForDir, invalidateThemeJsonForRoot, DEFAULT_THEME_JSON } from './engine';
 import { rootsDependingOn } from './kbachConfigLoader';
-import { scanClassTokens } from './scanTokens';
+import { scanClassTokens, writtenForm } from './scanTokens';
 import { isInsideClassNameContext } from './completionContext';
 import { suggestCorrection } from './suggestCorrection';
 import { parseColorFromText } from './colorValue';
@@ -154,9 +154,13 @@ class KbachCompletionProvider implements vscode.CompletionItemProvider {
 
 class KbachHoverProvider implements vscode.HoverProvider {
   async provideHover(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.Hover | undefined> {
-    const range = document.getWordRangeAtPosition(position, TOKEN_CHAR_RE);
+    // the class under the cursor as the scanner reads it: inside a variant group, with the group's
+    // variants (`hover:(bg-blue-7)` hovers as hover:bg-blue-7); else the word there
+    const offset = document.offsetAt(position);
+    const inClass = scanClassTokens(document.getText()).find((m) => offset >= m.start && offset <= m.end);
+    const range = inClass ? new vscode.Range(document.positionAt(inClass.start), document.positionAt(inClass.end)) : document.getWordRangeAtPosition(position, TOKEN_CHAR_RE);
     if (!range) return undefined;
-    const token = document.getText(range);
+    const token = inClass ? inClass.token : document.getText(range);
     const themeJson = await resolveEffectiveThemeJson(document);
     const description = describeToken(token, themeJson);
     if (description === null) return undefined;
@@ -233,7 +237,8 @@ class KbachColorProvider implements vscode.DocumentColorProvider {
       ? new vscode.Range(context.document.positionAt(liveMatch.start), context.document.positionAt(liveMatch.end))
       : context.range;
 
-    const replacement = buildColorReplacement(token, rgba);
+    // (inside a variant group the text carries no variants of its own: the replacement doesn't either)
+    const replacement = buildColorReplacement(liveMatch ? writtenForm(token, liveMatch) : token, rgba);
     if (replacement === null) return [];
     const presentation = new vscode.ColorPresentation(replacement);
     presentation.textEdit = new vscode.TextEdit(range, replacement);
@@ -307,8 +312,9 @@ async function runDiagnostics(document: vscode.TextDocument, collection: vscode.
       diagnostic.source = 'kbach';
       // Carries the suggestion for KbachCodeActionProvider to read
       // directly — never re-parsed out of `message`'s own text, which is
-      // a display string, not an API contract.
-      if (suggestion) diagnostic.code = suggestion;
+      // a display string, not an API contract. As it's written in place: a
+      // class inside a variant group gets its fix without the group's variants.
+      if (suggestion) diagnostic.code = writtenForm(suggestion, match);
       diagnostics.push(diagnostic);
       continue;
     }

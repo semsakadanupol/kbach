@@ -1,5 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from 'fs';
 import { join, dirname, basename } from 'path';
+import { rewriteVariantGroups } from './groups';
+import { expandGroups } from './wasmNode';
 import { pathToFileURL } from 'url';
 import { createRequire } from 'module';
 import type { Plugin } from 'vite';
@@ -369,6 +371,17 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
       };
       server.watcher.on('add', (file) => onAddOrUnlink(file, false));
       server.watcher.on('unlink', (file) => onAddOrUnlink(file, true));
+    },
+
+    // Variant groups (`hover:(a b)`) expanded in your source files' strings, so the flat classes
+    // reach the page: a browser splits a class attribute on spaces, and a group can never match a
+    // selector as written (groups.ts; the engine's groups.rs does the expanding)
+    transform(code, id) {
+      const file = id.split('?')[0]!;
+      if (file.includes('node_modules') || !/\.(?:[cm]?[jt]sx?)$/.test(file)) return null;
+      const next = rewriteVariantGroups(code, expandGroups);
+      // (line numbers kept, so the code doesn't move: no map of its own)
+      return next === null ? null : { code: next, map: null };
     },
 
     async handleHotUpdate({ file, server }) {

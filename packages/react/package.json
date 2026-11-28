@@ -1,6 +1,6 @@
 {
   "name": "@kbach/react",
-  "version": "1.1.0",
+  "version": "1.1.1-beta.0",
   "description": "A utility-first styling engine for React, powered by a Rust/WASM core: Tailwind CSS-compatible utility class names with Kbach's own color palette.",
   "keywords": [
     "css",
@@ -50,6 +50,12 @@
       ],
       "tools": [
         "./dist/tools.d.ts"
+      ],
+      "loader": [
+        "./dist/loader.d.ts"
+      ],
+      "next": [
+        "./dist/next.d.ts"
       ]
     }
   },
@@ -114,6 +120,26 @@
         "default": "./dist/tools.js"
       }
     },
+    "./loader": {
+      "import": {
+        "types": "./dist/loader.d.mts",
+        "default": "./dist/loader.mjs"
+      },
+      "require": {
+        "types": "./dist/loader.d.ts",
+        "default": "./dist/loader.js"
+      }
+    },
+    "./next": {
+      "import": {
+        "types": "./dist/next.d.mts",
+        "default": "./dist/next.mjs"
+      },
+      "require": {
+        "types": "./dist/next.d.ts",
+        "default": "./dist/next.js"
+      }
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -126,7 +152,7 @@
     "generate:vocabulary": "node scripts/generate-vocabulary.mjs src/tools/generatedVocabulary.ts"
   },
   "dependencies": {
-    "@kbach/core-engine": "1.0.0"
+    "@kbach/core-engine": "1.1.1-beta.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",

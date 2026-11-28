@@ -1,4 +1,4 @@
-import { initKbachFrom } from '../../react/src/wasmLoader';
+import { expandGroups, initKbachFrom } from '../../react/src/wasmLoader';
 import { kb } from '../../react/src/kb';
 import { setTheme } from '../../react/src/theme';
 import { resolveKbachConfig, type KbachConfig } from '../../react/src/config';
@@ -30,7 +30,18 @@ export interface StartKbachCdnOptions {
 function classTokens(el: Element): string[] {
   // getAttribute, not el.className: on SVG elements className is an
   // SVGAnimatedString, not a string.
-  const value = el.getAttribute('class');
+  let value = el.getAttribute('class');
+  // A variant group (`hover:(bg-blue-7 shadow-lg)`, 2026-11-28): the browser splits the attribute
+  // on spaces, so no selector can match it as written. The attribute becomes the flat classes
+  // (`hover:bg-blue-7 hover:shadow-lg`), which the page then styles like any others. Rewriting it
+  // fires the observer again, and finds nothing left to do.
+  if (value && value.includes(':(')) {
+    const flat = expandGroups(value);
+    if (flat !== value) {
+      el.setAttribute('class', flat);
+      value = flat;
+    }
+  }
   return value ? value.split(/\s+/).filter(Boolean) : [];
 }
 

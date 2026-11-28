@@ -124,6 +124,15 @@ engines does the work, chosen automatically:
 Resolution is memoized per `(classString, pressed, colorScheme, width,
 theme)`.
 
+**Variant groups (1.1.1-beta.0):** `className="flex active:(bg-blue-6 opacity-50)"`
+resolves as `active:bg-blue-6 active:opacity-50`, with no build step: every
+engine expands groups before resolving (Rust's `groups.rs` on Android and Expo
+Web; `src/jsEngine/groups.ts` on Expo Go / iOS, a port held to the same cases
+as the Rust one by `groups.test.ts`, which reads
+`core-engine/tests/variant-groups.json`; `jsEngine/parity.test.ts` compares the
+two engines on grouped strings, light and dark, pressed or not). Root
+AGENTS.md §8.2 has the syntax.
+
 ## 4. Modifiers on native
 
 Native has no selector/cascade engine. Two groups:

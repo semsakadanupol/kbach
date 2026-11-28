@@ -96,6 +96,32 @@ describe('jsEngine <-> Rust native engine parity', () => {
     expect(Object.keys(rust(cls)).length).toBeGreaterThan(0);
   });
 
+  // variant groups (2026-11-28): both engines expand them first, then resolve as usual
+  it.each([
+    ['flex active:(bg-blue-6 opacity-50)', 'flex active:bg-blue-6 active:opacity-50'],
+    ['p-1 dark:(p-4 active:p-2)', 'p-1 dark:p-4 dark:active:p-2'],
+    ['flex md:(flex-row gap-4)', 'flex md:flex-row md:gap-4'],
+    ['p-1 active:(p-4 m-2)!', 'p-1 active:p-4! active:m-2!'],
+  ])('%s: the same on both engines, light or dark, pressed or not, as its classes written out', (grouped, flat) => {
+    for (const scheme of ['light', 'dark']) {
+      for (const pressed of [false, true]) {
+        for (const width of [400, 900]) {
+          const r = (cls: string) => {
+            const { __kbachWarnings: _w, ...style } = JSON.parse(resolve_style_json(cls, themeJson, scheme, pressed, width));
+            return style;
+          };
+          const j = (cls: string) => {
+            const { __kbachWarnings: _w, ...style } = resolveStyleJs(cls, defaultTheme, scheme, pressed, width) as Record<string, unknown>;
+            return style;
+          };
+          expect(j(grouped)).toEqual(r(grouped));
+          expect(r(grouped)).toEqual(r(flat));
+          expect(Object.keys(r(grouped)).length).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
   it.each([
     'ring', 'ring-2', 'ring-offset-4', 'ring-blue-6',
     // web-only Tailwind v4.1-4.3 families

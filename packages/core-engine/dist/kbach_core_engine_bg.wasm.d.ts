@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const default_colors_json: () => [number, number];
+export const expand_groups: (a: number, b: number) => [number, number];
 export const generate_css: (a: number, b: number, c: number, d: number) => [number, number];
 export const generate_css_attr: (a: number, b: number, c: number, d: number) => [number, number];
 export const resolve_style_json: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];

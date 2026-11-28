@@ -7,6 +7,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
+import { expandGroups } from './wasmNode';
 
 /**
  * Strips `//` and `/* *­/` comments out of `code` before any extraction rule
@@ -150,7 +151,9 @@ function hasUnbracketedParen(token: string): boolean {
 const VAR_SHORTHAND_RE = /^\((?:[a-z-]+:)?--[A-Za-z0-9_-]+\)/;
 
 function pushTokens(str: string, into: Set<string>): void {
-  for (const tok of splitClassTokens(str)) {
+  // variant groups (`hover:(a b)`) into plain classes first: each one is a candidate on its own,
+  // checked and given CSS like any other (the engine's groups.rs)
+  for (const tok of splitClassTokens(str.includes(':(') ? expandGroups(str) : str)) {
     if (tok && !NOT_A_CLASS_NAME_RE.test(tok) && !hasUnbracketedParen(tok)) into.add(tok);
   }
 }

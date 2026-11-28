@@ -198,6 +198,30 @@ project root, since PostCSS has no equivalent to Vite's own resolved
 `root` to read; pass it explicitly if your `postcss.config.js` doesn't
 live at your project root (e.g. a monorepo app).
 
+## Variant groups
+
+Write a variant once for several classes:
+
+```tsx
+<button className="rounded-lg bg-blue-6 px-4 py-2 hover:(bg-blue-7 shadow-lg) dark:(bg-blue-5 hover:bg-blue-4)">
+```
+
+is `hover:bg-blue-7 hover:shadow-lg dark:bg-blue-5 dark:hover:bg-blue-4`.
+Groups nest, and take any variant or chain (`md:hover:(…)`, `group-hover:(…)`);
+a `!` after one makes each class important. A browser splits a class attribute
+on spaces, so groups are expanded into plain classes as your app builds: with
+Vite, the plugin does it; with Next.js, wrap your config:
+
+```js
+// next.config.js
+const { withKbach } = require('@kbach/react/next');
+module.exports = withKbach({ /* your config */ });
+```
+
+Write a group out in full, like any class: one built at runtime
+(`'hover:(' + x + ')'`) isn't expanded. This is Kbach's own syntax, not
+Tailwind CSS's.
+
 ## Dark mode
 
 **Following the OS setting — zero setup.** `dark:` classes already work,

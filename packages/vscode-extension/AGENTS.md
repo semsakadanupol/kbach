@@ -171,6 +171,17 @@ one's rules wholesale.
 
 ---
 
+### Variant groups (0.2.0)
+
+`className="p-4 hover:(bg-blue-7 shadow-lg)"`: `scanClassTokens` reads each
+class in a group as its full class (`hover:bg-blue-7`, through
+`@kbach/react/tools`'s `classesWithOffsets`), anchored to its own text, so a
+warning underlines `bg-blue-7` where it's written, and a hover explains
+`hover:bg-blue-7`. Each match carries its group's `prefix`; the quick fix
+(`diagnostic.code`) and the color picker write the class without it
+(`writtenForm`), or they'd add the variants a second time. Root AGENTS.md §8.2
+has the syntax.
+
 ## 5. Color picker: arbitrary values only, named shades are read-only by design
 
 `KbachColorProvider` (`DocumentColorProvider`) only ever offers VS Code's
@@ -234,7 +245,7 @@ built-in default palette — `resolveEffectiveThemeJson` (`extension.ts`)
    keyframes only reach hovers and diagnostics with core-engine
    1.0.0-beta.22 or later. The packaged extension always carries the engine
    `scripts/copy-engine.mjs` copies from `packages/core-engine/dist-node`
-   at build time (0.1.5 shipped with core-engine 1.0.0). The
+   at build time (0.2.0 ships with core-engine 1.1.1-beta.0). The
    `@kbach/core-engine` devDependency pin only decides what the tests run
    against: keep it equal to the workspace version so it links to
    `packages/core-engine`. A pin that doesn't match installs a separate

@@ -1,0 +1,33 @@
+{
+  "_": "Variant groups: each [input, expected]. The one set of cases for both expanders: core-engine/src/groups.rs (its tests read this file) and react-native/src/jsEngine/groups.ts (the Expo Go engine; its test reads it too), so the two can't drift.",
+  "cases": [
+    ["hover:(bg-blue-7 shadow-lg)", "hover:bg-blue-7 hover:shadow-lg"],
+    ["p-4 hover:(bg-blue-7 shadow-lg) text-white", "p-4 hover:bg-blue-7 hover:shadow-lg text-white"],
+    ["md:hover:(bg-sky-7 text-white)", "md:hover:bg-sky-7 md:hover:text-white"],
+    ["dark:(bg-gray-10 hover:bg-gray-9)", "dark:bg-gray-10 dark:hover:bg-gray-9"],
+    ["md:(p-8 hover:(bg-sky-7 text-white))", "md:p-8 md:hover:bg-sky-7 md:hover:text-white"],
+    ["group-hover:(opacity-100 translate-x-0) @md:(grid-cols-2)", "group-hover:opacity-100 group-hover:translate-x-0 @md:grid-cols-2"],
+    ["active:(bg-blue-6 opacity-50)", "active:bg-blue-6 active:opacity-50"],
+    ["hover:(\n  bg-blue-7\n  shadow-lg\n)", "hover:bg-blue-7 hover:shadow-lg"],
+    ["hover:( bg-blue-7 )", "hover:bg-blue-7"],
+    ["hover:()", ""],
+    ["hover:(-translate-y-0.5 p-4! !m-2)", "hover:-translate-y-0.5 hover:p-4! hover:!m-2"],
+    ["hover:(p-4 m-2)!", "hover:p-4! hover:m-2!"],
+    ["hover:(p-4! !m-2)!", "hover:p-4! hover:!m-2"],
+    ["p-(--x)", "p-(--x)"],
+    ["hover:p-(--x)", "hover:p-(--x)"],
+    ["bg-[url(a.png)]", "bg-[url(a.png)]"],
+    ["w-[calc(100%-1rem)]", "w-[calc(100%-1rem)]"],
+    ["[&:hover]:underline", "[&:hover]:underline"],
+    ["supports-[display:grid]:grid", "supports-[display:grid]:grid"],
+    ["has-[:checked]:(ring-2)x", "has-[:checked]:(ring-2)x"],
+    ["hover:(bg-[url(a.png)] w-[calc(100%-1rem)] p-(--x))", "hover:bg-[url(a.png)] hover:w-[calc(100%-1rem)] hover:p-(--x)"],
+    ["has-[:checked]:(ring-2 ring-sky-6)", "has-[:checked]:ring-2 has-[:checked]:ring-sky-6"],
+    ["hover:(bg-blue-7 shadow-lg", "hover:(bg-blue-7 shadow-lg"],
+    ["p-4 hover:(bg-blue-7", "p-4 hover:(bg-blue-7"],
+    ["  p-4   hover:bg-blue-7 ", "  p-4   hover:bg-blue-7 "],
+    [":(a b)", ":(a b)"],
+    ["sad :( face", "sad :( face"],
+    ["", ""]
+  ]
+}

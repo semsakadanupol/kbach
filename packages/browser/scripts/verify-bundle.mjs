@@ -117,6 +117,14 @@ async function run({ name, scriptSrc, expectedWasm }) {
   check(/\.dark\s*\{[^}]*--kb-color-panel:\s*0,\s*0,\s*0/.test(css()), 'dark value of --kb-color-panel missing for darkMode: class');
   check(window.document.getElementById('a').getAttribute('class') === 'bg-panel', "the page's class attribute was rewritten");
 
+  // a variant group (2026-11-28): the attribute becomes the flat classes, which get styled
+  const grouped = window.document.createElement('p');
+  grouped.className = 'hover:(bg-blue-6 mt-2)';
+  window.document.body.appendChild(grouped);
+  await settle();
+  check(grouped.getAttribute('class') === 'hover:bg-blue-6 hover:mt-2', `a variant group was not expanded on the page (${grouped.getAttribute('class')})`);
+  check(css().includes('.hover\\:bg-blue-6:hover'), 'the classes of a variant group were not styled');
+
   const before = window.document.documentElement.classList.contains('dark');
   window.Kbach.toggle();
   check(window.document.documentElement.classList.contains('dark') !== before, 'Kbach.toggle() did not flip the .dark class on <html>');
@@ -129,4 +137,4 @@ if (failures.length > 0) {
   console.error(`verify-bundle: FAILED\n - ${failures.join('\n - ')}`);
   process.exit(1);
 }
-console.log(`verify-bundle: dist/kbach.js OK (${cases.map((c) => c.name).join(', ')}: wasm URL, existing/added/changed classes, mode-aware colors, toggle)`);
+console.log(`verify-bundle: dist/kbach.js OK (${cases.map((c) => c.name).join(', ')}: wasm URL, existing/added/changed classes, mode-aware colors, variant groups, toggle)`);

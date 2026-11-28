@@ -655,6 +655,59 @@ any native-reaching resolver change.
 
 ---
 
+### 8.2 Variant groups (Kbach-only syntax, core-engine 1.1.1-beta.0)
+
+`hover:(bg-blue-7 shadow-lg)` is `hover:bg-blue-7 hover:shadow-lg`: one
+variant (or a chain, `md:hover:(…)`) written once for several classes. Groups
+nest (`dark:(bg-gray-10 hover:(bg-gray-9))` → `dark:bg-gray-10
+dark:hover:bg-gray-9`), and `!` after one makes each class important. The user
+asked for it on 2026-11-28 ("avoid use the same pseudocode in one div") and
+chose it knowingly over a JS helper: it is NOT Tailwind syntax (Tailwind turned
+it down), an addition beside the Tailwind CSS-compatible names, which still work
+as before. Rules (`core-engine/src/groups.rs`): a group is a `(` right after a
+variant's `:` (with a variant before it, so a bare `:(` is none), outside any
+`[…]`, closed by its matching `)`; `p-(--x)`, `bg-[url(a.png)]`,
+`[&:hover]:` are never groups; an unbalanced one stays as written (it then
+shows as an unknown class).
+
+**One expander, reached everywhere.** `groups::expand_variant_groups` runs first
+in `generate_css`, `generate_css_attr` and `resolve_style_json` (so the
+className handed back, and every selector, is the flat one), and is exported
+as `expand_groups` (wasm). The Expo Go / iOS JS engine has a port
+(`react-native/src/jsEngine/groups.ts`). `core-engine/tests/variant-groups.json`
+is the one set of cases: groups.rs's test, the port's test and
+`@kbach/react/tools`'s `classesWithOffsets` test all read it, so the three
+can't drift. A browser splits a class attribute on spaces, so a group must
+become flat classes before it reaches the page:
+- `@kbach/react` (Vite): the plugin's `transform` hook rewrites groups in
+  your files' string literals (`vite-plugin/groups.ts`,
+  `rewriteVariantGroups`: strings only, never code or comments, only when
+  every resulting token looks like a class, line breaks kept). Next.js:
+  `@kbach/react/loader` (a webpack loader Turbopack runs too), added by
+  `withKbach()` from `@kbach/react/next` (Turbopack `rules` with
+  `{ not: 'foreign' }`, plus a webpack rule). The scanner (`scan.ts`
+  `pushTokens`) expands before splitting, so kbach.css and the
+  unknown-class warnings see each class. `kb()` returns the flat className.
+  A string built at runtime (`'hover:(' + x + ')'`) isn't rewritten: write
+  groups out in full, like any class.
+- `@kbach/react-native`: the jsx-runtime hands className to the engine,
+  which expands (Rust on Android, the JS port on Expo Go / iOS, WASM on
+  Expo Web). No build step needed.
+- `@kbach/browser`: a `class` attribute with `:(` is rewritten to the flat
+  classes (`runtime.ts` `classTokens`, through `expandGroups` in
+  `react/src/wasmLoader.ts`), then styled; the observer sees the rewrite and
+  finds nothing more to do.
+- `kbach-vscode` and the docs playground: `classesWithOffsets` (tools) gives
+  each class with its group's variants applied and its own text's offsets,
+  so warnings underline the class where it's written; quick fixes and the
+  color picker write the class without the group's variants
+  (`writtenForm`).
+
+Verified through real builds: `react/src/vite-plugin/groups.build.test.ts`
+(a Vite build), `apps/next-sandbox` (`withKbach`, a grouped
+`dark:(…)` in app/page.tsx; `next build` and `next build --webpack` both
+ship the flat classes and their CSS), browser's `verify-bundle.mjs`.
+
 ## 9. Cross-package differences at a glance
 
 | | `@kbach/react` | `@kbach/react-native` |

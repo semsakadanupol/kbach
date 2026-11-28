@@ -12,6 +12,8 @@ export default defineConfig({
     'vite-plugin': 'src/vite-plugin/index.ts',
     'postcss-plugin': 'src/postcss-plugin/index.ts',
     tools: 'src/tools/index.ts',
+    loader: 'src/loader.ts',
+    next: 'src/next.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,

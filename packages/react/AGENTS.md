@@ -96,6 +96,15 @@ for webpack (an `enforce: 'pre'` rule), keeping your own rules and webpack
 function. Without groups you don't need it. The PostCSS plugin reads groups
 on its own (the scanner expands them).
 
+**Compose** (`kbach.config.js` top-level `compose: { btn: 'px-4 py-2' }`,
+`KbachConfig.compose` in config.ts, put on the theme as `compose`): a name is
+NOT rewritten in source (the transform only touches `:(`), it stays in the
+class string, and the engine writes its classes' rules under the name's own
+selector. Nothing to set up: the scanner finds `btn-primary` like any class,
+and `kb('btn')` / the Vite and PostCSS plugins all just pass the theme. Root
+AGENTS.md §8.3 has how and why; `vite-plugin/compose.build.test.ts` is the
+real-build check.
+
 ## 2. How resolution works
 
 1. At build time the plugin walks your `include` dirs (`src`, `app`,

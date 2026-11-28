@@ -966,6 +966,28 @@ describe('jsx-runtime (react-native)', () => {
       expect(mockResolveStyle).toHaveBeenCalledTimes(2);
     });
 
+    it('reacts to the variants a compose name stands for (kbach.config.js compose)', async () => {
+      const { setTheme, defaultTheme } = await import('./theme');
+      setTheme({ ...defaultTheme, compose: { card: 'p-4 dark:bg-blue-9', link: 'hover:underline' } });
+      try {
+        const { jsx } = await import('./jsx-runtime');
+        mount(jsx('View', { className: 'card' }, undefined));
+        expect(mockResolveStyle).toHaveBeenLastCalledWith('p-4 dark:bg-blue-9', false);
+        act(() => {
+          toggleGlobalDarkMode();
+        });
+        expect(mockResolveStyle).toHaveBeenCalledTimes(2);
+
+        const renderer = mount(jsx('View', { className: 'flex link' }, undefined));
+        act(() => {
+          renderer.root.findByType('View' as any).props.onHoverIn({});
+        });
+        expect(mockResolveStyle).toHaveBeenLastCalledWith('_kbon:underline flex', false);
+      } finally {
+        setTheme(defaultTheme);
+      }
+    });
+
     it('keeps the className a custom component receives as written', async () => {
       const { jsx } = await import('./jsx-runtime');
       function Custom(_props: { className?: string }) {

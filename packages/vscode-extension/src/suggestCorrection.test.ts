@@ -23,4 +23,10 @@ describe('suggestCorrection', () => {
   it('does not throw on an empty string', () => {
     expect(() => suggestCorrection('')).not.toThrow();
   });
+
+  it('suggests a project compose name, keeping the variants (2026-11-29)', () => {
+    expect(suggestCorrection('btn-primry', ['btn', 'btn-primary'])).toBe('btn-primary');
+    expect(suggestCorrection('md:hover:crad', ['card'])).toBe('md:hover:card');
+    expect(suggestCorrection('flx', ['card'])).toBe('flex');
+  });
 });

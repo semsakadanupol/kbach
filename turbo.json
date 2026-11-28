@@ -30,7 +30,7 @@
       "cache": false
     },
     "@kbach/react-native#test": {
-      "dependsOn": ["^build", "build"],
+      "dependsOn": ["^build", "build", "@kbach/core-engine#build"],
       "outputs": ["coverage/**"],
       "cache": false
     },
@@ -40,7 +40,7 @@
       "cache": false
     },
     "@kbach/react-native#test:coverage": {
-      "dependsOn": ["^build", "build"],
+      "dependsOn": ["^build", "build", "@kbach/core-engine#build"],
       "outputs": ["coverage/**"],
       "cache": false
     },

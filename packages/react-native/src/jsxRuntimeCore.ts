@@ -25,6 +25,7 @@ import { getDynamicToken, subscribeDynamicTokens, getDynamicTokensVersion } from
 import { parsePercentRelativeExpr, type PercentRelativeExpr } from './layoutCalc';
 import { splitRespectingBrackets } from './jsEngine/parser';
 import { expandVariantGroups } from './jsEngine/groups';
+import { expandComposeClasses } from './jsEngine/compose';
 
 export { Fragment };
 export type { JSX } from 'react';
@@ -612,6 +613,25 @@ function ReactiveElement({
   );
 }
 
+/** The class string with groups and compose names expanded (cached per string, for the current theme). */
+const flatCache = new Map<string, string>();
+let flatCacheTheme: unknown = null;
+function flatClasses(classNameProp: string): string {
+  const theme = getTheme();
+  if (!theme.compose && !classNameProp.includes(':(')) return classNameProp;
+  if (theme !== flatCacheTheme) {
+    flatCache.clear();
+    flatCacheTheme = theme;
+  }
+  let flat = flatCache.get(classNameProp);
+  if (flat === undefined) {
+    flat = expandComposeClasses(classNameProp.includes(':(') ? expandVariantGroups(classNameProp) : classNameProp, theme.compose);
+    if (flatCache.size >= 500) flatCache.clear();
+    flatCache.set(classNameProp, flat);
+  }
+  return flat;
+}
+
 function processElement(
   resolveStyle: ResolveStyleFn,
   type: unknown,
@@ -631,12 +651,13 @@ function processElement(
     return makeElement(isStaticChildren, type, rawProps, key);
   }
 
-  // Variant groups (`hover:(bg-blue-7 shadow-lg)`) become their flat classes before anything
-  // below reads the string. The reactivity checks look for `dark:`/`md:`/`hover:`/`focus:` after
-  // a space or a `:`, never after a group's `(`: in 1.1.1-beta.0, where only the engines expanded
-  // groups, `active:(dark:bg-x)` never re-rendered on a theme toggle, `active:(md:p-8)` on a width
-  // change, and `active:(hover:x)` never got its hover handlers.
-  const classStrRaw = classNameProp.includes(':(') ? expandVariantGroups(classNameProp) : classNameProp;
+  // Variant groups (`hover:(bg-blue-7 shadow-lg)`) and compose names (kbach.config.js's `compose`)
+  // become their flat classes before anything below reads the string. The reactivity checks look
+  // for `dark:`/`md:`/`hover:`/`focus:` after a space or a `:`, never after a group's `(`, and
+  // can't see the variants a compose name stands for: in 1.1.1-beta.0, where only the engines
+  // expanded groups, `active:(dark:bg-x)` never re-rendered on a theme toggle, `active:(md:p-8)`
+  // on a width change, and `active:(hover:x)` never got its hover handlers.
+  const classStrRaw = flatClasses(classNameProp);
 
   // `type` here can be a REAL RN host primitive (View, Text, Pressable, an
   // Animated.* wrapper, ...) or a plain component YOU wrote — jsx()/jsxs()

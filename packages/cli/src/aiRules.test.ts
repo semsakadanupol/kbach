@@ -18,6 +18,11 @@ describe('the rules', () => {
     expect(AI_RULES).toContain('BEFORE');
     expect(AI_RULES).toContain('@kbach/react-native/babel-plugin');
   });
+
+  it('name the Kbach-only syntax AIs never saw: variant groups and compose (2026-11-29)', () => {
+    expect(AI_RULES).toContain('hover:(bg-blue-7 shadow-lg)');
+    expect(AI_RULES).toContain('compose');
+  });
 });
 
 describe('upsertAiRules', () => {

@@ -540,8 +540,10 @@ pub fn resolve_style_with_warnings(
     pressed: bool,
     width: f64,
 ) -> (Map<String, Value>, Vec<String>) {
-    // variant groups (`hover:(a b)`) into plain classes first: groups.rs
-    let expanded = crate::groups::expand_variant_groups(class_string);
+    // variant groups (`hover:(a b)`) into plain classes first: groups.rs; then
+    // compose names into their classes, in front of the element's own so those
+    // win a tie, as on the web (compose.rs)
+    let expanded = crate::compose::expand_compose_classes(&crate::groups::expand_variant_groups(class_string), theme);
     let class_string = expanded.as_str();
     let mut style = Map::new();
     let mut warnings = Vec::new();
@@ -759,6 +761,26 @@ mod tests {
         }
         let pressed = resolve_style("active:(bg-blue-6 opacity-50)", &theme(), "light", true, W);
         assert_eq!(pressed.get("backgroundColor").unwrap(), "#2563eb");
+    }
+
+    #[test]
+    fn resolves_a_compose_name_to_its_classes_the_elements_own_winning_a_tie() {
+        let mut t = theme();
+        t.compose.insert("btn".to_string(), "flex p-4 active:(bg-blue-6 opacity-50)".to_string());
+        for pressed in [false, true] {
+            assert_eq!(
+                resolve_style("btn", &t, "light", pressed, W),
+                resolve_style("flex p-4 active:bg-blue-6 active:opacity-50", &t, "light", pressed, W),
+                "pressed: {pressed}"
+            );
+        }
+        // the element's own p-2 wins over btn's p-4, written before or after it, as on the web
+        for written in ["btn p-2", "p-2 btn"] {
+            assert_eq!(resolve_style(written, &t, "light", false, W).get("padding").unwrap().as_f64(), Some(8.0), "{written}");
+        }
+        // variants and ! on the name reach each of its classes
+        assert_eq!(resolve_style("active:btn", &t, "light", true, W).get("padding").unwrap().as_f64(), Some(16.0));
+        assert!(resolve_style("active:btn", &t, "light", false, W).get("padding").is_none());
     }
 
     #[test]

@@ -31,6 +31,12 @@ describe('resolveKbachConfig', () => {
     expect(resolveKbachConfig({}).keyframes).toBeUndefined();
   });
 
+  it('compose: class strings by name, an array joined, empty ones left out (2026-11-29)', () => {
+    const theme = resolveKbachConfig({ compose: { btn: '  px-4 py-2 ', card: ['p-4', 'rounded-xl'], empty: '', ' ': 'p-1' } });
+    expect(theme.compose).toEqual({ btn: 'px-4 py-2', card: 'p-4 rounded-xl' });
+    expect(resolveKbachConfig({}).compose).toBeUndefined();
+  });
+
   it('returns defaultTheme unchanged for an empty config', () => {
     expect(resolveKbachConfig({})).toEqual(defaultTheme);
   });

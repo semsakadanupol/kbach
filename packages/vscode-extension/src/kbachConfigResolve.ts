@@ -17,6 +17,8 @@ import type { ColorEntry, ContainerConfig, EngineTheme } from './defaultTheme';
  */
 export interface KbachConfig {
   darkMode?: 'attribute' | 'class' | 'media';
+  /** Named class bundles (`{ btn: 'px-4 py-2 rounded-lg' }`): a class string or an array of them, per name. */
+  compose?: Record<string, string | string[]>;
   theme?: Partial<Pick<EngineTheme, 'colors' | 'spacing' | 'screens' | 'fontFamily'>>;
   extend?: {
     colors?: { [colorName: string]: ColorEntry | string | Record<string, string> | undefined; dark?: Record<string, string> };
@@ -29,6 +31,16 @@ export interface KbachConfig {
     /** Named animations for `animate-<name>`: `{ wiggle: 'wiggle 1s ease-in-out infinite' }`. */
     animation?: Record<string, string>;
   };
+}
+
+/** `compose`'s values as the class strings the engine reads (an array joined), empty or non-string ones left out. */
+function composeMap(compose: Record<string, string | string[]>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(compose)) {
+    const text = Array.isArray(value) ? value.join(' ') : value;
+    if (typeof text === 'string' && text.trim() !== '' && name.trim() !== '') out[name.trim()] = text.trim();
+  }
+  return out;
 }
 
 /** One `@keyframes` block as an object: each step -> its declarations. */
@@ -149,6 +161,9 @@ export function resolveKbachConfig(config: KbachConfig, base: EngineTheme): Engi
   }
   if (config.extend?.animation) {
     theme = { ...theme, animation: { ...theme.animation, ...config.extend.animation } };
+  }
+  if (config.compose) {
+    theme = { ...theme, compose: { ...theme.compose, ...composeMap(config.compose) } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

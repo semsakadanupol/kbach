@@ -33,7 +33,7 @@ export interface TokenMatch {
 }
 
 /** Every class in `str`, variant groups applied (2026-11-28; `@kbach/react/tools`'s classesWithOffsets). */
-function splitTokensWithOffsets(str: string, baseOffset: number): TokenMatch[] {
+export function splitTokensWithOffsets(str: string, baseOffset: number): TokenMatch[] {
   return classesWithOffsets(str, baseOffset).map(({ cls, start, end }) => {
     const written = str.slice(start - baseOffset, end - baseOffset);
     const bang = cls.endsWith('!') && !written.endsWith('!') ? 1 : 0;
@@ -118,9 +118,22 @@ function insideString(strings: [number, number][], offset: number): boolean {
 const COMPARED_BEFORE_RE = /[=!]==?\s*$/;
 const COMPARED_AFTER_RE = /^\s*[=!]==?/;
 
+/** One class string in the document: an attribute's value or a quoted argument of `clsx(`/`cn(`/…. */
+export interface ClassString {
+  /** offset of its first character (after the opening quote) */
+  start: number;
+  text: string;
+}
+
+/** Every class in the document, each with where it's written. */
 export function scanClassTokens(rawCode: string): TokenMatch[] {
+  return scanClassStrings(rawCode).flatMap((s) => splitTokensWithOffsets(s.text, s.start));
+}
+
+/** The class strings themselves (2026-11-29: for the per-string conflict check and the group/ungroup actions). */
+export function scanClassStrings(rawCode: string): ClassString[] {
   const { code, strings } = blankComments(rawCode);
-  const found: TokenMatch[] = [];
+  const found: ClassString[] = [];
 
   let m: RegExpExecArray | null;
   SIMPLE_ATTR_RE.lastIndex = 0;
@@ -132,7 +145,7 @@ export function scanClassTokens(rawCode: string): TokenMatch[] {
     // character in the whole match (`className="` or `kb='`) — content
     // starts exactly one character after it.
     const contentStart = m.index + m[0].indexOf(m[1]!) + 1;
-    found.push(...splitTokensWithOffsets(m[2]!, contentStart));
+    found.push({ start: contentStart, text: m[2]! });
   }
 
   CALL_RE.lastIndex = 0;
@@ -162,7 +175,7 @@ export function scanClassTokens(rawCode: string): TokenMatch[] {
         const after = block.slice(qm.index + qm[0].length, qm.index + qm[0].length + 4);
         if (COMPARED_BEFORE_RE.test(before) || COMPARED_AFTER_RE.test(after)) continue;
         const contentStart = blockStart + qm.index + 1;
-        found.push(...splitTokensWithOffsets(qm[2]!, contentStart));
+        found.push({ start: contentStart, text: qm[2]! });
       }
     }
     CALL_RE.lastIndex = i + 1;

@@ -18,6 +18,11 @@ describe('resolveKbachConfig', () => {
     setTheme(defaultTheme);
   });
 
+  it('compose: class strings by name, an array joined, empty ones left out, like @kbach/react', () => {
+    const theme = resolveKbachConfig({ compose: { btn: ' px-4 py-2 ', card: ['p-4', 'rounded-xl'], empty: '' } });
+    expect(theme.compose).toEqual({ btn: 'px-4 py-2', card: 'p-4 rounded-xl' });
+  });
+
   it('returns defaultTheme unchanged for an empty config', () => {
     expect(resolveKbachConfig({})).toEqual(defaultTheme);
   });

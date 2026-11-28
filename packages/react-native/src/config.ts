@@ -22,6 +22,13 @@ import { resyncDomWithActiveTheme } from './darkModeStore';
 export interface KbachConfig {
   darkMode?: ThemeConfig['darkMode'];
   /**
+   * Named class bundles (2026-11-29): `{ btn: 'px-4 py-2 rounded-lg', 'btn-primary': 'btn bg-blue-6
+   * active:(opacity-75)' }`, then `className="btn-primary"`. Same as @kbach/react's `compose`: a
+   * value is a class string (or an array of them) and can use variant groups and other names; a
+   * name takes variants and `!` (`md:btn`). The element's own classes win over a name's in a tie.
+   */
+  compose?: Record<string, string | string[]>;
+  /**
    * REPLACES the named section of `defaultTheme` entirely — use `extend` to
    * add instead of replace. `container` isn't here (only under `extend`
    * below) — see @kbach/react's identical `KbachConfig.theme` doc comment
@@ -71,6 +78,16 @@ export interface KbachConfig {
     /** `{ center: true, padding: '2rem' }` — see `ContainerConfig`'s own doc comment. */
     container?: ContainerConfig;
   };
+}
+
+/** `compose`'s values as the class strings the engine reads (an array joined), empty or non-string ones left out. */
+function composeMap(compose: Record<string, string | string[]>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(compose)) {
+    const text = Array.isArray(value) ? value.join(' ') : value;
+    if (typeof text === 'string' && text.trim() !== '' && name.trim() !== '') out[name.trim()] = text.trim();
+  }
+  return out;
 }
 
 function parseHexRgb(hex: string): [number, number, number] | null {
@@ -164,6 +181,9 @@ export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
   }
   if (config.extend?.container) {
     theme = { ...theme, container: { ...theme.container, ...config.extend.container } };
+  }
+  if (config.compose) {
+    theme = { ...theme, compose: { ...theme.compose, ...composeMap(config.compose) } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

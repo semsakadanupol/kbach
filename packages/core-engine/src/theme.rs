@@ -81,6 +81,13 @@ pub struct ThemeConfig {
     /// infinite"`. A name here wins over a built-in one (`spin`…).
     #[serde(default)]
     pub animation: HashMap<String, String>,
+    /// Named class bundles (`kbach.config.js`'s top-level `compose`,
+    /// 2026-11-29): name -> the classes it stands for, e.g. `"btn" -> "px-4
+    /// py-2 rounded-lg hover:(bg-blue-7)"`. A value can use variant groups and
+    /// other compose names. compose.rs expands them; a name here wins over a
+    /// utility of the same name.
+    #[serde(default)]
+    pub compose: HashMap<String, String>,
 }
 
 thread_local! {

@@ -50,6 +50,8 @@ export interface ThemeConfig {
   keyframes?: Record<string, string>;
   /** Named animations for `animate-<name>`: name -> an `animation` value (`'wiggle 1s ease-in-out infinite'`). */
   animation?: Record<string, string>;
+  /** Named class bundles (`kbach.config.js`'s `compose`): name -> the classes it stands for (core-engine's compose.rs). */
+  compose?: Record<string, string>;
 }
 
 // PALETTE (imported above) is Kbach's default color palette — generated

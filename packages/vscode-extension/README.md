@@ -29,7 +29,18 @@ real Rust-powered engine, not a hand-maintained copy of its rules.
   something a wheel should make one click away.
 - **Variant groups** (`hover:(bg-blue-7 shadow-lg)`): each class in a
   group is checked and explained as the class it becomes
-  (`hover:bg-blue-7`), and underlined where it's written.
+  (`hover:bg-blue-7`), and underlined where it's written. With the cursor on
+  a class, the lightbulb offers **Group the "hover:" classes**
+  (`hover:bg-blue-7 hover:shadow-lg` → `hover:(bg-blue-7 shadow-lg)`), and
+  inside a group, **Ungroup**.
+- **`compose` names** from your `kbach.config.js` (`btn`, `btn-primary`)
+  are completed with what each stands for, hovered with their full CSS, and
+  suggested for a typo (`btn-primry` → `btn-primary`).
+- **Conflicting classes**: `p-4 … p-6`, `flex grid`, or `hover:bg-red-6`
+  next to `hover:(bg-blue-6)` set the same CSS, so only one of them does
+  anything. Each one is flagged, as is a class written twice, with a quick
+  fix to remove it. Classes meant to combine (`text-lg leading-7`,
+  `shadow-lg ring-2`) are left alone.
 - **Reads your own `kbach.config.js`** — a project's custom colors (and
   everything else it extends/replaces) show up correctly everywhere
   above instead of being flagged as unknown, automatically re-applied

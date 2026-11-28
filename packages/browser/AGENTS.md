@@ -65,6 +65,11 @@ observer then sees the rewrite and finds nothing to do. An attribute without a
 group is never touched. `runtime.test.ts` and `verify-bundle.mjs` check it.
 Root AGENTS.md §8.2 has the syntax.
 
+**Compose names are NOT rewritten** (`window.kbachConfig.compose`, root
+AGENTS.md §8.3): `class="btn md:btn"` stays as written and the engine gives
+each name its classes' rules under its own selector. `toCdnTheme` keeps the
+theme's `compose`; `runtime.test.ts` checks it.
+
 **Mode-aware colors are mapped to CSS variables, not expanded**
 (`src/cdnTheme.ts`, `toCdnTheme`, a thin wrapper over `@kbach/react`'s
 `withColorVariables` in `react/src/colorVariables.ts`, which the static

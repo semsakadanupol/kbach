@@ -64,7 +64,9 @@ worth including at all.
 | Color-shade completion (`bg-`, `text-`, `border-`, ...) | The resolved document's own EFFECTIVE theme (§6) — the real palette plus any `kbach.config.js` customization, not just the static default | `KbachCompletionProvider`, when the text before the cursor ends in a known color prefix |
 | Inline diagnostics: unknown class, with a typo suggestion when one exists | An empty `rules` array from `generate_css()` means genuinely unknown | `runDiagnostics()` |
 | Inline diagnostics: parses fine but applies NO style on React Native (`group-*`, `peer-*`, `has-[…]`, container queries, grid, pseudo-elements) | `nativeUnsupported.ts`, gated to React-Native-flavored workspaces only (§7) | `runDiagnostics()` |
-| One-click quick fix for a typo diagnostic | The diagnostic's own carried suggestion (`diagnostic.code`) | `KbachCodeActionProvider` |
+| Inline diagnostics: two classes in one class string that set the same CSS (`p-4 … p-6`, `flex grid`), or one class written twice (0.2.0, §4) | `conflicts.ts` on `generate_css()`'s rules | `runDiagnostics()` |
+| One-click quick fix for a typo diagnostic, and "Remove X" for a conflict | The diagnostic's own carried suggestion (`diagnostic.code`); `classActions.ts`'s `removeClassAt` | `KbachCodeActionProvider` |
+| Refactors at the cursor: group the classes sharing a variant (`hover:a hover:b` → `hover:(a b)`), ungroup one level (0.2.0, §4) | `classActions.ts` | `KbachCodeActionProvider` (`RefactorRewrite`) |
 | Native color picker wheel — ARBITRARY color values only (`bg-[#fff]`), never a named shade (§5) | `generate_css()` + `parseColorFromText` | `KbachColorProvider` |
 
 Hover and diagnostics are never wrong in the sense of disagreeing with
@@ -182,6 +184,49 @@ warning underlines `bg-blue-7` where it's written, and a hover explains
 (`writtenForm`), or they'd add the variants a second time. Root AGENTS.md §8.2
 has the syntax.
 
+**Group / ungroup** (`classActions.ts`, offered as `RefactorRewrite` code
+actions at the cursor, inside any class string `scanClassStrings` finds):
+- *Group the N "hover:" classes*: every top-level piece of the string whose
+  FIRST variant matches the one under the cursor (`hover:a`, `hover:dark:b`,
+  an existing `hover:(…)`) becomes one `hover:(…)` in the first one's place;
+  the rest of the string, newlines included, stays as written. An important
+  group (`hover:(…)!`) is never merged, since its `!` would spread.
+- *Ungroup*: the group under the cursor written out ONE level
+  (`hover:(a dark:(b))!` → `hover:a! hover:dark:(b)!`), so it's the exact
+  reverse of grouping.
+`classActions.test.ts` checks each edit keeps the expanded classes the same.
+
+### Compose names (0.2.0)
+
+A project's `compose` (kbach.config.js, root AGENTS.md §8.3) reaches the theme
+through `kbachConfigResolve.ts`, so a name is a known class (the engine gives
+it rules) with nothing else to do. On top of that (`extension.ts`,
+`composeOf(themeJson)`): completion lists each name (`CompletionItemKind.Class`,
+its classes as `detail`, sorted first); the hover of a compose token shows
+what it stands for and its rules WHOLE, not `describeToken`'s joined
+declarations, since a name's `:hover`/`.dark`/`@media` selectors are the
+point; and an unknown token gets a compose name as its typo suggestion
+(`suggestCorrection`'s `extra`, variants kept: `md:crad` → `md:card`).
+
+### Conflicts (0.2.0)
+
+`runDiagnostics` checks each class string on its own (`findConflicts`,
+`conflicts.ts`): two known classes conflict when the engine's rules for them
+have the same shape, i.e. the same selector around the class, the same
+at-rules, `!important` alike, and exactly the same property names (custom
+properties included). That's Tailwind CSS IntelliSense's `cssConflict` rule.
+So `p-4 p-6`, `flex grid`, `ring-2 ring-4` and `hover:bg-red-6 hover:(bg-blue-6)`
+are flagged, and a class written twice gets its own message. Classes that only
+SHARE some properties are left alone, because they're meant to combine:
+`text-lg leading-7`, `shadow-lg ring-2` (each writes its own `--kb-*`),
+`p-4 px-6`. A rule that doesn't name the class (an `animate-*`'s `@keyframes`)
+isn't part of the shape. `escapeClass` must match how the engine escapes a
+selector (`2xl:p-4` is `\32 xl\:p-4`); a class whose selector isn't found is skipped, never
+flagged. Strings are compared separately on purpose:
+`clsx('p-4', big && 'p-6')` overrides on purpose. The diagnostic's `code` is
+`kbach-conflict`, and its quick fix removes that one class (and a group it
+leaves empty).
+
 ## 5. Color picker: arbitrary values only, named shades are read-only by design
 
 `KbachColorProvider` (`DocumentColorProvider`) only ever offers VS Code's
@@ -245,7 +290,7 @@ built-in default palette — `resolveEffectiveThemeJson` (`extension.ts`)
    keyframes only reach hovers and diagnostics with core-engine
    1.0.0-beta.22 or later. The packaged extension always carries the engine
    `scripts/copy-engine.mjs` copies from `packages/core-engine/dist-node`
-   at build time (0.2.0 ships with core-engine 1.1.1-beta.0). The
+   at build time (0.2.0 ships with core-engine 1.1.1-beta.1). The
    `@kbach/core-engine` devDependency pin only decides what the tests run
    against: keep it equal to the workspace version so it links to
    `packages/core-engine`. A pin that doesn't match installs a separate

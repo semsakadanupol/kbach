@@ -141,6 +141,7 @@ module.exports = {
   darkMode: 'media',        // 'media' (default) | 'attribute' | 'class'
   theme: { /* REPLACES a section of the defaults entirely */ },
   extend: { /* MERGES into the defaults — the common case */ },
+  compose: { btn: 'px-4 py-2 rounded-lg' },  // named class bundles, §8.3
 };
 ```
 
@@ -707,6 +708,55 @@ Verified through real builds: `react/src/vite-plugin/groups.build.test.ts`
 (a Vite build), `apps/next-sandbox` (`withKbach`, a grouped
 `dark:(…)` in app/page.tsx; `next build` and `next build --webpack` both
 ship the flat classes and their CSS), browser's `verify-bundle.mjs`.
+
+### 8.3 `compose`: named class bundles (Kbach-only, core-engine 1.1.1-beta.1)
+
+```js
+// kbach.config.js
+compose: {
+  btn: 'px-4 py-2 rounded-lg font-semibold',
+  'btn-primary': ['btn bg-blue-6 text-white', 'hover:(bg-blue-7 shadow-lg)'],
+}
+// <button className="btn-primary md:px-8">
+```
+
+A value is a class string, or an array of them (joined), and can use
+variant groups and other compose names. A name is used like any class:
+`btn-primary`, `md:btn`, `hover:(btn)`, `btn!` (every class important). It
+is the replacement for Tailwind's `@apply`, which Kbach doesn't have. The
+config key is top level, next to `darkMode`; each `resolveKbachConfig` (react
+`config.ts`, react-native `config.ts`, kbach-vscode `kbachConfigResolve.ts`)
+puts it on the theme as `compose` (name → class string), which is what the
+engine reads (`ThemeConfig.compose`, theme.rs).
+
+**Unlike a variant group, a compose name is never rewritten.** It's an
+ordinary word (`btn` may be an id or a translation key elsewhere in the
+source), so the build-time transform and the CDN leave it alone and it stays
+on the element:
+- Web (`generate_css` / `generate_css_attr`, `lib.rs` `rules_for_class`):
+  the name gets every rule of the classes it stands for, each built for the
+  NAME's text: the class is parsed and resolved as itself
+  (`md:hover:bg-blue-7`), then its `parsed.original` (the only field the
+  selector is built from) is set to the token written (`md:btn`), giving
+  `@media (min-width: 768px) { .md\:btn:hover { … } }`. No rule is written
+  under a composed class's own name. Each compose rule's `order` is lowered
+  by `compose::ORDER_OFFSET` (1e-12, below css.rs's smallest tie-break
+  step), so `<b class="btn px-8">` gets px-8 over btn's padding whichever is
+  written first, while a `md:btn` rule still beats a plain `px-8`.
+- Native (`resolve_style.rs`, and `jsEngine/compose.ts` on Expo Go):
+  `expand_compose_classes` puts every compose token's classes FIRST, then the
+  element's own, so those win a tie, matching the web. The react-native
+  jsx-runtime expands compose names too (`jsxRuntimeCore.ts` `flatClasses`)
+  before its reactivity checks, or a `dark:`/`md:`/`hover:` inside a name
+  would be invisible to them.
+
+A value may name other compose entries, up to 8 deep; a name that refers
+back to itself is left as written (and resolves to nothing). A compose name
+wins over a utility of the same name. Cases shared by Rust and the Expo Go
+port: `core-engine/tests/compose.json`. Real Vite build:
+`react/src/vite-plugin/compose.build.test.ts`. kbach-vscode completes the
+names (with what they stand for), hovers one with its full rules, and
+suggests one for a typo (`btn-primry`).
 
 ## 9. Cross-package differences at a glance
 

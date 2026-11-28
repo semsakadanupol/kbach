@@ -19,6 +19,15 @@ export interface KbachConfig {
   /** Applied on top of `defaultTheme`; `undefined` means "keep the default". */
   darkMode?: DarkModeStrategy;
   /**
+   * Named class bundles (2026-11-29): `{ btn: 'px-4 py-2 rounded-lg', 'btn-primary': 'btn bg-blue-6
+   * text-white hover:(bg-blue-7)' }`, then `className="btn-primary md:px-8"`. A value is a class
+   * string (or an array of them) and can use variant groups and other names here; a name takes
+   * variants and `!` like any class (`md:btn`, `btn!`). The name itself gets the CSS of its classes
+   * (it stays on the element), and an element's own classes win over a name's in a tie. A name
+   * here replaces a utility of the same name.
+   */
+  compose?: Record<string, string | string[]>;
+  /**
    * REPLACES the named section of `defaultTheme` entirely (e.g. supplying
    * `theme.colors` drops the rest of the default palette) — use `extend`
    * instead to add to the defaults rather than replace them. `container`
@@ -88,6 +97,16 @@ export interface KbachConfig {
      */
     animation?: Record<string, string>;
   };
+}
+
+/** `compose`'s values as the class strings the engine reads (an array joined), empty or non-string ones left out. */
+function composeMap(compose: Record<string, string | string[]>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(compose)) {
+    const text = Array.isArray(value) ? value.join(' ') : value;
+    if (typeof text === 'string' && text.trim() !== '' && name.trim() !== '') out[name.trim()] = text.trim();
+  }
+  return out;
 }
 
 /** One `@keyframes` block as an object: each step (`'50%'`, `'from'`, `'0%, 100%'`) -> its declarations. */
@@ -216,6 +235,9 @@ export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
   }
   if (config.extend?.animation) {
     theme = { ...theme, animation: { ...theme.animation, ...config.extend.animation } };
+  }
+  if (config.compose) {
+    theme = { ...theme, compose: { ...theme.compose, ...composeMap(config.compose) } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

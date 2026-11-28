@@ -19,6 +19,8 @@ export interface EngineTheme {
   keyframes?: Record<string, string>;
   /** Named animations for `animate-<name>`, from `extend.animation`. */
   animation?: Record<string, string>;
+  /** Named class bundles, from `compose` (kbachConfigResolve.ts). */
+  compose?: Record<string, string>;
 }
 
 /**

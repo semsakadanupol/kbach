@@ -42,8 +42,20 @@ function editDistance1Candidates(word: string): Set<string> {
 }
 
 /** Returns a single best-guess correction for `token` found in the known vocabulary, or null. */
-export function suggestCorrection(token: string): string | null {
+/**
+ * `extra`: more names to suggest, checked first (a project's `compose` names, 2026-11-29:
+ * `btn-primry` -> `btn-primary`). A typo in a variant-prefixed token keeps its variants.
+ */
+export function suggestCorrection(token: string, extra: Iterable<string> = []): string | null {
   if (KNOWN.has(token)) return null; // Not actually unknown.
+  const own = new Set(extra);
+  if (own.size > 0) {
+    const cut = token.lastIndexOf(':') + 1;
+    const [variants, base] = [token.slice(0, cut), token.slice(cut)];
+    for (const candidate of editDistance1Candidates(base)) {
+      if (own.has(candidate)) return variants + candidate;
+    }
+  }
   for (const candidate of editDistance1Candidates(token)) {
     if (KNOWN.has(candidate)) return candidate;
   }

@@ -102,6 +102,20 @@ describe('startKbachCdn', () => {
     expect(c.getAttribute('class')).toBe('page-own  p-2');
   });
 
+  it('styles a compose name from the config under its own name, and leaves it on the page (2026-11-29)', async () => {
+    document.body.innerHTML = '<button id="b" class="btn-primary md:btn">x</button>';
+    const api = startKbachCdn({
+      document,
+      wasmUrl: 'x.wasm',
+      config: { compose: { btn: 'px-4 py-2 rounded-lg', 'btn-primary': 'btn bg-blue-6 hover:(bg-blue-7)' } },
+    });
+    await api.ready;
+    expect(document.getElementById('b')!.getAttribute('class')).toBe('btn-primary md:btn');
+    expect(css()).toMatch(/\.btn-primary\s*\{[^}]*padding-left:\s*16px/);
+    expect(css()).toContain('.btn-primary:hover');
+    expect(css()).toMatch(/\.md\\:btn\s*\{[^}]*padding/);
+  });
+
   it('applies the config: custom colors resolve, mode-aware colors use a CSS variable, and the page class is never rewritten', async () => {
     document.body.innerHTML = '<div id="t" class="bg-brand bg-panel"></div>';
     const api = startKbachCdn({

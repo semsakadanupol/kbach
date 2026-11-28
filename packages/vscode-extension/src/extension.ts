@@ -1,9 +1,11 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { MODIFIERS, BASE_UTILITIES, COLOR_PREFIXES } from '@kbach/react/tools';
-import { isKnownToken, describeToken, suggestFromEngine, resolveThemeJsonForDir, invalidateThemeJsonForRoot, DEFAULT_THEME_JSON } from './engine';
+import { isKnownToken, describeToken, suggestFromEngine, resolveThemeJsonForDir, invalidateThemeJsonForRoot, resolveToken, DEFAULT_THEME_JSON } from './engine';
 import { rootsDependingOn } from './kbachConfigLoader';
-import { scanClassTokens, writtenForm } from './scanTokens';
+import { scanClassTokens, scanClassStrings, splitTokensWithOffsets, splitRespectingBrackets, writtenForm, type ClassString } from './scanTokens';
+import { findConflicts, conflictMessage } from './conflicts';
+import { groupVariantAt, ungroupAt, removeClassAt, type TextEdit } from './classActions';
 import { isInsideClassNameContext } from './completionContext';
 import { suggestCorrection } from './suggestCorrection';
 import { parseColorFromText } from './colorValue';
@@ -99,6 +101,16 @@ async function resolveEffectiveThemeJson(document: vscode.TextDocument): Promise
 // outside an explicit kbach.config.js save).
 const staticCompletionItemsCache = new Map<string, vscode.CompletionItem[]>();
 
+/** The theme's `compose` map (name -> classes), {} without one. */
+function composeOf(themeJson: string): Record<string, string> {
+  try {
+    const compose = (JSON.parse(themeJson) as { compose?: Record<string, string> }).compose;
+    return compose && typeof compose === 'object' ? compose : {};
+  } catch {
+    return {};
+  }
+}
+
 function buildStaticCompletionItems(themeJson: string): vscode.CompletionItem[] {
   const cached = staticCompletionItemsCache.get(themeJson);
   if (cached) return cached;
@@ -110,6 +122,14 @@ function buildStaticCompletionItems(themeJson: string): vscode.CompletionItem[] 
     const item = new vscode.CompletionItem(utility, vscode.CompletionItemKind.Value);
     const description = describeToken(utility, themeJson);
     if (description !== null) item.detail = description;
+    items.push(item);
+  }
+  // the project's own compose names (kbach.config.js), each showing what it stands for
+  for (const [name, classes] of Object.entries(composeOf(themeJson))) {
+    const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Class);
+    item.detail = classes;
+    item.documentation = new vscode.MarkdownString(`\`compose\` in kbach.config.js:\n\n\`${classes}\``);
+    item.sortText = `0${name}`;
     items.push(item);
   }
   staticCompletionItemsCache.set(themeJson, items);
@@ -164,6 +184,17 @@ class KbachHoverProvider implements vscode.HoverProvider {
     const themeJson = await resolveEffectiveThemeJson(document);
     const description = describeToken(token, themeJson);
     if (description === null) return undefined;
+
+    // a compose name (kbach.config.js): what it stands for, then its rules whole, since their
+    // selectors (`:hover`, `.dark …`, `@media`) are the point
+    const bare = splitRespectingBrackets(token).pop()!.replace(/^!|!$/g, '');
+    const composed = composeOf(themeJson)[bare];
+    if (composed !== undefined) {
+      const markdown = new vscode.MarkdownString();
+      markdown.appendMarkdown(`**${bare}** (\`compose\` in kbach.config.js): \`${composed}\``);
+      markdown.appendCodeblock(resolveToken(token, themeJson).rules.map((r) => r.rule).join('\n'), 'css');
+      return new vscode.Hover(markdown, range);
+    }
 
     const markdown = new vscode.MarkdownString();
     const colorMatch = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]+\)/.exec(description);
@@ -246,11 +277,56 @@ class KbachColorProvider implements vscode.DocumentColorProvider {
   }
 }
 
-/** One-click "Replace with X" for a diagnostic that carried a typo suggestion (`diagnostic.code`, set in `runDiagnostics`). */
+/** `diagnostic.code` of a conflict (two classes setting the same CSS, conflicts.ts): never a typo suggestion. */
+const CONFLICT_CODE = 'kbach-conflict';
+
+/** The class string (scanTokens.ts) the offset is in, quotes excluded. */
+function classStringAt(document: vscode.TextDocument, offset: number): ClassString | undefined {
+  return scanClassStrings(document.getText()).find((s) => offset >= s.start && offset <= s.start + s.text.length);
+}
+
+function editAction(document: vscode.TextDocument, s: ClassString, title: string, kind: vscode.CodeActionKind, edit: TextEdit): vscode.CodeAction {
+  const action = new vscode.CodeAction(title, kind);
+  action.edit = new vscode.WorkspaceEdit();
+  const range = new vscode.Range(document.positionAt(s.start + edit.start), document.positionAt(s.start + edit.end));
+  action.edit.replace(document.uri, range, edit.newText);
+  return action;
+}
+
+/**
+ * - One-click "Replace with X" for a diagnostic that carried a typo suggestion (`diagnostic.code`,
+ *   set in `runDiagnostics`), and "Remove X" for a conflict.
+ * - At the cursor (2026-11-29): "Group hover: classes" (`hover:a hover:b` -> `hover:(a b)`) and
+ *   "Ungroup hover:" (the reverse, one level), classActions.ts.
+ */
 class KbachCodeActionProvider implements vscode.CodeActionProvider {
-  provideCodeActions(document: vscode.TextDocument, _range: vscode.Range, context: vscode.CodeActionContext): vscode.CodeAction[] {
+  provideCodeActions(document: vscode.TextDocument, range: vscode.Range, context: vscode.CodeActionContext): vscode.CodeAction[] {
     const actions: vscode.CodeAction[] = [];
+    const here = classStringAt(document, document.offsetAt(range.start));
+    if (here) {
+      const offset = document.offsetAt(range.start) - here.start;
+      const grouped = groupVariantAt(here.text, offset);
+      if (grouped) {
+        actions.push(editAction(document, here, `Group the ${grouped.count} "${grouped.variant}:" classes into ${grouped.variant}:(…)`, vscode.CodeActionKind.RefactorRewrite, grouped.edit));
+      }
+      const ungrouped = ungroupAt(here.text, offset);
+      if (ungrouped) {
+        actions.push(editAction(document, here, `Ungroup ${ungrouped.prefix}(…) into separate classes`, vscode.CodeActionKind.RefactorRewrite, ungrouped.edit));
+      }
+    }
     for (const diagnostic of context.diagnostics) {
+      if (diagnostic.source === 'kbach' && diagnostic.code === CONFLICT_CODE) {
+        const s = classStringAt(document, document.offsetAt(diagnostic.range.start));
+        if (!s) continue;
+        const start = document.offsetAt(diagnostic.range.start) - s.start;
+        const end = document.offsetAt(diagnostic.range.end) - s.start;
+        // named as the whole class: `md:px-8`, where `px-8` is written inside md:(…)
+        const cls = splitTokensWithOffsets(s.text, 0).find((m) => m.start === start)?.token ?? s.text.slice(start, end);
+        const action = editAction(document, s, `Remove "${cls}"`, vscode.CodeActionKind.QuickFix, removeClassAt(s.text, start, end));
+        action.diagnostics = [diagnostic];
+        actions.push(action);
+        continue;
+      }
       // 'native-unsupported' is a sentinel `code` runDiagnostics also
       // sets (on a DIFFERENT diagnostic kind — see its own comment) —
       // never an actual typo suggestion to offer as a replacement.
@@ -296,48 +372,66 @@ async function runDiagnostics(document: vscode.TextDocument, collection: vscode.
   const checkNativeSupport = isReactNativeWorkspace(document);
   const themeJson = await resolveEffectiveThemeJson(document);
 
-  for (const match of scanClassTokens(document.getText())) {
-    const range = new vscode.Range(document.positionAt(match.start), document.positionAt(match.end));
+  for (const classString of scanClassStrings(document.getText())) {
+    const matches = splitTokensWithOffsets(classString.text, classString.start);
+    const known: typeof matches = [];
+    for (const match of matches) {
+      const range = new vscode.Range(document.positionAt(match.start), document.positionAt(match.end));
 
-    if (!isKnownToken(match.token, themeJson)) {
-      // The engine's suggestion first (it knows Tailwind shades and the
-      // project's own theme); the scraped word list is the fallback.
-      const suggestion = suggestFromEngine(match.token, themeJson) ?? suggestCorrection(match.token);
-      const tailwindShade = /-(?:50|[1-9]00|950)(?:\/|$)/.test(match.token);
-      const message = suggestion
-        ? `Unknown Kbach class "${match.token}" — did you mean "${suggestion}"?` +
-          (tailwindShade ? ' Kbach color shades run 1–12, not 50–950.' : '')
-        : `Unknown Kbach class "${match.token}"`;
-      const diagnostic = new vscode.Diagnostic(range, message, vscode.DiagnosticSeverity.Warning);
-      diagnostic.source = 'kbach';
-      // Carries the suggestion for KbachCodeActionProvider to read
-      // directly — never re-parsed out of `message`'s own text, which is
-      // a display string, not an API contract. As it's written in place: a
-      // class inside a variant group gets its fix without the group's variants.
-      if (suggestion) diagnostic.code = writtenForm(suggestion, match);
-      diagnostics.push(diagnostic);
-      continue;
+      if (!isKnownToken(match.token, themeJson)) {
+        // The engine's suggestion first (it knows Tailwind shades and the
+        // project's own theme); the scraped word list is the fallback.
+        const suggestion = suggestFromEngine(match.token, themeJson) ?? suggestCorrection(match.token, Object.keys(composeOf(themeJson)));
+        const tailwindShade = /-(?:50|[1-9]00|950)(?:\/|$)/.test(match.token);
+        const message = suggestion
+          ? `Unknown Kbach class "${match.token}" — did you mean "${suggestion}"?` +
+            (tailwindShade ? ' Kbach color shades run 1–12, not 50–950.' : '')
+          : `Unknown Kbach class "${match.token}"`;
+        const diagnostic = new vscode.Diagnostic(range, message, vscode.DiagnosticSeverity.Warning);
+        diagnostic.source = 'kbach';
+        // Carries the suggestion for KbachCodeActionProvider to read
+        // directly — never re-parsed out of `message`'s own text, which is
+        // a display string, not an API contract. As it's written in place: a
+        // class inside a variant group gets its fix without the group's variants.
+        if (suggestion) diagnostic.code = writtenForm(suggestion, match);
+        diagnostics.push(diagnostic);
+        continue;
+      }
+
+      // A SEPARATE, real-engine-resolves-fine-on-web case: `group-hover:`/
+      // `peer-*`/`has-[…]`/grid/pseudo-elements parse without error and
+      // apply ZERO style on native, with no runtime warning at all —
+      // confirmed the single most dangerous silent-failure class this
+      // project's own docs describe (root AGENTS.md's "read this first"
+      // callout). Only ever checked in a React Native workspace — these
+      // all work completely normally on web.
+      if (checkNativeSupport) {
+        const reason = nativeUnsupportedReason(match.token);
+        if (reason) {
+          const diagnostic = new vscode.Diagnostic(
+            range,
+            `"${match.token}" parses but applies NO style on React Native — ${reason}`,
+            vscode.DiagnosticSeverity.Warning,
+          );
+          diagnostic.source = 'kbach';
+          diagnostic.code = 'native-unsupported';
+          diagnostics.push(diagnostic);
+        }
+      }
+      known.push(match);
     }
 
-    // A SEPARATE, real-engine-resolves-fine-on-web case: `group-hover:`/
-    // `peer-*`/`has-[…]`/grid/pseudo-elements parse without error and
-    // apply ZERO style on native, with no runtime warning at all —
-    // confirmed the single most dangerous silent-failure class this
-    // project's own docs describe (root AGENTS.md's "read this first"
-    // callout). Only ever checked in a React Native workspace — these
-    // all work completely normally on web.
-    if (checkNativeSupport) {
-      const reason = nativeUnsupportedReason(match.token);
-      if (reason) {
-        const diagnostic = new vscode.Diagnostic(
-          range,
-          `"${match.token}" parses but applies NO style on React Native — ${reason}`,
-          vscode.DiagnosticSeverity.Warning,
-        );
-        diagnostic.source = 'kbach';
-        diagnostic.code = 'native-unsupported';
-        diagnostics.push(diagnostic);
-      }
+    // Two classes in this string that set the same CSS (`p-4 … p-6`), or one written twice:
+    // only one of them does anything (conflicts.ts). Per string: across clsx() arguments an
+    // override is usually on purpose.
+    const classes = known.map((m) => m.token);
+    for (const conflict of findConflicts(classes, (cls) => resolveToken(cls, themeJson).rules)) {
+      const m = known[conflict.index]!;
+      const range = new vscode.Range(document.positionAt(m.start), document.positionAt(m.end));
+      const diagnostic = new vscode.Diagnostic(range, conflictMessage(classes, conflict), vscode.DiagnosticSeverity.Warning);
+      diagnostic.source = 'kbach';
+      diagnostic.code = CONFLICT_CODE;
+      diagnostics.push(diagnostic);
     }
   }
   // The theme await above can outlive the document: a tab closed while a
@@ -394,7 +488,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerHoverProvider(LANGUAGES, new KbachHoverProvider()),
     vscode.languages.registerColorProvider(LANGUAGES, new KbachColorProvider()),
     vscode.languages.registerCodeActionsProvider(LANGUAGES, new KbachCodeActionProvider(), {
-      providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
+      providedCodeActionKinds: [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.RefactorRewrite],
     }),
   );
 

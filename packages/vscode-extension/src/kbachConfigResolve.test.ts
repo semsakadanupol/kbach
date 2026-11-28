@@ -9,6 +9,11 @@ describe('resolveKbachConfig', () => {
     expect(resolveKbachConfig({}, base)).toEqual(base);
   });
 
+  it('compose: class strings by name, an array joined, like @kbach/react', () => {
+    const theme = resolveKbachConfig({ compose: { btn: ' px-4 py-2 ', card: ['p-4', 'rounded-xl'], empty: '' } }, base);
+    expect(theme.compose).toEqual({ btn: 'px-4 py-2', card: 'p-4 rounded-xl' });
+  });
+
   it('writes extend.keyframes as CSS text and keeps extend.animation, like @kbach/react', () => {
     const theme = resolveKbachConfig(
       { extend: { keyframes: { wiggle: { '50%': { transform: 'rotate(3deg)', animationTimingFunction: 'ease-in' } }, fade: 'from { opacity: 0 }' }, animation: { wiggle: 'wiggle 1s infinite' } } },

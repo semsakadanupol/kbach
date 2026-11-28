@@ -56,6 +56,8 @@ export interface ThemeConfig {
   darkMode: 'attribute' | 'class' | 'media';
   /** Optional, matching `ContainerConfig`'s own `#[serde(default)]` on the Rust side. */
   container?: ContainerConfig;
+  /** Named class bundles (`kbach.config.js`'s `compose`): name -> the classes it stands for (core-engine's compose.rs, jsEngine/compose.ts). */
+  compose?: Record<string, string>;
 }
 
 // PALETTE is generated from Rust (single source of truth:

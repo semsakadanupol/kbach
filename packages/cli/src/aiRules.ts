@@ -27,10 +27,15 @@ export const AI_RULES = String.raw`Kbach rules. Follow them in every class you w
    steps of 4px (p-4 is 16px), variants such as hover:, md: and dark:,
    values in square brackets, a slash for opacity (bg-black/50).
    Gradients: bg-linear-to-r from-* via-* to-*.
+   Write a variant once for several classes: hover:(bg-blue-7 shadow-lg)
+   is hover:bg-blue-7 hover:shadow-lg. Groups nest: md:(p-8 hover:(p-10)).
 4. There is no tailwind.config.js, no @tailwind, no @import "tailwindcss",
    no @theme and no @apply. Settings go in kbach.config.js
-   (export default { darkMode, theme, extend }). Custom animations go in
-   extend.keyframes and extend.animation and are used as animate-<name>.
+   (export default { darkMode, theme, extend, compose }). Custom animations
+   go in extend.keyframes and extend.animation and are used as
+   animate-<name>. To reuse a set of classes, name it in compose:
+   { btn: 'px-4 py-2 rounded-lg hover:(bg-blue-7)' } and write className="btn"
+   (md:btn works too; the element's own classes win over btn's).
 5. Plain HTML page: put <script>window.kbachConfig = { ... }</script> BEFORE
    <script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>.
    A theme button calls Kbach.toggle() and needs darkMode: 'class' or

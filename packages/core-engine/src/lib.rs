@@ -1,4 +1,5 @@
 mod calc;
+mod compose;
 mod css;
 mod groups;
 #[cfg(target_os = "android")]
@@ -60,35 +61,68 @@ pub(crate) fn resolve_class_string(class_string: &str, theme_json: &str) -> Stri
     let class_string = &groups::expand_variant_groups(class_string);
     let class_name = resolvers::expand_mode_aware_color_classes(class_string, &theme);
 
-    let rules: Vec<css::BuiltRule> = class_name
-        .split_whitespace()
-        .flat_map(|token| {
-            let parsed = parser::parse_class(token);
-            let Some(decls) = resolvers::resolve_utility(&parsed, &theme) else {
-                return Vec::new();
-            };
-            let mut out = Vec::new();
-            // "animate-*" needs a second, independent top-level rule (its
-            // `@keyframes` block) alongside the normal `animation: ...`
-            // class rule below — see `css::build_keyframes_rule`'s doc
-            // comment for why that can't go through `build_rule` at all.
-            for (name, body) in resolvers::animation_keyframes(&decls, &theme) {
-                out.push(css::build_keyframes_rule(&name, &body));
-            }
-            if let Some(rule) = css::build_rule(&parsed, &decls, &theme) {
-                // "container" needs its per-breakpoint `max-width` ladder
-                // too — see `css::container_breakpoint_rules`'s doc comment
-                // for why that can't be folded into `build_rule` itself.
-                if parsed.utility == "container" {
-                    out.extend(css::container_breakpoint_rules(&parsed, &theme, rule.order));
-                }
-                out.push(rule);
-            }
-            out
-        })
-        .collect();
+    let rules: Vec<css::BuiltRule> = class_name.split_whitespace().flat_map(|token| rules_for_class(token, &theme, false)).collect();
 
     serde_json::to_string(&GenerateCssResult { class_name, rules }).unwrap_or_else(|_| "{\"className\":\"\",\"rules\":[]}".to_string())
+}
+
+/// The rules for one class: a utility's own, or, for a compose name
+/// (compose.rs), every rule of the classes it stands for, each built for the
+/// name's own text (`.md\:btn:hover`) and sorted just before a plain class
+/// of its tier. `attribute`: `[data-kb~="…"]` selectors (`generate_css_attr`).
+fn rules_for_class(token: &str, theme: &theme::ThemeConfig, attribute: bool) -> Vec<css::BuiltRule> {
+    match compose::expand_compose_token(token, theme) {
+        Some(classes) => {
+            let classes = resolvers::expand_mode_aware_color_classes(&classes.join(" "), theme);
+            classes.split_whitespace().flat_map(|class| rules_for_utility(class, Some(token), theme, attribute)).collect()
+        }
+        None => rules_for_utility(token, None, theme, attribute),
+    }
+}
+
+/// One utility's rules, its selector built for `selector_as` when given
+/// (the compose name it's part of) instead of its own text.
+fn rules_for_utility(token: &str, selector_as: Option<&str>, theme: &theme::ThemeConfig, attribute: bool) -> Vec<css::BuiltRule> {
+    let mut parsed = parser::parse_class(token);
+    let Some(decls) = resolvers::resolve_utility(&parsed, theme) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    // "animate-*" needs a second, independent top-level rule (its
+    // `@keyframes` block) alongside the normal `animation: ...`
+    // class rule below — see `css::build_keyframes_rule`'s doc
+    // comment for why that can't go through `build_rule` at all.
+    for (name, body) in resolvers::animation_keyframes(&decls, theme) {
+        out.push(css::build_keyframes_rule(&name, &body));
+    }
+    // (only the selector reads `original`: resolving is done above)
+    let offset = match selector_as {
+        Some(name) => {
+            parsed.original = name.to_string();
+            compose::ORDER_OFFSET
+        }
+        None => 0.0,
+    };
+    let built = if attribute { css::build_rule_for_attribute(&parsed, &decls, theme) } else { css::build_rule(&parsed, &decls, theme) };
+    if let Some(mut rule) = built {
+        // "container" needs its per-breakpoint `max-width` ladder
+        // too — see `css::container_breakpoint_rules`'s doc comment
+        // for why that can't be folded into `build_rule` itself.
+        if parsed.utility == "container" {
+            let ladder = if attribute {
+                css::container_breakpoint_rules_for_attribute(&parsed, theme, rule.order)
+            } else {
+                css::container_breakpoint_rules(&parsed, theme, rule.order)
+            };
+            out.extend(ladder.into_iter().map(|mut r| {
+                r.order -= offset;
+                r
+            }));
+        }
+        rule.order -= offset;
+        out.push(rule);
+    }
+    out
 }
 
 #[wasm_bindgen]
@@ -120,26 +154,7 @@ pub(crate) fn resolve_class_string_for_attribute(class_string: &str, theme_json:
     let class_string = &groups::expand_variant_groups(class_string);
     let class_name = resolvers::expand_mode_aware_color_classes(class_string, &theme);
 
-    let rules: Vec<css::BuiltRule> = class_name
-        .split_whitespace()
-        .flat_map(|token| {
-            let parsed = parser::parse_class(token);
-            let Some(decls) = resolvers::resolve_utility(&parsed, &theme) else {
-                return Vec::new();
-            };
-            let mut out = Vec::new();
-            for (name, body) in resolvers::animation_keyframes(&decls, &theme) {
-                out.push(css::build_keyframes_rule(&name, &body));
-            }
-            if let Some(rule) = css::build_rule_for_attribute(&parsed, &decls, &theme) {
-                if parsed.utility == "container" {
-                    out.extend(css::container_breakpoint_rules_for_attribute(&parsed, &theme, rule.order));
-                }
-                out.push(rule);
-            }
-            out
-        })
-        .collect();
+    let rules: Vec<css::BuiltRule> = class_name.split_whitespace().flat_map(|token| rules_for_class(token, &theme, true)).collect();
 
     serde_json::to_string(&GenerateCssResult { class_name, rules }).unwrap_or_else(|_| "{\"className\":\"\",\"rules\":[]}".to_string())
 }
@@ -426,6 +441,42 @@ mod tests {
         assert!(joined.contains(r".dark\:hover\:bg-blue-8:hover"), "{joined}");
         assert!(!joined.contains(r"\("), "no rule for the group itself: {joined}");
         assert_eq!(expand_groups("md:(p-4 hover:(bg-blue-8))"), "md:p-4 md:hover:bg-blue-8");
+    }
+
+    #[test]
+    fn generate_css_writes_a_compose_names_classes_under_its_own_selector() {
+        // kbach.config.js's `compose` (compose.rs): the name stays the className, and its rules
+        // are its classes' rules for the name's own text, variants and all
+        let theme_json = r##"{
+            "colors": { "blue-6": "#2563eb", "blue-7": "#1d4ed8", "white": "#ffffff" },
+            "spacing": { "2": 8, "4": 16, "8": 32 },
+            "screens": { "md": 768 },
+            "darkMode": "class",
+            "compose": {
+                "btn": "px-4 py-2 rounded-lg",
+                "btn-primary": "btn bg-blue-6 text-white hover:(bg-blue-7) dark:bg-blue-7"
+            }
+        }"##;
+        let result = parse_result(&generate_css("btn-primary md:btn px-8", theme_json));
+        assert_eq!(result.class_name, "btn-primary md:btn px-8");
+        let joined = result.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(joined.contains(".btn-primary { padding-left: 16px; padding-right: 16px }"), "{joined}");
+        assert!(joined.contains(r".btn-primary:hover { background-color"), "{joined}");
+        assert!(joined.contains(r".dark .btn-primary { background-color"), "{joined}");
+        assert!(joined.contains(r"@media (min-width: 768px) { .md\:btn { padding-top: 8px; padding-bottom: 8px } }"), "{joined}");
+        assert!(!joined.contains(r".bg-blue-6"), "no rule under a composed class's own name: {joined}");
+
+        // the element's own px-8 sorts after btn-primary's px-4, written before or after it
+        let order_of = |needle: &str| result.rules.iter().find(|r| r.rule.starts_with(needle)).map(|r| r.order).unwrap();
+        assert!(order_of(".btn-primary { padding-left") < order_of(".px-8"));
+        // but a compose rule stays in its variant's tier: above every plain base class
+        let md = result.rules.iter().find(|r| r.rule.contains(r".md\:btn { padding-top")).unwrap().order;
+        assert!(md > order_of(".px-8"));
+
+        // the data-kb~= form, for Expo Web
+        let attr = parse_result(&generate_css_attr("hover:btn", theme_json));
+        let joined = attr.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(joined.contains(r#"[data-kb~="hover:btn"]:hover { padding-left: 16px"#), "{joined}");
     }
 
     #[test]

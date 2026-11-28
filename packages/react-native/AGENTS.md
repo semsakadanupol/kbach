@@ -145,6 +145,16 @@ toggle, `active:(md:p-8)` didn't re-render on a width change, and
 (`hover:(a b)`, `dark:(a b)`) always worked. Fixed in 1.1.1-beta.1; see the
 "variant groups" tests in `jsx-runtime.test.ts`.
 
+**Compose** (`kbach.config.js` top-level `compose`, root AGENTS.md §8.3):
+`config.ts` puts it on the theme as `compose`; both engines expand a name
+into its classes, placed BEFORE the element's own so those win a tie, as on
+the web (Rust `compose.rs` on Android and Expo Web, `jsEngine/compose.ts` on
+Expo Go / iOS; both held to `core-engine/tests/compose.json` by
+`compose.test.ts`). `jsxRuntimeCore.ts`'s `flatClasses` expands groups and
+compose names (cached per string, per theme object) before the reactivity
+checks, or a name standing for `dark:`/`md:`/`hover:` classes would never
+re-render or get its hover handlers.
+
 ## 4. Modifiers on native
 
 Native has no selector/cascade engine. Two groups:

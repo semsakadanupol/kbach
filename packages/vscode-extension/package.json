@@ -58,8 +58,8 @@
     "publish:marketplace": "node -e \"require('fs').copyFileSync('../../LICENSE','LICENSE')\" && npx @vscode/vsce publish --no-dependencies"
   },
   "devDependencies": {
-    "@kbach/core-engine": "1.1.1-beta.1",
-    "@kbach/react": "1.1.1-beta.4",
+    "@kbach/core-engine": "1.1.1-beta.2",
+    "@kbach/react": "1.1.1-beta.5",
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.85.0",
     "tsup": "^8.0.0",

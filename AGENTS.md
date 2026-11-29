@@ -197,7 +197,7 @@ at render time.
 
 ```js
 extend: {
-  spacing: { 128: 512 },                            // p-128
+  spacing: { gutter: 24, 4: 20 },                    // p-gutter; p-4 is 20px now
   screens: { '3xl': 1920, md: 800 },                 // 3xl:flex-row; md: now from 800px
   fontFamily: { display: '"Cal Sans", sans-serif' }, // font-display
   container: { center: true, padding: '2rem' },
@@ -238,7 +238,14 @@ which must stay in step (parity.test.ts checks them at five widths).
 width; `max-md:` is `@media (width < 768px)`, strictly below, so `md:` and
 `max-md:` never overlap. On native they compare the window width the same
 way. Before core-engine 1.0.0-beta.18 neither worked: the modifier was
-skipped and the rule applied at every width.
+skipped and the rule applied at every width. A built-in name the theme
+doesn't have (`theme.screens` REPLACES `sm`…`2xl`, so `{ tablet: 768 }`
+leaves no `md`) is unknown: no rule on the web (css.rs `build_rule_with_mode`,
+`theme.screens.get(modifier)?`), as on native and in the JS port, so the
+build and kbach-vscode flag it. Through core-engine 1.1.1-beta.1 the web
+side fell back to width 0: `md:flex` was `@media (min-width: 0px)`, at every
+width, while native never applied it (fixed in core-engine 1.1.1-beta.2; lib.rs test
+`a_built_in_breakpoint_the_theme_replaced_gets_no_rule`).
 
 **An unknown modifier produces no rule** (since 1.0.0-beta.18). Before,
 css.rs skipped a modifier the registry didn't know, so a typo like

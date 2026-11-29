@@ -466,7 +466,10 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
             needs_starting_style = true;
         }
         if def.is_responsive {
-            let width = theme.screens.get(modifier).copied().unwrap_or(0.0);
+            // A built-in breakpoint (`sm`…`2xl`) the theme doesn't have (`theme.screens` replaced
+            // them) is unknown: no rule, like any unknown variant, and as on native. Through
+            // core-engine 1.1.1-beta.1 its width fell back to 0, so `md:flex` applied at every width.
+            let width = *theme.screens.get(modifier)?;
             min_width = Some(min_width.map_or(width, |w: f64| w.max(width)));
         }
         tiers.push(def.order);
@@ -758,7 +761,10 @@ mod tests {
         // `dark:hover:` and `dark:active:` tied and the page's first-used class
         // sorted first: `motion-safe:hover:animate-spin` could beat
         // `motion-safe:active:animate-none` on one page and lose on another.
-        let theme = ThemeConfig::default();
+        // the built-in breakpoints, as every binding's theme sends them (a theme without `md`
+        // gives `md:` no rule)
+        let screens = [("sm", 640.0), ("md", 768.0), ("lg", 1024.0), ("xl", 1280.0), ("2xl", 1536.0)];
+        let theme = ThemeConfig { screens: screens.iter().map(|(k, v)| (k.to_string(), *v)).collect(), ..Default::default() };
         let order = |c: &str| build_rule(&parse_class(c), &[decl("color", "x")], &theme).unwrap().order;
         for prefix in ["dark:", "md:", "motion-safe:", "group-hover:"] {
             assert!(order(&format!("{prefix}hover:a")) < order(&format!("{prefix}active:a")), "{prefix}");

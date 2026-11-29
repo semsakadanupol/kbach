@@ -444,6 +444,27 @@ mod tests {
     }
 
     #[test]
+    fn a_built_in_breakpoint_the_theme_replaced_gets_no_rule() {
+        // theme.screens REPLACES sm…2xl: a built-in name it left out is unknown, like any unknown
+        // variant (no rule, so it's flagged), and native agrees (resolve_style.rs, the JS port).
+        // Through core-engine 1.1.1-beta.1 its width fell back to 0, so `md:flex` applied at every
+        // width: `@media (min-width: 0px)`.
+        let theme_json = r##"{ "colors": {}, "spacing": {}, "screens": { "tablet": 768, "desktop": 1280 }, "darkMode": "media" }"##;
+        for class in ["md:flex", "sm:p-4", "2xl:hidden", "max-md:flex", "min-md:flex", "not-md:flex", "md:max-desktop:flex"] {
+            let result = parse_result(&generate_css(class, theme_json));
+            assert!(result.rules.is_empty(), "{class}: {:?}", result.rules.iter().map(|r| &r.rule).collect::<Vec<_>>());
+        }
+        let tablet = parse_result(&generate_css("tablet:flex max-desktop:p-4", theme_json));
+        let joined = tablet.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(joined.contains("@media (min-width: 768px)"), "{joined}");
+        assert!(joined.contains("@media (width < 1280px)"), "{joined}");
+        // the theme's own breakpoints are what the container ladder steps through
+        let container = parse_result(&generate_css("container", theme_json));
+        let ladder = container.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(!ladder.contains("min-width: 0px") && !ladder.contains("640px"), "{ladder}");
+    }
+
+    #[test]
     fn generate_css_writes_a_compose_names_classes_under_its_own_selector() {
         // kbach.config.js's `compose` (compose.rs): the name stays the className, and its rules
         // are its classes' rules for the name's own text, variants and all

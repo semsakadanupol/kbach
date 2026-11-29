@@ -290,7 +290,7 @@ built-in default palette — `resolveEffectiveThemeJson` (`extension.ts`)
    keyframes only reach hovers and diagnostics with core-engine
    1.0.0-beta.22 or later. The packaged extension always carries the engine
    `scripts/copy-engine.mjs` copies from `packages/core-engine/dist-node`
-   at build time (0.1.5 ships with core-engine 1.1.1-beta.1; the 0.1.5 built for core-engine 1.0.0 was never uploaded, so the number was reused). The
+   at build time (0.1.5 ships with core-engine 1.1.1-beta.2; the 0.1.5 built for core-engine 1.0.0 was never uploaded, so the number was reused). The
    `@kbach/core-engine` devDependency pin only decides what the tests run
    against: keep it equal to the workspace version so it links to
    `packages/core-engine`. A pin that doesn't match installs a separate

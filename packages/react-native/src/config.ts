@@ -77,6 +77,8 @@ export interface KbachConfig {
     fontFamily?: Record<string, string>;
     /** `{ center: true, padding: '2rem' }` — see `ContainerConfig`'s own doc comment. */
     container?: ContainerConfig;
+    /** The same as the top-level `compose`, read from here too (a name in both: the top-level one wins). */
+    compose?: Record<string, string | string[]>;
   };
 }
 
@@ -182,8 +184,10 @@ export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
   if (config.extend?.container) {
     theme = { ...theme, container: { ...theme.container, ...config.extend.container } };
   }
-  if (config.compose) {
-    theme = { ...theme, compose: { ...theme.compose, ...composeMap(config.compose) } };
+  // top level or under `extend` (where everything else goes, so that's where people put it):
+  // both are read, the top-level one winning a name both have
+  if (config.compose || config.extend?.compose) {
+    theme = { ...theme, compose: { ...theme.compose, ...composeMap({ ...config.extend?.compose, ...config.compose }) } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

@@ -37,6 +37,16 @@ describe('resolveKbachConfig', () => {
     expect(resolveKbachConfig({}).compose).toBeUndefined();
   });
 
+  it('compose under extend works too, the top-level one winning a name both have', () => {
+    // where a kbach.config.js written for 1.1.1-beta.1 put it, and it was silently ignored
+    expect(resolveKbachConfig({ extend: { compose: { btn: ['px-4', 'py-2'] } } }).compose).toEqual({ btn: 'px-4 py-2' });
+    expect(resolveKbachConfig({ compose: { btn: 'p-1', card: 'p-4' }, extend: { compose: { btn: 'p-9', link: 'underline' } } }).compose).toEqual({
+      btn: 'p-1',
+      card: 'p-4',
+      link: 'underline',
+    });
+  });
+
   it('returns defaultTheme unchanged for an empty config', () => {
     expect(resolveKbachConfig({})).toEqual(defaultTheme);
   });

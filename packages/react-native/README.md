@@ -184,8 +184,8 @@ module.exports = {
 
 `<Pressable className="btn-primary md:px-8">`. A name works like any class,
 with variants and `!`, and the element's own classes win over a name's
-(`btn-primary px-8` gets `px-8`). Same config as `@kbach/react`, so one
-`compose` serves the web and the app.
+(`btn-primary px-8` gets `px-8`). `compose` can also go under `extend`. Same
+config as `@kbach/react`, so one `compose` serves the web and the app.
 
 ## What differs on native
 

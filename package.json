@@ -18,6 +18,7 @@
     "test:coverage": "turbo run test:coverage",
     "lint": "turbo run lint",
     "verify:generated": "node packages/core-engine/scripts/verify-generated.mjs && node scripts/sync-ai-rules.mjs --check",
+    "test:live": "node scripts/live-test/run.mjs",
     "clean": "turbo run clean && node -e \"require('fs').rmSync('node_modules',{recursive:true,force:true})\""
   },
   "devDependencies": {

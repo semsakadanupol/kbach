@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'fs';
+import { execFileSync } from 'child_process';
+import { pathToFileURL } from 'url';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import postcss from 'postcss';
@@ -126,5 +128,51 @@ describe('kbachPostcss() plugin', () => {
 
     expect(result.css).toContain('--color-brand-rgb: 255,107,53');
     expect(result.css).toContain('.bg-brand');
+  });
+});
+
+// Regression (2026-11-29, a Next.js app): a kbach.config.js written with `export default` in a
+// project whose package.json has no "type": Node 22+ require()s it as an ES module, into the ESM
+// cache, which clearing require.cache never reaches, so every later PostCSS run (a dev server's
+// rebuild after the config was saved) read the FIRST version. Real Node, the built plugin, two
+// runs in one process the way `next dev` does it.
+describe('kbachPostcss() reads an edited kbach.config.js fresh', () => {
+  it('an `export default` config in a project without "type": "module" (real Node, built plugin)', () => {
+    const built = join(__dirname, '..', '..', 'dist', 'postcss-plugin.mjs');
+    if (!existsSync(built)) throw new Error(built + ' not found. Build first: npm run build -w @kbach/react');
+    const dir = mkdtempSync(join(tmpdir(), 'kbach-postcss-reload-'));
+    try {
+      const project = join(dir, 'project');
+      mkdirSync(join(project, 'src'), { recursive: true });
+      writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'app' }));
+      writeFileSync(join(project, 'src', 'page.tsx'), '<button className="btn bg-brand" />');
+      const script = join(dir, 'run.mjs');
+      writeFileSync(
+        script,
+        [
+          "import { writeFileSync } from 'fs';",
+          "import { join } from 'path';",
+          'const [pluginUrl, root, postcssUrl] = process.argv.slice(2);',
+          'const { default: kbach } = await import(pluginUrl);',
+          'const { default: postcss } = await import(postcssUrl);',
+          "const config = (bg) => `export default { extend: { colors: { brand: '${bg}' } }, compose: { btn: 'p-${bg === '#ff6b35' ? 4 : 8}' } };`;",
+          "const run = async () => (await postcss([kbach({ root })]).process('/* kbach:start */ /* kbach:end */', { from: join(root, 'globals.css') })).css;",
+          "writeFileSync(join(root, 'kbach.config.js'), config('#ff6b35'));",
+          'const first = await run();',
+          "writeFileSync(join(root, 'kbach.config.js'), config('#2563eb'));",
+          'const second = await run();',
+          'console.log(JSON.stringify({ first, second }));',
+        ].join('\n'),
+      );
+      const postcssUrl = pathToFileURL(require.resolve('postcss')).href;
+      const out = execFileSync(process.execPath, [script, pathToFileURL(built).href, project, postcssUrl], { encoding: 'utf-8' });
+      const { first, second } = JSON.parse(out.trim().split('\n').pop()!) as { first: string; second: string };
+      expect(first).toContain('--color-brand-rgb: 255,107,53');
+      expect(second).toContain('--color-brand-rgb: 37,99,235');
+      expect(second).not.toContain('255,107,53');
+      expect(second).toMatch(/\.btn\s*\{[^}]*padding:\s*var\(--spacing-8\)/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

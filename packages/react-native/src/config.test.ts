@@ -23,6 +23,11 @@ describe('resolveKbachConfig', () => {
     expect(theme.compose).toEqual({ btn: 'px-4 py-2', card: 'p-4 rounded-xl' });
   });
 
+  it('compose under extend works too, the top-level one winning a name both have', () => {
+    expect(resolveKbachConfig({ extend: { compose: { btn: ['px-4', 'py-2'] } } }).compose).toEqual({ btn: 'px-4 py-2' });
+    expect(resolveKbachConfig({ compose: { btn: 'p-1' }, extend: { compose: { btn: 'p-9', link: 'underline' } } }).compose).toEqual({ btn: 'p-1', link: 'underline' });
+  });
+
   it('returns defaultTheme unchanged for an empty config', () => {
     expect(resolveKbachConfig({})).toEqual(defaultTheme);
   });

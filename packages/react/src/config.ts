@@ -24,7 +24,7 @@ export interface KbachConfig {
    * string (or an array of them) and can use variant groups and other names here; a name takes
    * variants and `!` like any class (`md:btn`, `btn!`). The name itself gets the CSS of its classes
    * (it stays on the element), and an element's own classes win over a name's in a tie. A name
-   * here replaces a utility of the same name.
+   * here replaces a utility of the same name. `extend.compose` works the same way.
    */
   compose?: Record<string, string | string[]>;
   /**
@@ -80,6 +80,8 @@ export interface KbachConfig {
     fontFamily?: Record<string, string>;
     /** `{ center: true, padding: '2rem' }` — see `ContainerConfig`'s own doc comment. */
     container?: ContainerConfig;
+    /** The same as the top-level `compose`, read from here too (a name in both: the top-level one wins). */
+    compose?: Record<string, string | string[]>;
     /**
      * Your own `@keyframes`, by name. Each is an object of steps (Tailwind's
      * shape: `{ '0%, 100%': { transform: 'rotate(-3deg)' }, '50%': {
@@ -236,8 +238,10 @@ export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
   if (config.extend?.animation) {
     theme = { ...theme, animation: { ...theme.animation, ...config.extend.animation } };
   }
-  if (config.compose) {
-    theme = { ...theme, compose: { ...theme.compose, ...composeMap(config.compose) } };
+  // top level or under `extend` (where everything else goes, so that's where people put it):
+  // both are read, the top-level one winning a name both have
+  if (config.compose || config.extend?.compose) {
+    theme = { ...theme, compose: { ...theme.compose, ...composeMap({ ...config.extend?.compose, ...config.compose }) } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

@@ -141,7 +141,7 @@ module.exports = {
   darkMode: 'media',        // 'media' (default) | 'attribute' | 'class'
   theme: { /* REPLACES a section of the defaults entirely */ },
   extend: { /* MERGES into the defaults — the common case */ },
-  compose: { btn: 'px-4 py-2 rounded-lg' },  // named class bundles, §8.3
+  compose: { btn: 'px-4 py-2 rounded-lg' },  // named class bundles, §8.3 (extend.compose works too)
 };
 ```
 
@@ -376,6 +376,20 @@ produces:
   at the root fails when a copy is stale. React Native 1.0.0-beta.58 shipped
   an Expo Web engine from 2026-11-14 because this step was skipped for
   core-engine beta.20 to beta.23.
+- **After publishing, test what npm actually serves:** `npm run test:live`
+  (`scripts/live-test/run.mjs`; `-- --tag latest` or a version, `-- --keep`
+  to keep the project). It installs the published `@kbach/*` (tag `beta` by
+  default) into a fresh temp folder, never this workspace, and checks variant
+  groups and `compose` through the CDN (jsDelivr, in jsdom with the real
+  network), a Vite build, a Next.js 16 build with Turbopack and with webpack,
+  and `@kbach/react-native`'s JSX runtime on the JS and the native engine
+  (the TurboModule stubbed onto the engine's Node build). Fixtures are in
+  `scripts/live-test/fixtures/`. It needs the network, so it isn't part of
+  `npm test` or CI. Run it once `npm view @kbach/<pkg> dist-tags` shows the
+  new version. Against `--tag latest` (1.0.0, before both features) all six
+  steps fail, which is the check that it can fail. 1.1.1-beta.0 shipped a
+  React Native reactivity bug the workspace tests missed, and this kind of
+  run is what found it.
 
 Every cargo run goes through `scripts/rust-env.mjs` (`scripts/build.mjs`
 for the two wasm-pack builds, `build-android.mjs`, and the `.so` check in
@@ -724,7 +738,12 @@ A value is a class string, or an array of them (joined), and can use
 variant groups and other compose names. A name is used like any class:
 `btn-primary`, `md:btn`, `hover:(btn)`, `btn!` (every class important). It
 is the replacement for Tailwind's `@apply`, which Kbach doesn't have. The
-config key is top level, next to `darkMode`; each `resolveKbachConfig` (react
+config key is top level, next to `darkMode`, or under `extend` (both are
+read and merged, the top-level entry winning a name both have). Through
+1.1.1-beta.1 only the top level was read (both since react 1.1.1-beta.2,
+react-native 1.1.1-beta.3, browser 1.1.1-beta.2): `extend.compose`, where everything
+else in the file goes and so where people put it, was silently ignored. Each
+`resolveKbachConfig` (react
 `config.ts`, react-native `config.ts`, kbach-vscode `kbachConfigResolve.ts`)
 puts it on the theme as `compose` (name → class string), which is what the
 engine reads (`ThemeConfig.compose`, theme.rs).

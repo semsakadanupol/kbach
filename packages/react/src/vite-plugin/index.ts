@@ -209,16 +209,28 @@ export async function loadConfigFile(root: string): Promise<KbachConfig | undefi
 
   const jsPath = join(root, 'kbach.config.js');
   if (!existsSync(jsPath)) return undefined;
-  // In a "type": "module" project, import() straight away. Node 22+ can
-  // also require() an ES module, but it then lives in the ESM cache, which
-  // clearing require.cache doesn't touch, so an edited config would reload
-  // stale (see the plugin's config watcher).
-  if (isEsmProject(root)) return importConfigModule(jsPath);
+  // An ES module goes through import() straight away: in a "type": "module"
+  // project, AND a `.js` written with import/export in a project without one
+  // (Next.js's default). Node 22+ can require() either, but the module then
+  // lives in the ESM cache, which clearing require.cache doesn't touch, so an
+  // edited config reloaded stale: the Vite watcher's reload, and every later
+  // PostCSS run of a `next dev` (2026-11-29: only a restart picked it up).
+  if (isEsmProject(root) || looksLikeEsModule(jsPath)) return importConfigModule(jsPath);
   try {
     return requireConfigModule(root, jsPath);
   } catch (err) {
     if (!isEsmRequireFailure(err)) throw err;
     return importConfigModule(jsPath);
+  }
+}
+
+/** Whether a `.js` file is written as an ES module: a top-level `export` or `import` statement, comments aside. */
+function looksLikeEsModule(path: string): boolean {
+  try {
+    const code = readFileSync(path, 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    return /^\s*(?:export\s|import\s*[\w{*'"])/m.test(code);
+  } catch {
+    return false;
   }
 }
 

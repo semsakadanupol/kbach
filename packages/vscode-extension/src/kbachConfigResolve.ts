@@ -26,6 +26,8 @@ export interface KbachConfig {
     screens?: Record<string, number>;
     fontFamily?: Record<string, string>;
     container?: ContainerConfig;
+    /** The same as the top-level `compose`, read from here too (a name in both: the top-level one wins). */
+    compose?: Record<string, string | string[]>;
     /** Custom `@keyframes`: steps as an object (`{ '50%': { transform: 'rotate(3deg)' } }`) or the block's body as CSS text. */
     keyframes?: Record<string, KeyframesSteps | string>;
     /** Named animations for `animate-<name>`: `{ wiggle: 'wiggle 1s ease-in-out infinite' }`. */
@@ -162,8 +164,10 @@ export function resolveKbachConfig(config: KbachConfig, base: EngineTheme): Engi
   if (config.extend?.animation) {
     theme = { ...theme, animation: { ...theme.animation, ...config.extend.animation } };
   }
-  if (config.compose) {
-    theme = { ...theme, compose: { ...theme.compose, ...composeMap(config.compose) } };
+  // top level or under `extend` (where everything else goes, so that's where people put it):
+  // both are read, the top-level one winning a name both have
+  if (config.compose || config.extend?.compose) {
+    theme = { ...theme, compose: { ...theme.compose, ...composeMap({ ...config.extend?.compose, ...config.compose }) } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

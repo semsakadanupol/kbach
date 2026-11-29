@@ -241,8 +241,9 @@ export default {
 <button className="btn-primary md:btn px-8">Wide</button>
 ```
 
-A name works like any class: with variants (`md:btn`, `hover:(btn)`), with
-`!`, inside another name. The name itself stays on the element and gets the
+`compose` can also go under `extend`, next to your colors. A name works like
+any class: with variants (`md:btn`, `hover:(btn)`), with `!`, inside another
+name. The name itself stays on the element and gets the
 CSS of its classes, and the element's own classes win over a name's
 (`btn-primary px-8` gets `px-8`). This is Kbach's replacement for `@apply`.
 

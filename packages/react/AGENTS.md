@@ -235,9 +235,16 @@ vite-plugin/index.ts, 1.0.0-beta.29+). A config that fails to load
 mid-edit is reported and the last good theme kept. Both loaders bypass
 Node's module cache (`delete require.cache[…]`; `import()` with a `?t=`
 query through a runtime-built `new Function` import, which a bundler or
-vitest can't rewrite). An ESM-type project's `.js` config goes straight
-to `import()`: Node 22+ can `require()` an ES module, but into the ESM
-cache, where clearing `require.cache` never reached it. The PostCSS
+vitest can't rewrite). A `.js` config that is an ES module goes straight
+to `import()`: in an ESM-type project, and one written with `export`/
+`import` in a project without `"type": "module"` (`looksLikeEsModule`, the
+Next.js default: `create-next-app` sets no `type`). Node 22+ can `require()`
+either, but into the ESM cache, where clearing `require.cache` never
+reached it. Through 1.1.1-beta.1 (fixed in 1.1.1-beta.2) the second case was missed, so under
+`next dev` (Turbopack and webpack) every edit to such a config needed a
+server restart; `postcss-plugin/index.test.ts` "reads an edited
+kbach.config.js fresh" runs the built plugin twice in one real Node process
+to hold it. The PostCSS
 plugin re-reads the config on every run the same way, and registers it
 as a postcss `dependency` message so Next.js rebuilds on save. An explicit
 `config`/`theme` plugin option disables the watcher.

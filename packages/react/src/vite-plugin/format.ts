@@ -2,6 +2,7 @@ import type { RuleEntry } from './wasmNode';
 import type { ThemeConfig } from '../theme';
 import { buildColorVarMap, buildSpacingVarMap, applyVarMap } from './cssVars';
 import { mergeResponsiveMediaBlocks } from './mediaMerge';
+import { mergeAdjacentRules } from './ruleMerge';
 import { prettifyCSS } from './prettify';
 import { buildResetCSS } from '../reset';
 import { colorVariableParts } from '../colorVariables';
@@ -13,7 +14,8 @@ export const KBACH_END = '/* kbach:end */';
 
 /**
  * Assembles the kbach.css body from every currently-referenced token's
- * resolved rules, piped through: merge same-breakpoint @media blocks ->
+ * resolved rules, piped through: merge neighbouring rules for one selector
+ * and under one wrapper (ruleMerge.ts) -> merge same-breakpoint @media blocks ->
  * extract repeated color/spacing values into :root custom properties ->
  * pretty-print. Var-substitution and media-merging both operate on the
  * compact one-line-per-rule form css.rs produces (matching old-kbach's own
@@ -47,7 +49,9 @@ export function formatKbachCSS(tokenRules: Map<string, RuleEntry[]>, theme: Them
     .map((e) => e.rule)
     .filter((rule) => !rule.startsWith('@keyframes ') || (!seenKeyframes.has(rule) && !!seenKeyframes.add(rule)));
 
-  const merged = mergeResponsiveMediaBlocks(allRules);
+  // neighbouring rules for one selector into one block, and under one shared @media (ruleMerge.ts),
+  // then each breakpoint's rules into one block (mediaMerge.ts)
+  const merged = mergeResponsiveMediaBlocks(mergeAdjacentRules(allRules));
   const compact = merged.join('\n');
 
   const colorMap = buildColorVarMap(theme, compact);

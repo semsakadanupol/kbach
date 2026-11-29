@@ -59,7 +59,7 @@
   },
   "devDependencies": {
     "@kbach/core-engine": "1.1.1-beta.1",
-    "@kbach/react": "1.1.1-beta.3",
+    "@kbach/react": "1.1.1-beta.4",
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.85.0",
     "tsup": "^8.0.0",

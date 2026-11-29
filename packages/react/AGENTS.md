@@ -124,7 +124,16 @@ real-build check.
 3. Rules are written between the `/* kbach:start */` / `/* kbach:end */`
    markers of a `kbach.css` file. The plugin finds an existing marked file
    under your source dirs or the project root, else creates one; pass
-   `cssFile` to pin the path.
+   `cssFile` to pin the path. `format.ts` sorts them into cascade order, then
+   groups them the way a person would write them: neighbouring rules for the
+   same selector become one block, and neighbouring rules under the same
+   `@media`/`@supports` share one (`ruleMerge.ts`; before 1.1.1-beta.4 a
+   compose name came out as one `.btn-primary { … }` per class, each hover rule
+   in its own `@media (hover: hover)`), then each breakpoint's rules go in one
+   block (`mediaMerge.ts`). Only neighbours merge, so the cascade can't
+   change: the declarations, their order, selectors and at-rules are exactly
+   the engine's (`ruleMerge.test.ts`). Repeated properties are kept, since
+   some are deliberate older-browser fallbacks.
 4. At runtime `className` is a plain string prop — **nothing calls the
    engine**, the CSS already exists. No async init.
 

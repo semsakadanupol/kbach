@@ -208,27 +208,43 @@ darkMode: 'attribute' })` yourself once before first render.
 (darkModeStore.ts), so `<html>` needs `suppressHydrationWarning` or React
 logs a hydration mismatch for its `className`/`data-theme` (seen in a
 create-next-app project, 2026-11-29). It only silences `<html>`'s own
-attributes. There is no pre-paint script, so a dark-mode visitor can see
-the light theme for a moment before hydration.
+attributes.
+
+**No flash on load (1.1.1-beta.6):** `themeScript()` (themeScript.ts) is the
+inline script that applies the saved choice before the first paint, the same
+logic as darkModeStore's startup (`localStorage['kbach-theme']`, else
+`defaultMode`, else the system; `dark`/`light` class for 'class',
+`data-theme` for 'attribute'; storage that throws is caught). The Vite
+plugin injects it first in index.html's `<head>` (`transformIndexHtml`,
+`head-prepend`) when `darkMode` is 'class' or 'attribute', not for 'media'.
+Option: `themeScript: { defaultMode } | false`. With server rendering
+(Next.js, React Router: no index.html) render `<KbachThemeScript
+defaultMode="…" />` (KbachThemeScript.tsx) in `<head>`. Without a
+`darkMode` it sets both markers, right for either strategy: the store's own
+first apply removes the one the page doesn't use. `themeScript.test.ts` (the
+script in every state), `vite-plugin/themeScript.build.test.ts` (a real
+Vite build, opened in jsdom with a saved choice). Before it, a dark-mode
+visitor saw the light page until the app's JavaScript ran.
 
 ## 5. Plugin options (`KbachPluginOptions`)
 
 `root`, `theme` (a resolved `ThemeConfig`), `config` (a `KbachConfig`, same
 shape as `kbach.config.js` — see the root AGENTS.md's config reference),
 `include` (dirs to scan), `safelist` (classes to always emit), `cssFile`
-(explicit output path). PostCSS: `root` defaults to `process.cwd()`; pass
+(explicit output path), `themeScript` (the no-flash script in index.html:
+`{ defaultMode }`, or `false` to leave index.html alone; §4). PostCSS: `root` defaults to `process.cwd()`; pass
 it if `postcss.config.js` isn't at the project root.
 
 ## 6. Exports
 
 `initKbach`, `isKbachReady`, `kb`, `disableRuntimeCSS`,
 `isRuntimeCSSDisabled`, `setTheme`, `getTheme`, `defaultTheme`,
-`KbachReset`, `resolveKbachConfig`, `applyKbachConfig`, `useTheme`,
+`KbachReset`, `KbachThemeScript`, `themeScript`, `resolveKbachConfig`, `applyKbachConfig`, `useTheme`,
 `ThemeProvider`, `useColors`, `clsx`, `getGlobalDarkMode`,
 `getGlobalThemeMode`, `setGlobalThemeMode`, `toggleGlobalDarkMode`,
 `subscribeGlobalDarkMode`. Types: `ThemeConfig`, `ColorEntry`,
 `ContainerConfig`, `DarkModeStrategy`, `KbachConfig`, `ThemeState`,
-`ThemeProviderProps`, `ThemeMode`, `ColorsAPI`, `ColorScale`, `ClassValue`,
+`ThemeProviderProps`, `ThemeMode`, `ThemeScriptOptions`, `ColorsAPI`, `ColorScale`, `ClassValue`,
 `ClassDictionary`, `ClassArray`. The docs site's `tests/e2e/api-reference.mjs`
 fails when an export here is missing from the React API page.
 

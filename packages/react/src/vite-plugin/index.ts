@@ -10,6 +10,8 @@ import { defaultTheme } from '../theme';
 import type { ThemeConfig } from '../theme';
 import { resolveKbachConfig } from '../config';
 import type { KbachConfig } from '../config';
+import { themeScript } from '../themeScript';
+import type { ThemeMode } from '../darkModeStore';
 import { createKbachStaticCssEngine, readSourceFile, type KbachStaticCssEngine } from '../staticCss/engine';
 import { kbachTag } from '../terminalWarn';
 
@@ -50,6 +52,15 @@ export interface KbachPluginOptions {
    * `include` directory, or more than one candidate present at once).
    */
   cssFile?: string;
+  /**
+   * The no-flash theme script (2026-11-29): with `darkMode: 'class'` or `'attribute'`, the plugin
+   * puts a small script at the top of index.html's `<head>` that applies the saved light/dark
+   * choice before the first paint (themeScript.ts). `{ defaultMode }` sets the mode for a visitor
+   * with no saved choice, as your `<ThemeProvider defaultMode>` does ('system' by default); `false`
+   * leaves index.html alone. Server-rendered apps have no index.html: they render
+   * `<KbachThemeScript />` in `<head>` instead.
+   */
+  themeScript?: false | { defaultMode?: ThemeMode };
 }
 
 /**
@@ -347,6 +358,15 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
       theme = await resolveEffectiveTheme(root, options);
       engine = createKbachStaticCssEngine({ root, theme, includeDirs, safelist });
       mainCSSFilePath = findMainCSSFile(root, includeDirs, options.cssFile);
+    },
+
+    // The no-flash theme script, first in <head>, so the saved light/dark choice is on <html>
+    // before anything paints (themeScript.ts). Only when a button can switch the theme: with
+    // 'media' the CSS follows the system by itself. Read at request time, so a darkMode changed in
+    // kbach.config.js while the dev server runs is followed.
+    transformIndexHtml() {
+      if (options.themeScript === false || theme.darkMode === 'media') return;
+      return [{ tag: 'script', children: themeScript({ darkMode: theme.darkMode, defaultMode: options.themeScript?.defaultMode }), injectTo: 'head-prepend' }];
     },
 
     buildStart() {

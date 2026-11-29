@@ -3,6 +3,9 @@ export { kb, disableRuntimeCSS, isRuntimeCSSDisabled } from './kb';
 export { setTheme, getTheme, defaultTheme } from './theme';
 export type { ThemeConfig, ColorEntry, ContainerConfig, DarkModeStrategy } from './theme';
 export { KbachReset } from './KbachReset';
+export { KbachThemeScript } from './KbachThemeScript';
+export { themeScript } from './themeScript';
+export type { ThemeScriptOptions } from './themeScript';
 
 export { resolveKbachConfig, applyKbachConfig } from './config';
 export type { KbachConfig, KeyframesSteps } from './config';

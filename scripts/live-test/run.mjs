@@ -60,7 +60,7 @@ for (const app of ['vite', 'next']) {
   cpSync(join(fixtures, 'app', 'kbach.config.mjs'), join(dir, app, 'kbach.config.mjs'));
 }
 cpSync(join(fixtures, 'app', 'Card.jsx'), join(dir, 'vite', 'src', 'Card.jsx'));
-write('vite/index.html', '<!doctype html><html><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>\n');
+write('vite/index.html', '<!doctype html><html><head><title>live</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>\n');
 write('vite/src/kbach.css', '');
 write('vite/src/main.jsx', "import { createRoot } from 'react-dom/client';\nimport './kbach.css';\nimport { Card } from './Card.jsx';\ncreateRoot(document.getElementById('root')).render(<><Card active /><Card /></>);\n");
 write('vite/vite.config.mjs', "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\nimport { kbach } from '@kbach/react/vite';\nexport default defineConfig({ plugins: [kbach(), react()] });\n");
@@ -69,7 +69,7 @@ cpSync(join(fixtures, 'app', 'Card.jsx'), join(dir, 'next', 'app', 'Card.jsx'));
 write('next/next.config.mjs', "import { withKbach } from '@kbach/react/next';\nexport default withKbach({});\n");
 write('next/postcss.config.mjs', "export default { plugins: { '@kbach/react/postcss': {} } };\n");
 write('next/app/globals.css', '/* kbach:start */\n/* kbach:end */\n');
-write('next/app/layout.jsx', "import './globals.css';\nexport default function RootLayout({ children }) {\n  return <html lang=\"en\"><body>{children}</body></html>;\n}\n");
+write('next/app/layout.jsx', "import './globals.css';\nimport { KbachThemeScript } from '@kbach/react';\nexport default function RootLayout({ children }) {\n  return <html lang=\"en\" suppressHydrationWarning><head><KbachThemeScript /></head><body>{children}</body></html>;\n}\n");
 write('next/app/page.jsx', "import { Card } from './Card.jsx';\nexport default function Page() {\n  return <main><Card active /><Card /></main>;\n}\n");
 
 // 3. the checks

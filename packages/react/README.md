@@ -294,6 +294,22 @@ covers `<html>`'s own attributes:
 <html lang="en" suppressHydrationWarning>
 ```
 
+**No flash on load.** A visitor who chose dark mode sees the dark page from
+the first paint, not the light one for a moment while the app loads. With
+Vite it's automatic: the plugin adds a small script to `index.html`'s
+`<head>` that applies the saved choice before anything draws (give it your
+`ThemeProvider`'s default with `kbach({ themeScript: { defaultMode: 'dark' } })`).
+With server rendering, Next.js or React Router, add one line to `<head>`:
+
+```tsx
+import { KbachThemeScript } from '@kbach/react';
+
+<html lang="en" suppressHydrationWarning>
+  <head>
+    <KbachThemeScript />
+  </head>
+```
+
 <details>
 <summary>Not using the static plugin, or need to set the strategy explicitly?</summary>
 

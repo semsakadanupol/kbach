@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { buildSync } from 'esbuild';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadConfigFile, rootsDependingOn } from './kbachConfigLoader';
@@ -74,5 +76,42 @@ describe('loadConfigFile', () => {
     writeFileSync(join(dir, 'kbach.config.js'), "const { brand } = await import('./tokens.js');\nexport default { extend: { colors: { brand } } };", 'utf-8');
     const config = await loadConfigFile(dir);
     expect(config?.extend?.colors).toEqual({ brand: '#abcdef' });
+  });
+
+  // Regression (2026-11-29): Node 22+ require()s an `export default` config into the ESM cache,
+  // which evicting require.cache never reaches, so a saved edit kept the first version until VS
+  // Code restarted. Both with "type": "module" and (create-next-app's default) without one.
+  // Real Node, not vitest: vitest's module runner ignores import()'s `?t=` cache-buster, which a
+  // real Node (VS Code's) honors, so the loader is bundled as the extension is and run in a child.
+  it.each([
+    ['without a "type"', { name: 'app' }],
+    ['with "type": "module"', { name: 'app', type: 'module' }],
+  ])('reads an edited `export default` kbach.config.js fresh, %s (real Node)', (_label, pkg) => {
+    const loader = join(dir, 'loader.cjs');
+    buildSync({ entryPoints: [join(__dirname, 'kbachConfigLoader.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: loader, logLevel: 'silent' });
+    const project = join(dir, 'project');
+    mkdirSync(project);
+    writeFileSync(join(project, 'package.json'), JSON.stringify(pkg), 'utf-8');
+    const script = join(dir, 'run.cjs');
+    writeFileSync(
+      script,
+      [
+        "const { writeFileSync } = require('fs');",
+        "const { join } = require('path');",
+        'const [loader, root] = process.argv.slice(2);',
+        'const { loadConfigFile } = require(loader);',
+        "const write = (brand) => writeFileSync(join(root, 'kbach.config.js'), `export default { extend: { colors: { brand: '${brand}' } } };`);",
+        '(async () => {',
+        "  write('#111111');",
+        '  const first = (await loadConfigFile(root)).extend.colors.brand;',
+        "  write('#222222');",
+        '  const second = (await loadConfigFile(root)).extend.colors.brand;',
+        '  console.log(JSON.stringify({ first, second }));',
+        '})();',
+      ].join('\n'),
+      'utf-8',
+    );
+    const out = execFileSync(process.execPath, [script, loader, project], { encoding: 'utf-8' });
+    expect(JSON.parse(out.trim().split('\n').pop()!)).toEqual({ first: '#111111', second: '#222222' });
   });
 });

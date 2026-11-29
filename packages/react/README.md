@@ -283,6 +283,17 @@ Works anywhere in the tree, no provider required. `<ThemeProvider
 defaultMode="dark">` is optional, only for seeding a startup default.
 Outside React, use `getGlobalDarkMode()`/`toggleGlobalDarkMode()` directly.
 
+**Next.js (or any server rendering):** add `suppressHydrationWarning` to
+`<html>`. With `'attribute'` or `'class'`, Kbach sets `data-theme`/`dark` on
+`<html>` in the browser before React hydrates, so that element differs from
+the server's HTML on purpose, and without it React reports *"A tree hydrated
+but some attributes of the server rendered HTML didn't match"*. It only
+covers `<html>`'s own attributes:
+
+```tsx
+<html lang="en" suppressHydrationWarning>
+```
+
 <details>
 <summary>Not using the static plugin, or need to set the strategy explicitly?</summary>
 

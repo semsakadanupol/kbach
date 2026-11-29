@@ -5,34 +5,38 @@
  * comes from the PostCSS plugin (`@kbach/react/postcss`); without groups you don't need this.
  *
  *   // next.config.ts
+ *   import type { NextConfig } from 'next';
  *   import { withKbach } from '@kbach/react/next';
- *   export default withKbach({ … your config … });
+ *   const nextConfig: NextConfig = { … your config … };
+ *   export default withKbach(nextConfig);
  */
 
 const LOADER = '@kbach/react/loader';
 const SOURCE = '*.{js,jsx,ts,tsx,mjs,mts}';
 
 // Loose on purpose: Next's own types would make next a dependency of every @kbach/react user.
-type Config = Record<string, unknown> & {
-  turbopack?: { rules?: Record<string, unknown> } & Record<string, unknown>;
-  webpack?: (config: WebpackConfig, context: unknown) => WebpackConfig;
-};
+// The parameter takes ANY object (`T extends object`), not `Record<string, unknown>`: Next's
+// `NextConfig` is an interface, which has no index signature, so through 1.1.1-beta.2 a typed
+// `withKbach(nextConfig)` in next.config.ts failed `next build`'s type check (TS2345).
 type WebpackConfig = { module?: { rules?: unknown[] } } & Record<string, unknown>;
+type WebpackFn = (config: WebpackConfig, context: unknown) => WebpackConfig;
+type Readable = { turbopack?: { rules?: Record<string, unknown> } & Record<string, unknown>; webpack?: WebpackFn | null };
 
 /** The config with Kbach's loader added: your own Turbopack rules and webpack function kept. */
-export type WithKbach<T> = Omit<T, 'turbopack' | 'webpack'> & {
-  turbopack: NonNullable<Config['turbopack']> & { rules: Record<string, unknown> };
-  webpack: NonNullable<Config['webpack']>;
+export type WithKbach<T> = T & {
+  turbopack: { rules: Record<string, unknown> } & Record<string, unknown>;
+  webpack: WebpackFn;
 };
 
-export function withKbach<T extends Config>(nextConfig: T = {} as T): WithKbach<T> {
-  const userWebpack = nextConfig.webpack;
+export function withKbach<T extends object = {}>(nextConfig: T = {} as T): WithKbach<T> {
+  const own = nextConfig as T & Readable;
+  const userWebpack = own.webpack;
   return {
     ...nextConfig,
     turbopack: {
-      ...nextConfig.turbopack,
+      ...own.turbopack,
       rules: {
-        ...nextConfig.turbopack?.rules,
+        ...own.turbopack?.rules,
         // your own files only ('foreign' is node_modules), kept as the kind of file they are
         [SOURCE]: { condition: { not: 'foreign' }, loaders: [LOADER] },
       },
@@ -43,5 +47,5 @@ export function withKbach<T extends Config>(nextConfig: T = {} as T): WithKbach<
       next.module.rules = [...(next.module.rules ?? []), { test: /\.(?:[cm]?[jt]sx?)$/, exclude: /node_modules/, enforce: 'pre', use: LOADER }];
       return next;
     },
-  };
+  } as WithKbach<T>;
 }

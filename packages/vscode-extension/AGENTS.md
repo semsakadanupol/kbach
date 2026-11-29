@@ -64,9 +64,9 @@ worth including at all.
 | Color-shade completion (`bg-`, `text-`, `border-`, ...) | The resolved document's own EFFECTIVE theme (§6) — the real palette plus any `kbach.config.js` customization, not just the static default | `KbachCompletionProvider`, when the text before the cursor ends in a known color prefix |
 | Inline diagnostics: unknown class, with a typo suggestion when one exists | An empty `rules` array from `generate_css()` means genuinely unknown | `runDiagnostics()` |
 | Inline diagnostics: parses fine but applies NO style on React Native (`group-*`, `peer-*`, `has-[…]`, container queries, grid, pseudo-elements) | `nativeUnsupported.ts`, gated to React-Native-flavored workspaces only (§7) | `runDiagnostics()` |
-| Inline diagnostics: two classes in one class string that set the same CSS (`p-4 … p-6`, `flex grid`), or one class written twice (0.2.0, §4) | `conflicts.ts` on `generate_css()`'s rules | `runDiagnostics()` |
+| Inline diagnostics: two classes in one class string that set the same CSS (`p-4 … p-6`, `flex grid`), or one class written twice (0.1.5, §4) | `conflicts.ts` on `generate_css()`'s rules | `runDiagnostics()` |
 | One-click quick fix for a typo diagnostic, and "Remove X" for a conflict | The diagnostic's own carried suggestion (`diagnostic.code`); `classActions.ts`'s `removeClassAt` | `KbachCodeActionProvider` |
-| Refactors at the cursor: group the classes sharing a variant (`hover:a hover:b` → `hover:(a b)`), ungroup one level (0.2.0, §4) | `classActions.ts` | `KbachCodeActionProvider` (`RefactorRewrite`) |
+| Refactors at the cursor: group the classes sharing a variant (`hover:a hover:b` → `hover:(a b)`), ungroup one level (0.1.5, §4) | `classActions.ts` | `KbachCodeActionProvider` (`RefactorRewrite`) |
 | Native color picker wheel — ARBITRARY color values only (`bg-[#fff]`), never a named shade (§5) | `generate_css()` + `parseColorFromText` | `KbachColorProvider` |
 
 Hover and diagnostics are never wrong in the sense of disagreeing with
@@ -173,7 +173,7 @@ one's rules wholesale.
 
 ---
 
-### Variant groups (0.2.0)
+### Variant groups (0.1.5)
 
 `className="p-4 hover:(bg-blue-7 shadow-lg)"`: `scanClassTokens` reads each
 class in a group as its full class (`hover:bg-blue-7`, through
@@ -196,7 +196,7 @@ actions at the cursor, inside any class string `scanClassStrings` finds):
   reverse of grouping.
 `classActions.test.ts` checks each edit keeps the expanded classes the same.
 
-### Compose names (0.2.0)
+### Compose names (0.1.5)
 
 A project's `compose` (kbach.config.js, root AGENTS.md §8.3) reaches the theme
 through `kbachConfigResolve.ts`, so a name is a known class (the engine gives
@@ -208,7 +208,7 @@ declarations, since a name's `:hover`/`.dark`/`@media` selectors are the
 point; and an unknown token gets a compose name as its typo suggestion
 (`suggestCorrection`'s `extra`, variants kept: `md:crad` → `md:card`).
 
-### Conflicts (0.2.0)
+### Conflicts (0.1.5)
 
 `runDiagnostics` checks each class string on its own (`findConflicts`,
 `conflicts.ts`): two known classes conflict when the engine's rules for them
@@ -290,7 +290,7 @@ built-in default palette — `resolveEffectiveThemeJson` (`extension.ts`)
    keyframes only reach hovers and diagnostics with core-engine
    1.0.0-beta.22 or later. The packaged extension always carries the engine
    `scripts/copy-engine.mjs` copies from `packages/core-engine/dist-node`
-   at build time (0.2.0 ships with core-engine 1.1.1-beta.1). The
+   at build time (0.1.5 ships with core-engine 1.1.1-beta.1; the 0.1.5 built for core-engine 1.0.0 was never uploaded, so the number was reused). The
    `@kbach/core-engine` devDependency pin only decides what the tests run
    against: keep it equal to the workspace version so it links to
    `packages/core-engine`. A pin that doesn't match installs a separate
@@ -304,6 +304,17 @@ unlike the one-shot build tool this was ported from (a fresh process
 every run), this extension's host process stays alive for the whole
 editor session, so a stale cached copy of a since-edited config file
 would otherwise serve its OLD contents forever.
+
+**A `kbach.config.js` that is an ES module always goes through `import()`**
+(`isEsmProject` / `looksLikeEsModule`): one in a `"type": "module"`
+project, and one written with `export`/`import` in a project without a
+`"type"` (Next.js's default). Node 22+ `require()`s either fine, but into
+the ESM cache, which evicting `require.cache` never reaches, so before
+0.1.5 a saved edit to such a config was ignored until VS Code restarted.
+`kbachConfigLoader.test.ts` checks it in a real Node child process (the
+loader bundled with esbuild, as the extension is), since vitest's module
+runner ignores `import()`'s `?t=` cache-buster. `@kbach/react`'s loader had
+the same bug (react AGENTS.md §7).
 
 `require()` reloads also evict every project-local file the config
 `require()`d on its previous load (`./tokens.js`, `./colors.json` —

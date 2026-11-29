@@ -93,7 +93,12 @@ module.exports = withKbach({ /* your config */ });
 `withKbach` adds `@kbach/react/loader` (`src/loader.ts`) for Turbopack
 (`turbopack.rules`, `{ not: 'foreign' }`, no `as`: the file stays TSX) and
 for webpack (an `enforce: 'pre'` rule), keeping your own rules and webpack
-function. Without groups you don't need it. The PostCSS plugin reads groups
+function. It takes any object (`T extends object`), so a typed `next.config.ts`
+(`const nextConfig: NextConfig = …; export default withKbach(nextConfig)`)
+type-checks: through 1.1.1-beta.2 (fixed in 1.1.1-beta.3) the parameter was `Record<string, unknown>`,
+which Next's `NextConfig` interface isn't, and `next build` failed with TS2345.
+`src/next.types.test.ts` is checked against Next's real types by the
+package's lint (`next` is a devDependency for it). Without groups you don't need it. The PostCSS plugin reads groups
 on its own (the scanner expands them).
 
 **Compose** (`kbach.config.js` top-level `compose: { btn: 'px-4 py-2' }`,
@@ -188,6 +193,14 @@ defaultMode="dark">` only seeds a startup default. Outside React:
 
 Pure-runtime (`kb()`-only, no build step): call `applyKbachConfig({
 darkMode: 'attribute' })` yourself once before first render.
+
+**Server rendering (Next.js):** with `'attribute'`/`'class'` the store writes
+`data-theme`/`dark` onto `<html>` in the browser before React hydrates
+(darkModeStore.ts), so `<html>` needs `suppressHydrationWarning` or React
+logs a hydration mismatch for its `className`/`data-theme` (seen in a
+create-next-app project, 2026-11-29). It only silences `<html>`'s own
+attributes. There is no pre-paint script, so a dark-mode visitor can see
+the light theme for a moment before hydration.
 
 ## 5. Plugin options (`KbachPluginOptions`)
 

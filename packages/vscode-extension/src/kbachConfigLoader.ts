@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, normalize, relative, isAbsolute, sep } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -137,10 +137,34 @@ export async function loadConfigFile(root: string): Promise<KbachConfig | undefi
     configDependencies.delete(pathKey(root));
     return undefined;
   }
+  // An ES module goes through the cache-busted import() straight away: one written with
+  // import/export, or any .js in a "type": "module" project. Node 22+ can require() it, but into
+  // the ESM cache, which the require.cache eviction above never reaches, so a saved edit was
+  // ignored until VS Code restarted (2026-11-29; @kbach/react's loader had the same bug).
+  if (isEsmProject(root) || looksLikeEsModule(jsPath)) return importConfigModule(root, jsPath);
   try {
     return requireConfigModule(root, jsPath);
   } catch (err) {
     if (!isEsmRequireFailure(err)) throw err;
     return importConfigModule(root, jsPath);
+  }
+}
+
+/** Whether `root`'s package.json says `.js` files are ES modules. */
+function isEsmProject(root: string): boolean {
+  try {
+    return (JSON.parse(readFileSync(join(root, 'package.json'), 'utf-8')) as { type?: string }).type === 'module';
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a `.js` file is written as an ES module: a top-level `export` or `import` statement, comments aside. */
+function looksLikeEsModule(path: string): boolean {
+  try {
+    const code = readFileSync(path, 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    return /^\s*(?:export\s|import\s*[\w{*'"])/m.test(code);
+  } catch {
+    return false;
   }
 }

@@ -64,23 +64,33 @@ Finish and verify the actual code/doc change first (edit, test, rebuild)
 so there's something concrete to confirm — then stop and ask, rather than
 committing/publishing and reporting it as already done.
 
-## Every publish tags both `beta` and `latest`
+## Betas until the user says "release"
 
-`beta` and `latest` are kept in sync — every `npm publish` (once the user
-has confirmed it, per the rule above) sets **both** tags to the version
-just published, for every package being published in that round:
+The user's rule (2026-12-01): every addition or fix ships as a **beta**,
+and a **stable** release happens only when the user says to release it. A
+plain "publish" means a beta.
 
-```sh
-npm publish --tag beta
-npm dist-tag add <package>@<version> latest
-```
+- **Beta:** `npm publish --tag beta`, nothing else. `latest` is never moved
+  for a beta. Beta numbers have no limit: `1.1.N-beta.0`, `beta.1` …
+  `beta.99` and on. The first beta of a new line puts `@kbach/core-engine`,
+  `@kbach/react`, `@kbach/react-native` and `@kbach/browser` on the same
+  version; after that, a fix beta bumps only the packages that changed.
+- **Stable (only when the user says to release):** only the last number
+  goes up, by one: `1.1.1`, then `1.1.2` … up to `1.1.9` at most. Don't bump
+  the minor or the major yourself; after `1.1.9`, ask. Tag both, for each
+  package published in that round:
 
-Do this for whichever of `@kbach/core-engine` / `@kbach/react` /
-`@kbach/react-native` / `@kbach/browser` actually got published — not the other two just
-because they happen to already be tagged `latest` from a prior release; a
-package that wasn't republished keeps its existing `latest` exactly as it
-was. `beta` still means "actively worked on" in spirit — it just no
-longer trails `latest` by design the way it did through 2026-09 (`latest`
-frozen on the pre-rewrite `1.0.0-beta.2`/`0.6.51`/`1.0.0-beta.0` for
-months while `beta` moved on, which is what put the retired
-`@kbach/android` dependency on the npm page in the first place).
+  ```sh
+  npm publish --tag beta
+  npm dist-tag add <package>@<version> latest
+  ```
+
+  A package that wasn't republished keeps its existing `latest` as it was.
+  After a stable release, the docs site's beta notes come out and the docs
+  repo is pushed (it deploys only for a stable release).
+
+(Until 2026-12-01 this section said every publish tags both `beta` and
+`latest`. Through 2026-09, `latest` had been frozen on the pre-rewrite
+`1.0.0-beta.2`/`0.6.51`/`1.0.0-beta.0` for months while `beta` moved on,
+which is what put the retired `@kbach/android` dependency on the npm page.
+A stable release now moves `latest` deliberately, at the user's word.)

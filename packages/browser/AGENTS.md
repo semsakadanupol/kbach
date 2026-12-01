@@ -143,6 +143,13 @@ immediately.
   `@1.0.0-beta.1` or later. jsDelivr may keep serving beta.0 for a bare
   or `@beta` URL for a while after the release, so pin the version (or
   purge `https://purge.jsdelivr.net/npm/@kbach/browser@beta`).
+- **Nothing is styled inside a sandboxed iframe** (`sandbox="allow-scripts"`
+  without `allow-same-origin`, as embeds and the docs playground use), and
+  `window.Kbach` is undefined: you're on `1.1.1-beta.3` or earlier. There,
+  merely reading `window.localStorage` throws a SecurityError, and the
+  bundled darkModeStore read it outside its try, so the script threw as it
+  loaded. Fixed in `1.1.1-beta.4` (`@kbach/react` 1.1.1-beta.8's store:
+  `storage()` returns null instead; the theme choice then just isn't saved).
 - **Nothing is styled (any other case).** Check the network tab for the `.wasm` request. A
   404 means `kbach_core_engine_bg.wasm` isn't next to `kbach.js` (when
   self-hosting, copy both files, or set `data-wasm`). Opening the HTML as

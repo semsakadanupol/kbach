@@ -27,6 +27,30 @@ describe('darkModeStore', () => {
     document.documentElement.style.removeProperty('--kb-dark-mode');
   });
 
+  it('loads and works where merely reading window.localStorage throws (a sandboxed iframe)', async () => {
+    // Regression (found 2026-11-27, fixed 2026-12-01): in a frame sandboxed without
+    // allow-same-origin, the `localStorage` getter itself throws a SecurityError. storage() read it
+    // outside its try, so the module threw as it loaded: a @kbach/react app, and @kbach/browser
+    // (which bundles this store) in such an embed, styled nothing.
+    mockMatchMedia(false);
+    const real = Object.getOwnPropertyDescriptor(window, 'localStorage')!;
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The document is sandboxed and lacks the allow-same-origin flag.', 'SecurityError');
+      },
+    });
+    try {
+      const store = await freshStore();
+      expect(store.getGlobalThemeMode()).toBe('system');
+      // the toggle still works for the session, it just isn't saved
+      expect(() => store.setGlobalThemeMode('dark')).not.toThrow();
+      expect(store.getGlobalDarkMode()).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'localStorage', real);
+    }
+  });
+
   it('defaults to the system preference when nothing is persisted', async () => {
     mockMatchMedia(true);
     const { getGlobalDarkMode, getGlobalThemeMode } = await freshStore();

@@ -28,7 +28,15 @@ function systemPrefersDark(): boolean {
 // tests, and is equally correct in a real browser (where `window` and the
 // bare global refer to the exact same object anyway).
 function storage(): Storage | null {
-  return typeof window === 'undefined' ? null : window.localStorage;
+  if (typeof window === 'undefined') return null;
+  // In a frame sandboxed without allow-same-origin, merely READING window.localStorage throws a
+  // SecurityError. Outside a try that threw as the module loaded, so the whole app (and
+  // @kbach/browser, which bundles this store) styled nothing in such an embed (fixed 2026-12-01).
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 function readPersistedMode(): ThemeMode | null {

@@ -203,6 +203,14 @@ defaultMode="dark">` only seeds a startup default. Outside React:
 Pure-runtime (`kb()`-only, no build step): call `applyKbachConfig({
 darkMode: 'attribute' })` yourself once before first render.
 
+**Storage that throws:** darkModeStore reads `window.localStorage` inside a
+try (`storage()`), since in a frame sandboxed without allow-same-origin the
+getter itself throws a SecurityError. Until 1.1.1-beta.8 the read was outside
+it, so the module threw as it loaded and an app (or `@kbach/browser`, which
+bundles this store) in such an embed styled nothing. The choice then lives
+for the session only. `darkModeStore.test.ts` "loads and works where merely
+reading window.localStorage throws".
+
 **Server rendering (Next.js):** with `'attribute'`/`'class'` the store writes
 `data-theme`/`dark` onto `<html>` in the browser before React hydrates
 (darkModeStore.ts), so `<html>` needs `suppressHydrationWarning` or React

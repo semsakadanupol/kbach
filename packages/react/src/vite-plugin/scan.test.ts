@@ -2,6 +2,28 @@ import { describe, it, expect } from 'vitest';
 import { extractClassStrings, scanUsedTags } from './scan';
 
 describe('extractClassStrings', () => {
+  // What the docs teach for classes that change (kbach-docs: Dynamic classes and Common mistakes,
+  // "A class glued together from pieces", 2026-12-01). If one of these stops being found, those
+  // pages are wrong.
+  it('finds the dynamic-class patterns the docs teach, and not a glued-together name', () => {
+    const code = [
+      // a choice right in className
+      "<div className={status === 'error' ? 'bg-red-6' : 'bg-green-6'} />",
+      // a lookup table in backticks: any backtick string is read
+      'const BADGE = { info: `bg-sky-6`, warn: `bg-amber-6` };',
+      // clsx() in the table works too
+      "const SIZE = { sm: clsx('text-sm'), lg: clsx('text-lg') };",
+      // glued from pieces: never a whole class
+      "<p className={'text-' + tone + '-6'} />",
+      // a plain quoted string outside className, clsx() and backticks: not read
+      "const PLAIN = { info: 'bg-violet-6' };",
+    ].join('\n');
+    const found = extractClassStrings(code);
+    expect(found).toEqual(expect.arrayContaining(['bg-red-6', 'bg-green-6', 'bg-sky-6', 'bg-amber-6', 'text-sm', 'text-lg']));
+    expect(found.some((c) => /^text-\w+-6$/.test(c))).toBe(false);
+    expect(found).not.toContain('bg-violet-6');
+  });
+
   it('extracts a simple string className attribute', () => {
     const code = `<div className="bg-blue-6 p-4" />`;
     expect(extractClassStrings(code)).toEqual(expect.arrayContaining(['bg-blue-6', 'p-4']));

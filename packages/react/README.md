@@ -349,6 +349,19 @@ setTheme({
 ## Dynamic classes
 
 Classes that appear literally in your source are resolved at build time.
+The plugin reads your files as text and never runs them, so a class built
+from pieces (`'bg-' + color + '-6'`) is never found. Write each class whole:
+
+```tsx
+// a few choices: right in className (every quoted string there is read)
+<div className={color === 'red' ? 'bg-red-6' : 'bg-blue-6'} />
+
+// many choices: a lookup table in backticks (every backtick string in a file is read;
+// a plain 'quoted' string outside className / clsx() is not)
+const BG = { red: `bg-red-6`, blue: `bg-blue-6`, green: `bg-green-6` };
+<div className={BG[color]} />
+```
+
 For classes assembled from truly dynamic data, use `kb()` — this is the
 one thing in this package that genuinely calls into the WASM engine at
 runtime, so `await initKbach()` once at startup before the first `kb()`

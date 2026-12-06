@@ -3,6 +3,7 @@ import { join, normalize, relative, isAbsolute, sep } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import type { KbachConfig } from './kbachConfigResolve';
+import { evalWindowConfig, setsWindowConfig } from './htmlConfig';
 
 /**
  * Faithful port of `@kbach/react`'s own `loadConfigFile`
@@ -136,6 +137,13 @@ export async function loadConfigFile(root: string): Promise<KbachConfig | undefi
   if (!existsSync(jsPath)) {
     configDependencies.delete(pathKey(root));
     return undefined;
+  }
+  // A plain HTML project's config is a browser script (`window.kbachConfig = { … }`, which
+  // @kbach/browser reads): require() would fail on `window`, so it runs in a sandbox (htmlConfig.ts).
+  const jsCode = readFileSync(jsPath, 'utf-8');
+  if (setsWindowConfig(jsCode)) {
+    configDependencies.set(pathKey(root), { root, files: new Set([pathKey(jsPath)]) });
+    return evalWindowConfig(jsCode, jsPath);
   }
   // An ES module goes through the cache-busted import() straight away: one written with
   // import/export, or any .js in a "type": "module" project. Node 22+ can require() it, but into

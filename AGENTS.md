@@ -64,7 +64,7 @@ core** compiled to different targets, and two thin bindings on top:
 | `@kbach/react-native` | Android (JNI), Expo Web (WASM), Expo Go (JS fallback) | Class strings are resolved to a **style object at render time**. |
 | `@kbach/browser` | Plain HTML via a CDN `<script>` (no bundler, no React) | Class strings in the page are resolved **in the browser at load time** (WASM) and watched for changes. Bundles `@kbach/react`'s runtime from source — see [`packages/browser/AGENTS.md`](packages/browser/AGENTS.md). |
 | `@kbach/cli` | Node CLI | Not a runtime dependency — automates the setup below via codemods (`init`), read-only diagnostics (`doctor`), and writes Kbach's rules for AI assistants into a project's `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` (`ai`). |
-| `kbach-vscode` | VS Code extension | Not a runtime dependency — `className` completion/hover/diagnostics in the editor, validated against the real engine. |
+| `kbach-vscode` | VS Code extension | Not a runtime dependency — `className` (and, in an HTML page on `@kbach/browser`, `class`) completion/hover/diagnostics in the editor, validated against the real engine. |
 
 Both bindings read the same optional `kbach.config.js` and expose the same
 `useTheme()` / `useColors()` / dark-mode API.
@@ -109,8 +109,9 @@ behavior, failure modes — in
 
 ## 5. `kbach-vscode` (editor extension)
 
-VS Code `className` completion, hover (resolved CSS value + a color
-swatch), inline diagnostics (unknown class with a one-click typo
+VS Code `className` completion (and `class` in an HTML page that uses
+Kbach, since 0.1.6, with the page's own `window.kbachConfig`), hover
+(resolved CSS value + a color swatch), inline diagnostics (unknown class with a one-click typo
 quick-fix, plus a React-Native-only "parses but applies no style here"
 warning for `group-*`/`peer-*`/grid/pseudo-elements/etc.), and a native
 color picker for arbitrary color values — all validated against the real

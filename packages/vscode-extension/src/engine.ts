@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DEFAULT_THEME, WEB_DEFAULT_THEME, type EngineTheme } from './defaultTheme';
 import { findProjectRoot } from './projectRoot';
 import { loadConfigFile } from './kbachConfigLoader';
 import { resolveKbachConfig } from './kbachConfigResolve';
+import { htmlConfigSource, loadHtmlConfig } from './htmlConfig';
 
 /**
  * NOT `require('@kbach/core-engine/node')` — that resolves, inside this
@@ -44,7 +45,7 @@ const { generate_css, suggest_class } = require(existsSync(vendoredPath) ? vendo
 };
 
 export const DEFAULT_THEME_JSON = JSON.stringify(DEFAULT_THEME);
-const WEB_DEFAULT_THEME_JSON = JSON.stringify(WEB_DEFAULT_THEME);
+export const WEB_DEFAULT_THEME_JSON = JSON.stringify(WEB_DEFAULT_THEME);
 
 interface GenerateCssResult {
   className: string;
@@ -92,10 +93,14 @@ const themeJsonCache = new Map<string, Promise<string>>();
 /** Drops a cached theme for `root` — called when that project's `kbach.config.*` (or a file it loads, or its package.json) changes, so the next resolution re-reads it instead of serving a stale cached value indefinitely. */
 export function invalidateThemeJsonForRoot(root: string): void {
   themeJsonCache.delete(root);
+  themeJsonCache.delete(root + WEB_KEY);
 }
 
-async function loadThemeJson(root: string): Promise<string> {
-  const base = baseThemeForRoot(root);
+// The cache key of a root's theme as an HTML page sees it (on the web default, `web` below)
+const WEB_KEY = '|web';
+
+async function loadThemeJson(root: string, web: boolean): Promise<string> {
+  const base = web ? { theme: WEB_DEFAULT_THEME, json: WEB_DEFAULT_THEME_JSON } : baseThemeForRoot(root);
   const config = await loadConfigFile(root);
   return config ? JSON.stringify(resolveKbachConfig(config, base.theme)) : base.json;
 }
@@ -118,19 +123,46 @@ async function loadThemeJson(root: string): Promise<string> {
  * config isn't re-attempted (and re-reported) on every keystroke until
  * the next invalidation.
  */
-export function resolveThemeJsonForDir(startDir: string): Promise<string> {
+export function resolveThemeJsonForDir(startDir: string, options: { web?: boolean } = {}): Promise<string> {
+  const web = !!options.web;
   const root = findProjectRoot(startDir);
-  if (!root) return Promise.resolve(DEFAULT_THEME_JSON);
-  const cached = themeJsonCache.get(root);
+  if (!root) return Promise.resolve(web ? WEB_DEFAULT_THEME_JSON : DEFAULT_THEME_JSON);
+  const key = web ? root + WEB_KEY : root;
+  const cached = themeJsonCache.get(key);
   if (cached !== undefined) return cached;
 
-  const pending = loadThemeJson(root);
-  themeJsonCache.set(root, pending);
+  const pending = loadThemeJson(root, web);
+  themeJsonCache.set(key, pending);
   pending.catch(() => {
     // Only if nothing invalidated (and re-started) this root in the meantime.
-    if (themeJsonCache.get(root) === pending) themeJsonCache.set(root, Promise.resolve(baseThemeForRoot(root).json));
+    if (themeJsonCache.get(key) === pending) themeJsonCache.set(key, Promise.resolve(web ? WEB_DEFAULT_THEME_JSON : baseThemeForRoot(root).json));
   });
   return pending;
+}
+
+/** Themes from an HTML page's own config, by what it was read from (the inline script's text, or the file and its mtime). */
+const htmlThemeCache = new Map<string, string>();
+
+/**
+ * The theme an HTML page (`@kbach/browser`) gets, found the way the page itself finds it
+ * (htmlConfig.ts): an inline `window.kbachConfig`, else the `kbach.config.js` a `<script src>`
+ * loads, else the project's own `kbach.config.*` as for any file, all on `@kbach/react`'s
+ * default theme (what the CDN script resolves against), never the native one.
+ *
+ * The page's own config is cached by its content (the script's text, the file's mtime), so a
+ * saved change is read on the next call with nothing to invalidate. Throws, like
+ * `resolveThemeJsonForDir`, when the config's script fails; the next call tries again.
+ */
+export async function resolveHtmlThemeJson(html: string, documentPath: string): Promise<string> {
+  const source = htmlConfigSource(html, documentPath);
+  if (!source) return resolveThemeJsonForDir(dirname(documentPath), { web: true });
+  const key = source.kind === 'inline' ? 'inline:' + source.code : 'file:' + source.path + ':' + source.mtimeMs;
+  const cached = htmlThemeCache.get(key);
+  if (cached !== undefined) return cached;
+  const json = JSON.stringify(resolveKbachConfig(loadHtmlConfig(source, documentPath), WEB_DEFAULT_THEME));
+  if (htmlThemeCache.size > 50) htmlThemeCache.clear();
+  htmlThemeCache.set(key, json);
+  return json;
 }
 
 /**

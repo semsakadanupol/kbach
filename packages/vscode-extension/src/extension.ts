@@ -1,20 +1,24 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { MODIFIERS, BASE_UTILITIES, COLOR_PREFIXES } from '@kbach/react/tools';
-import { isKnownToken, describeToken, suggestFromEngine, resolveThemeJsonForDir, invalidateThemeJsonForRoot, resolveToken, DEFAULT_THEME_JSON } from './engine';
+import { isKnownToken, describeToken, suggestFromEngine, resolveThemeJsonForDir, resolveHtmlThemeJson, invalidateThemeJsonForRoot, resolveToken, DEFAULT_THEME_JSON, WEB_DEFAULT_THEME_JSON } from './engine';
 import { rootsDependingOn } from './kbachConfigLoader';
-import { scanClassTokens, scanClassStrings, splitTokensWithOffsets, splitRespectingBrackets, writtenForm, type ClassString } from './scanTokens';
+import { scanClassTokens, scanClassStrings, splitTokensWithOffsets, splitRespectingBrackets, writtenForm, documentKind, type ClassString } from './scanTokens';
 import { findConflicts, conflictMessage } from './conflicts';
 import { groupVariantAt, ungroupAt, removeClassAt, type TextEdit } from './classActions';
-import { isInsideClassNameContext } from './completionContext';
+import { isInsideClassNameContext, isInsideHtmlClassContext } from './completionContext';
 import { suggestCorrection } from './suggestCorrection';
 import { parseColorFromText } from './colorValue';
 import { buildColorReplacement, isArbitraryColorToken } from './colorToken';
 import { isReactNativeProject, nativeUnsupportedReason } from './nativeUnsupported';
 import { findProjectRoot } from './projectRoot';
+import { pageLoadsKbach, projectHasKbach } from './htmlConfig';
+import { classesInCss, isUserStylesheet, pageCssClasses } from './userCss';
+import { readFileSync } from 'node:fs';
 import type { ColorEntry } from './defaultTheme';
 
-const LANGUAGES = ['javascript', 'javascriptreact', 'typescript', 'typescriptreact'];
+// `html`: a plain HTML page on @kbach/browser (2026-12-06; before, an .html file got nothing at all)
+const LANGUAGES = ['javascript', 'javascriptreact', 'typescript', 'typescriptreact', 'html'];
 
 // VS Code's default word pattern stops at `-`/`[`/`:`/`/`/`%`/`#` — none of
 // which are optional for a real Kbach token (`bg-blue-6`, `dark:`,
@@ -78,11 +82,27 @@ const warnedConfigRoots = new Set<string>();
  * re-attempted on every keystroke until it (or a file it loads) changes.
  */
 async function resolveEffectiveThemeJson(document: vscode.TextDocument): Promise<string> {
-  if (document.uri.scheme !== 'file') return DEFAULT_THEME_JSON;
+  const html = documentKind(document.languageId) === 'html';
+  if (document.uri.scheme !== 'file') return html ? WEB_DEFAULT_THEME_JSON : DEFAULT_THEME_JSON;
   const startDir = path.dirname(document.uri.fsPath);
   try {
+    if (html) {
+      const json = await resolveHtmlThemeJson(document.getText(), document.uri.fsPath);
+      warnedConfigRoots.delete('html:' + document.uri.fsPath); // working again: a later failure warns again
+      return json;
+    }
     return await resolveThemeJsonForDir(startDir);
   } catch (err) {
+    if (html) {
+      // the page's own window.kbachConfig failed to run: once per page until it works again
+      const key = 'html:' + document.uri.fsPath;
+      if (!warnedConfigRoots.has(key)) {
+        warnedConfigRoots.add(key);
+        const message = err instanceof Error ? err.message : String(err);
+        void vscode.window.showWarningMessage(`Kbach: couldn't read this page's window.kbachConfig — using the default theme instead. (${message})`);
+      }
+      return WEB_DEFAULT_THEME_JSON;
+    }
     const root = findProjectRoot(startDir);
     if (root && !warnedConfigRoots.has(root)) {
       warnedConfigRoots.add(root);
@@ -138,9 +158,11 @@ function buildStaticCompletionItems(themeJson: string): vscode.CompletionItem[] 
 
 class KbachCompletionProvider implements vscode.CompletionItemProvider {
   async provideCompletionItems(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.CompletionItem[]> {
+    if (!isKbachDocument(document)) return [];
     const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
     const textBeforeCursor = document.getText(new vscode.Range(new vscode.Position(0, 0), position));
-    if (!isInsideClassNameContext(textBeforeCursor)) return [];
+    const inClass = documentKind(document.languageId) === 'html' ? isInsideHtmlClassContext(textBeforeCursor) : isInsideClassNameContext(textBeforeCursor);
+    if (!inClass) return [];
 
     const themeJson = await resolveEffectiveThemeJson(document);
 
@@ -174,16 +196,20 @@ class KbachCompletionProvider implements vscode.CompletionItemProvider {
 
 class KbachHoverProvider implements vscode.HoverProvider {
   async provideHover(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.Hover | undefined> {
+    if (!isKbachDocument(document)) return undefined;
     // the class under the cursor as the scanner reads it: inside a variant group, with the group's
     // variants (`hover:(bg-blue-7)` hovers as hover:bg-blue-7); else the word there
     const offset = document.offsetAt(position);
-    const inClass = scanClassTokens(document.getText()).find((m) => offset >= m.start && offset <= m.end);
+    const inClass = scanClassTokens(document.getText(), documentKind(document.languageId)).find((m) => offset >= m.start && offset <= m.end);
     const range = inClass ? new vscode.Range(document.positionAt(inClass.start), document.positionAt(inClass.end)) : document.getWordRangeAtPosition(position, TOKEN_CHAR_RE);
     if (!range) return undefined;
     const token = inClass ? inClass.token : document.getText(range);
     const themeJson = await resolveEffectiveThemeJson(document);
     const description = describeToken(token, themeJson);
-    if (description === null) return undefined;
+    if (description === null) {
+      // not Kbach's, but the project's own CSS defines it: say so, rather than nothing
+      return ownCssClasses(document).has(token) ? new vscode.Hover(new vscode.MarkdownString(`\`.${token}\`: a class from your own CSS, not Kbach's`), range) : undefined;
+    }
 
     // a compose name (kbach.config.js): what it stands for, then its rules whole, since their
     // selectors (`:hover`, `.dark …`, `@media`) are the point
@@ -228,9 +254,10 @@ class KbachHoverProvider implements vscode.HoverProvider {
  */
 class KbachColorProvider implements vscode.DocumentColorProvider {
   async provideDocumentColors(document: vscode.TextDocument): Promise<vscode.ColorInformation[]> {
+    if (!isKbachDocument(document)) return [];
     const themeJson = await resolveEffectiveThemeJson(document);
     const results: vscode.ColorInformation[] = [];
-    for (const match of scanClassTokens(document.getText())) {
+    for (const match of scanClassTokens(document.getText(), documentKind(document.languageId))) {
       if (!isArbitraryColorToken(match.token)) continue;
       const description = describeToken(match.token, themeJson);
       if (description === null) continue;
@@ -262,7 +289,7 @@ class KbachColorProvider implements vscode.DocumentColorProvider {
     // the default label-over-`context.range` insertion) is what actually
     // targets THIS freshly-computed range instead of the stale one.
     const anchorOffset = context.document.offsetAt(context.range.start);
-    const liveMatch = scanClassTokens(context.document.getText()).find((m) => m.start === anchorOffset);
+    const liveMatch = scanClassTokens(context.document.getText(), documentKind(context.document.languageId)).find((m) => m.start === anchorOffset);
     const token = liveMatch ? liveMatch.token : context.document.getText(context.range);
     const range = liveMatch
       ? new vscode.Range(context.document.positionAt(liveMatch.start), context.document.positionAt(liveMatch.end))
@@ -282,7 +309,7 @@ const CONFLICT_CODE = 'kbach-conflict';
 
 /** The class string (scanTokens.ts) the offset is in, quotes excluded. */
 function classStringAt(document: vscode.TextDocument, offset: number): ClassString | undefined {
-  return scanClassStrings(document.getText()).find((s) => offset >= s.start && offset <= s.start + s.text.length);
+  return scanClassStrings(document.getText(), documentKind(document.languageId)).find((s) => offset >= s.start && offset <= s.start + s.text.length);
 }
 
 function editAction(document: vscode.TextDocument, s: ClassString, title: string, kind: vscode.CodeActionKind, edit: TextEdit): vscode.CodeAction {
@@ -301,6 +328,7 @@ function editAction(document: vscode.TextDocument, s: ClassString, title: string
  */
 class KbachCodeActionProvider implements vscode.CodeActionProvider {
   provideCodeActions(document: vscode.TextDocument, range: vscode.Range, context: vscode.CodeActionContext): vscode.CodeAction[] {
+    if (!isKbachDocument(document)) return [];
     const actions: vscode.CodeAction[] = [];
     const here = classStringAt(document, document.offsetAt(range.start));
     if (here) {
@@ -348,6 +376,29 @@ class KbachCodeActionProvider implements vscode.CodeActionProvider {
 // every debounced diagnostics pass, not just once.
 const reactNativeProjectCache = new Map<string, boolean>();
 
+// Per directory, like the cache above: whether an HTML page there sits in a project with Kbach.
+const kbachProjectCache = new Map<string, boolean>();
+
+/**
+ * Whether the extension has anything to do in this document. Always for JS/TS (as before); for an
+ * HTML page, only one styled by Kbach (htmlConfig.ts's `pageLoadsKbach`, or a project with a
+ * kbach.config.* or an @kbach/* dependency): the extension starts for every .html file, and on a
+ * page using other CSS every class would be flagged as unknown.
+ */
+function isKbachDocument(document: vscode.TextDocument): boolean {
+  if (documentKind(document.languageId) === 'js') return true;
+  if (pageLoadsKbach(document.getText())) return true;
+  if (document.uri.scheme !== 'file') return false;
+  const dir = path.dirname(document.uri.fsPath);
+  let cached = kbachProjectCache.get(dir);
+  if (cached === undefined) {
+    const root = findProjectRoot(dir);
+    cached = projectHasKbach(dir) || (!!root && projectHasKbach(root));
+    kbachProjectCache.set(dir, cached);
+  }
+  return cached;
+}
+
 function isReactNativeWorkspace(document: vscode.TextDocument): boolean {
   if (document.uri.scheme !== 'file') return false;
   // The FILE's own directory, not the VS Code workspace folder root — in
@@ -367,21 +418,29 @@ function isReactNativeWorkspace(document: vscode.TextDocument): boolean {
 
 async function runDiagnostics(document: vscode.TextDocument, collection: vscode.DiagnosticCollection): Promise<void> {
   if (!LANGUAGES.includes(document.languageId)) return;
+  if (!isKbachDocument(document)) {
+    collection.delete(document.uri); // (a page that stopped loading Kbach keeps no old warnings)
+    return;
+  }
   const versionAtStart = document.version;
   const diagnostics: vscode.Diagnostic[] = [];
-  const checkNativeSupport = isReactNativeWorkspace(document);
+  // (an HTML page is always web, whatever project it sits in)
+  const checkNativeSupport = documentKind(document.languageId) === 'js' && isReactNativeWorkspace(document);
   const themeJson = await resolveEffectiveThemeJson(document);
+  const ownClasses = ownCssClasses(document);
 
-  for (const classString of scanClassStrings(document.getText())) {
+  for (const classString of scanClassStrings(document.getText(), documentKind(document.languageId))) {
     const matches = splitTokensWithOffsets(classString.text, classString.start);
     const known: typeof matches = [];
     for (const match of matches) {
       const range = new vscode.Range(document.positionAt(match.start), document.positionAt(match.end));
 
       if (!isKnownToken(match.token, themeJson)) {
+        // a class the project's own CSS defines (`.card` in styles.css) isn't a mistake
+        if (ownClasses.has(match.token)) continue;
         // The engine's suggestion first (it knows Tailwind shades and the
         // project's own theme); the scraped word list is the fallback.
-        const suggestion = suggestFromEngine(match.token, themeJson) ?? suggestCorrection(match.token, Object.keys(composeOf(themeJson)));
+        const suggestion = suggestFromEngine(match.token, themeJson) ?? suggestCorrection(match.token, [...Object.keys(composeOf(themeJson)), ...ownClasses]);
         const tailwindShade = /-(?:50|[1-9]00|950)(?:\/|$)/.test(match.token);
         const message = suggestion
           ? `Unknown Kbach class "${match.token}" — did you mean "${suggestion}"?` +
@@ -443,6 +502,54 @@ async function runDiagnostics(document: vscode.TextDocument, collection: vscode.
   collection.set(document.uri, diagnostics);
 }
 
+/**
+ * The project's own stylesheets' classes (userCss.ts), by file: found when the extension starts
+ * and kept current by a watcher. A class one of them defines isn't flagged as unknown.
+ */
+const stylesheetClasses = new Map<string, Set<string>>();
+/** Their union per project root, built on demand; cleared whenever a stylesheet changes. */
+const rootCssClassCache = new Map<string, Set<string>>();
+
+function readStylesheet(fsPath: string): void {
+  rootCssClassCache.clear();
+  try {
+    stylesheetClasses.set(fsPath, classesInCss(readFileSync(fsPath, 'utf-8')));
+  } catch {
+    stylesheetClasses.delete(fsPath);
+  }
+}
+
+/** Build output and dependencies aren't the project's own CSS. */
+const NOT_OWN_CSS = '**/{node_modules,dist,build,out,.next,.nuxt,.svelte-kit,.git,coverage}/**';
+
+function isOwnStylesheet(fsPath: string): boolean {
+  return isUserStylesheet(fsPath) && !/[\\/](?:node_modules|dist|build|out|\.next|\.nuxt|\.svelte-kit|\.git|coverage)[\\/]/.test(fsPath);
+}
+
+/**
+ * The classes the document's own CSS defines: every stylesheet under its project root (the nearest
+ * package.json's folder, else its workspace folder, else its own folder), and for an HTML page its
+ * `<style>` blocks and the local stylesheets its `<link>`s load (outside the workspace too).
+ */
+function ownCssClasses(document: vscode.TextDocument): Set<string> {
+  if (document.uri.scheme !== 'file') return new Set();
+  const dir = path.dirname(document.uri.fsPath);
+  const root = findProjectRoot(dir) ?? vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath ?? dir;
+  let classes = rootCssClassCache.get(root);
+  if (!classes) {
+    classes = new Set();
+    for (const [file, set] of stylesheetClasses) {
+      const rel = path.relative(root, file);
+      if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) for (const c of set) classes.add(c);
+    }
+    rootCssClassCache.set(root, classes);
+  }
+  if (documentKind(document.languageId) !== 'html') return classes;
+  const page = pageCssClasses(document.getText(), document.uri.fsPath);
+  for (const c of classes) page.add(c);
+  return page;
+}
+
 const KBACH_CONFIG_BASENAMES = new Set(['kbach.config.js', 'kbach.config.cjs', 'kbach.config.mjs']);
 
 /**
@@ -465,8 +572,12 @@ function handleFileChanged(uri: vscode.Uri): boolean {
   if (fsPath.split(/[\\/]/).includes('node_modules')) return false;
   const base = path.basename(fsPath);
   const roots = new Set(rootsDependingOn(fsPath));
-  if (KBACH_CONFIG_BASENAMES.has(base)) roots.add(path.dirname(fsPath));
+  if (KBACH_CONFIG_BASENAMES.has(base)) {
+    roots.add(path.dirname(fsPath));
+    kbachProjectCache.clear();
+  }
   if (base === 'package.json') {
+    kbachProjectCache.clear();
     roots.add(path.dirname(fsPath));
     reactNativeProjectCache.clear();
   }
@@ -520,6 +631,29 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   rediagnoseAll();
+
+  // The project's own stylesheets: read once (then the checks run again with them), kept current below.
+  void vscode.workspace.findFiles('**/*.{css,scss,less}', NOT_OWN_CSS, 5000).then((uris) => {
+    for (const uri of uris) if (isOwnStylesheet(uri.fsPath)) readStylesheet(uri.fsPath);
+    rediagnoseAll();
+  });
+  const onStylesheetChanged = (uri: vscode.Uri, deleted = false) => {
+    if (uri.scheme !== 'file' || !isOwnStylesheet(uri.fsPath)) return;
+    if (deleted) {
+      stylesheetClasses.delete(uri.fsPath);
+      rootCssClassCache.clear();
+    } else {
+      readStylesheet(uri.fsPath);
+    }
+    rediagnoseAll();
+  };
+  const cssWatcher = vscode.workspace.createFileSystemWatcher('**/*.{css,scss,less}');
+  context.subscriptions.push(
+    cssWatcher,
+    cssWatcher.onDidCreate((uri) => onStylesheetChanged(uri)),
+    cssWatcher.onDidChange((uri) => onStylesheetChanged(uri)),
+    cssWatcher.onDidDelete((uri) => onStylesheetChanged(uri, true)),
+  );
 
   // Every JS-ish/JSON file, not just kbach.config.*: a config's own
   // require()d helper (`./tokens.js`) is just as much an input to its

@@ -1,7 +1,7 @@
 # `kbach-vscode` — reference for AI assistants
 
 The VS Code extension for [Kbach](https://github.com/semsakadanupol/kbach)
-— `className` autocomplete (with resolved-value docs), hover previews
+— `className` autocomplete (and `class` in a plain HTML page, §10) (with resolved-value docs), hover previews
 (resolved CSS value + a color swatch), inline diagnostics (unknown
 classes with a one-click quick fix, plus a React-Native-only warning for
 classes that parse but apply no style there), and a native color picker
@@ -290,7 +290,7 @@ built-in default palette — `resolveEffectiveThemeJson` (`extension.ts`)
    keyframes only reach hovers and diagnostics with core-engine
    1.0.0-beta.22 or later. The packaged extension always carries the engine
    `scripts/copy-engine.mjs` copies from `packages/core-engine/dist-node`
-   at build time (0.1.5 ships with core-engine 1.1.1-beta.2; the 0.1.5 built for core-engine 1.0.0 was never uploaded, so the number was reused). The
+   at build time (0.1.6 ships with core-engine 1.1.1; 0.1.5 with 1.1.1-beta.2; the 0.1.5 built for core-engine 1.0.0 was never uploaded, so the number was reused). The
    `@kbach/core-engine` devDependency pin only decides what the tests run
    against: keep it equal to the workspace version so it links to
    `packages/core-engine`. A pin that doesn't match installs a separate
@@ -432,6 +432,12 @@ nothing until reload.
 
 ## 9. Common failure modes
 
+- **An `.html` file gets nothing at all** — by design unless the page uses
+  Kbach (§10's gate): it must load `@kbach/browser` (or a `kbach.js`), set
+  `window.kbachConfig`, load a `kbach.config.js`, or sit in a project with
+  a `kbach.config.*` or an `@kbach/*` package. Anything older than 0.1.6
+  never handled `.html` at all.
+
 - **Nothing works at all after install — no completions, no hover, no
   diagnostics, no visible error** — almost certainly §1's gotcha: the
   vendored WASM files are missing from `dist/` (an `npm run build` that
@@ -465,3 +471,100 @@ nothing until reload.
 - **The color picker wheel doesn't open for a named shade (`bg-blue-6`)
   but does for an arbitrary value** — not a bug, §5's own deliberate
   design: named shades are picker-read-only on purpose.
+
+## 10. Plain HTML pages (0.1.6)
+
+Before 0.1.6 an `.html` file got nothing (the user, 2026-12-06: "one big
+problem with kbach IntelliSense: it doesn't work with plain html"):
+`LANGUAGES` and the activation events were JS/TS only, and the scanner
+only knew `className=`/`kb=`/`clsx(`. Now `html` is in both, and every
+provider asks `documentKind(languageId)` (`scanTokens.ts`) how to read the
+document.
+
+- **Reading a page** (`scanClassStrings(code, 'html')`): not the JS scanner,
+  whose string tracking an apostrophe in prose ("Don't") would derail. A
+  small tag walker (`readHtmlTag`) reads tags the way a browser tokenizes
+  them: every `class` attribute's value (any case, single/double/no
+  quotes, over several lines, a `>` inside it as in `[&>li]:mt-2`).
+  Skipped: comments, `<style>`/`<textarea>`/`<title>` content, other
+  attributes (`:class`, `[class.x]`, `data-class`), and a value with
+  template syntax (`{{`, `{%`, `${`, `<%`, `<?`), since an `.html` file
+  can be a Jinja/Django/Angular/Handlebars template. An inline JS
+  `<script>` (no `type`, or a JS one; not JSON/importmap) is read with the
+  JS scanner plus `classList.add/remove/replace` (every quoted argument)
+  and `toggle` (the first), which only HTML pages get: @kbach/browser
+  styles every class a page ends up with, while a React app's `classList`
+  is usually a plain CSS hook.
+- **Completion** (`isInsideHtmlClassContext`, completionContext.ts): the
+  cursor is in a `class` value still open in the last tag, or, inside an
+  open `<script>`, in a JS class context or a `classList.…('` call; never
+  inside `<!-- -->`.
+- **The theme** (`resolveHtmlThemeJson`, engine.ts, with htmlConfig.ts),
+  found the way the page finds it: an inline `<script>` setting
+  `window.kbachConfig`, else the local `kbach.config.js` a `<script src>`
+  loads (resolved next to the page; a leading `/` is tried there too, as
+  the site root is unknown), else the project's `kbach.config.*` as for
+  any file. Always over `WEB_DEFAULT_THEME` (`surface` included), what the
+  CDN script resolves against, never the native default. Such a config is
+  a browser script, not a module, so `evalWindowConfig` runs it with
+  `node:vm` in a sandbox whose `window`/`self`/`globalThis` is itself (1s
+  timeout); a config the script set before it went on to touch `document`
+  still counts. A page's own config is cached by content (the inline
+  text, or the file's path + mtime), so a saved change needs no
+  invalidation; a failure warns once per page until it works again.
+  `loadConfigFile` (kbachConfigLoader.ts) also runs a root
+  `kbach.config.js` that sets `window.kbachConfig` this way
+  (`setsWindowConfig`) instead of `require()`ing it into a "window is not
+  defined" warning.
+- **Only pages that use Kbach** (`isKbachDocument`, extension.ts): the
+  extension starts for EVERY `.html` file, so on a page styled by other
+  CSS (Bootstrap) every class would be flagged. An HTML document gets
+  completion, hover, colors, actions and diagnostics only when
+  `pageLoadsKbach` (it loads `@kbach/browser` or a `kbach.js`, sets
+  `window.kbachConfig`, or loads a `kbach.config.js`; comments aside) or
+  `projectHasKbach` (its directory or project root has a `kbach.config.*`
+  or an `@kbach/*` dependency; cached per directory, cleared when a
+  `package.json` or `kbach.config.*` changes). JS/TS files are unchanged.
+- **Never the React Native check**: a page is always web.
+
+`html.test.ts` covers the scanner, completion, the config sources, the
+root `window.kbachConfig` file and the gate. Verified on the built bundle
+too, with a stub `vscode` module driving the real `dist/extension.js` over
+a page with a `<script src="js/kbach.config.js">`: completion inside
+`class="…"` (none in prose), its `brand` color in completion and hover,
+`bg-surface` known, the Tailwind-shade/typo/conflict warnings including a
+`classList.add` typo; and nothing at all on a Bootstrap page.
+
+## 11. The project's own CSS (0.1.6)
+
+A class the project's own stylesheets define is never "Unknown Kbach
+class" (the user, 2026-12-06: "is it check .css before underline?
+sometimes users customize the css on their own"; before, `class="card
+p-4"` with `.card` in styles.css flagged `card`). `userCss.ts`'s
+`classesInCss` reads only selectors (the text before each `{`, at-rule
+preludes like `@media` skipped), with comments, strings and `url(…)`
+blanked first, so `width: 1.5rem` or `content: ".x"` never count;
+`.item.active` is two classes and `.md\:p-4` is `md:p-4`. CSS, SCSS and
+Less (indented `.sass` has no braces to read; a SCSS `&-suffix` can't be
+resolved).
+
+`extension.ts`: at activation `workspace.findFiles('**/*.{css,scss,less}')`
+minus `NOT_OWN_CSS` (node_modules, dist, build, out, .next, .nuxt,
+.svelte-kit, .git, coverage) fills `stylesheetClasses` per file, then
+diagnostics run again; a watcher keeps it current. CSS Modules
+(`*.module.css`) are left out: their classes are used as `styles.card`,
+so a string `"card"` there really is a mistake. `ownCssClasses(document)`
+is the union for the document's project root (nearest package.json's
+folder, else its workspace folder, else its own folder), cached per root
+until a stylesheet changes; for an HTML page, plus its `<style>` blocks
+and the LOCAL stylesheets its `<link rel="stylesheet">`s load (read each
+run, outside the workspace too). A CDN stylesheet isn't fetched.
+
+In `runDiagnostics` an unknown token that's an own class is skipped (and
+left out of the conflict check, having no Kbach rules); the hover of one
+says "a class from your own CSS, not Kbach's"; and own classes are typo
+candidates (`crad` → `card`, through `suggestCorrection`'s `extra`, after
+the engine's own suggestion). `userCss.test.ts` covers the reader and
+the page's styles; the stub-`vscode` run over the built bundle checked an
+HTML page (linked + inline CSS) and a React app (`src/styles.css` read,
+`Card.module.css` not).

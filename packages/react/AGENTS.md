@@ -313,6 +313,20 @@ engine's `suggest_class` (vite-plugin/wasmNode.ts
 color shades run 1–12, not 50–950.", `flexx` → "did you mean flex?".
 The suggestion is computed only for a class that is really unknown.
 
+Only a class written where a class is certain is checked: `className=`/
+`kb=` (a string or a `{…}` expression) and the arguments of `clsx(`/`cn(`/
+`classnames(`/`cx(`/`kb(` (scan.ts `extractClassCandidates`, its `checked`
+set). The scanner's catch-all over every other template literal still
+feeds the engine, so a class list kept in a variable gets its CSS, but a
+typo there isn't reported, the same trade kbach-vscode makes. Through
+1.1.2-beta.0 every word of those template literals was checked, so a
+sentence (`` `Read about ${title}` ``) or a CSS value
+(`` `-${h}px 0px 0px 0px` ``) printed a warning per word ("Read", "about",
+"0px", "co-worker." …) on every dev-server start (2026-12-17, a React
+Router portfolio). The `at file:line:column` now points at the class
+written whole, not the first place its letters appear (`in` used to point
+inside `Links`).
+
 ## 9. Common failure modes
 
 - **`p-(--gap)`, `bg-blue-6/(--o)`, `text-(length:--size)` (any class

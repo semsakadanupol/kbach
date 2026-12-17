@@ -10,7 +10,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { generateCssForToken, suggestClassForToken, type RuleEntry } from '../vite-plugin/wasmNode';
-import { extractClassStrings, scanUsedTags, scanDir } from '../vite-plugin/scan';
+import { extractClassCandidates, scanUsedTags, scanDir } from '../vite-plugin/scan';
 import { formatKbachCSS } from '../vite-plugin/format';
 import { scanProjectCssSelectors, warnIfUnknownClass } from '../vite-plugin/unknownClassWarnings';
 import type { ThemeConfig } from '../theme';
@@ -90,10 +90,12 @@ export function createKbachStaticCssEngine(options: KbachStaticCssEngineOptions)
 
   function processFile(filePath: string, code: string): void {
     const tokens = new Set<string>();
-    for (const tok of extractClassStrings(code)) {
+    const { tokens: candidates, checked } = extractClassCandidates(code);
+    for (const tok of candidates) {
       tokens.add(tok);
       const rules = resolveToken(tok);
-      if (process.env.NODE_ENV !== 'production') {
+      // only a class written where a class is certain (className=, clsx(…)): see extractClassCandidates
+      if (process.env.NODE_ENV !== 'production' && checked.has(tok)) {
         warnIfUnknownClass(tok, filePath, code, rules.length > 0, projectCssClasses, warnedTokens, (t) => suggestClassForToken(t, themeJson));
       }
     }

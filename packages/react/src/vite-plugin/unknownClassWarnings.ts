@@ -19,8 +19,19 @@ const CSS_FILE_RE = /\.(css|scss|sass|less)$/;
 // that jumps straight to the exact spot — no editor-launching machinery
 // needed on our side, just printing the location in this exact, widely
 // recognized shape. Ported from old-kbach/src/vite-plugin.ts's findLineCol.
+// The token written whole: a space, quote, backtick, `{`/`}`, `(`/`)` or a line edge on each side.
+// A plain indexOf found `p-4` inside `p-48`, or `in` inside `isRouteErrorResponse`.
+const CLASS_EDGE = /[\s"'`{}()]/;
+
 function findLineCol(code: string, needle: string): { line: number; column: number } | null {
-  const index = code.indexOf(needle);
+  let index = code.indexOf(needle);
+  while (index !== -1) {
+    const before = index === 0 ? ' ' : code[index - 1]!;
+    const after = index + needle.length >= code.length ? ' ' : code[index + needle.length]!;
+    if (CLASS_EDGE.test(before) && CLASS_EDGE.test(after)) break;
+    index = code.indexOf(needle, index + 1);
+  }
+  if (index === -1) index = code.indexOf(needle);
   if (index === -1) return null;
   let line = 1;
   let lastNewline = -1;

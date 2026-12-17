@@ -35,6 +35,12 @@ describe('warnIfUnknownClass', () => {
     expect(message).toContain('App.tsx:3:19');
   });
 
+  it('points at the class written whole, not at the same letters inside a longer word', () => {
+    const code = 'import { Links, Outlet } from "x";\n<div className="p-48 in" />';
+    warnIfUnknownClass('in', 'root.tsx', code, false, new Set(), new Set());
+    expect(warnSpy.mock.calls[0]![0] as string).toContain('root.tsx:2:22');
+  });
+
   it('falls back to the bare file path when the token is not found in the source', () => {
     warnIfUnknownClass('bg-blu-6', 'App.tsx', 'no matching token here', false, new Set(), new Set());
     const message = warnSpy.mock.calls[0]![0] as string;

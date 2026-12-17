@@ -229,6 +229,18 @@ export function scanUsedTags(code: string): Set<string> {
 
 /** Exported for tests only — internal to the plugin otherwise. */
 export function extractClassStrings(rawCode: string): string[] {
+  return extractClassCandidates(rawCode).tokens;
+}
+
+/**
+ * Every class candidate in the file (`tokens`, all of which get CSS), and the ones written where a
+ * class is certain (`checked`): `className=`/`kb=` and the `clsx(`/`cn(`/`kb(`… arguments. Only
+ * those are worth an "Unknown class" warning. Rule 4's catch-all reads every other template literal
+ * too, so a sentence (`Read about ${title}`) or a CSS value (`-${h}px 0px`) there gets candidates
+ * that are just words; generating nothing for them is harmless, warning about them was noise
+ * (2026-12-17, reported from a real React Router app: "Read", "about", "0px", "co-worker." …).
+ */
+export function extractClassCandidates(rawCode: string): { tokens: string[]; checked: Set<string> } {
   const code = stripComments(rawCode);
   const found = new Set<string>();
 
@@ -293,13 +305,14 @@ export function extractClassStrings(rawCode: string): string[] {
   // heading like `<h2>{\`kb() — runtime-assembled class strings\`}</h2>`
   // had every word split out as its own false-positive class candidate
   // ("runtime-assembled", "strings", …) with nothing to fix.
+  const checked = new Set(found);
   const templateRe = /`([^`]{1,2000})`/g;
   while ((m = templateRe.exec(code)) !== null) {
     if (isJsxExpressionChildTemplateLiteral(code, m.index, templateRe.lastIndex)) continue;
     pushTemplateLiteralBody(m[1]!, found);
   }
 
-  return [...found];
+  return { tokens: [...found], checked };
 }
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', '.next', '.output', '.git', '.svn', '.cache', 'coverage']);

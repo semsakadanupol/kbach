@@ -494,6 +494,48 @@ describe('kbach() plugin — unknown-class suggestions', () => {
     expect(about('flexx')).not.toContain('50–950');
     expect(about('zzqq-made-up')).toContain('Typo?');
   });
+
+  // Reported from a React Router app (2026-12-17): every word of a sentence kept in a template
+  // literal was warned about as an unknown class ("Read", "about", "co-worker.", "0px", …).
+  it('warns only for classes written where a class is certain, not for words in other template literals', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(
+      join(dir, 'src', 'words.ts'),
+      [
+        'export const read = (title: string) => `Read about ${title.replace(/^This/, "this")}`;',
+        'export const made = (tool: string) => `Made with ${tool} as my co-worker.`;',
+        'export const margin = (h: number) => ({ rootMargin: `-${h}px 0px 0px 0px` });',
+        'export const label = (name: string) => `${name}, home`;',
+        'export const base = `grid gap-4`;',
+      ].join('\n'),
+      'utf-8',
+    );
+    writeFileSync(
+      join(dir, 'src', 'App.tsx'),
+      'export const A = ({ on }: { on: boolean }) => <div className={`flex itms-center ${on ? "ring-2" : ""}`}><p className={clsx("p-4", on && "txet-sm")} /></div>;',
+      'utf-8',
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const plugin = kbach();
+    await (plugin.configResolved as (r: { root: string }) => Promise<void>)({ root: dir });
+    (plugin.buildStart as () => void)();
+
+    // eslint-disable-next-line no-control-regex
+    const warned = warn.mock.calls.map((c) => String(c[0]).replace(/\x1b\[[0-9;]*m/g, '')).filter((m) => m.includes('Unknown class'));
+    for (const word of ['Read', 'about', 'this', 'Made', 'with', 'as', 'my', 'co-worker.', '0px', 'home', 'home,']) {
+      expect(warned.find((m) => m.includes('Unknown class ' + word + ' '))).toBeUndefined();
+    }
+    expect(warned.find((m) => m.includes('Unknown class itms-center '))).toContain('App.tsx:1:');
+    expect(warned.find((m) => m.includes('Unknown class txet-sm '))).toBeDefined();
+    expect(warned).toHaveLength(2);
+
+    // a class kept in a plain template literal still gets its CSS
+    const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
+    expect(css).toContain('display: grid');
+    expect(css).toContain('.gap-4 {');
+  });
 });
 
 // Regression coverage: a breakpoint added in kbach.config.js

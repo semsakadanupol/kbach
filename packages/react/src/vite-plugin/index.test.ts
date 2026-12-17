@@ -714,3 +714,50 @@ describe('kbach() plugin — configureServer add/unlink handling', () => {
     expect(css).toContain('display: flex');
   });
 });
+
+// 2026-12-17: the dev server's watcher reports every file under the root. A production build
+// written while it ran (build/client/assets/three-….js) was scanned, and three.js's minified
+// "[\\[\\]\\.:\\/]" became two broken rules in a portfolio's kbach.css. The watcher and hot
+// update now read only what the initial scan does.
+describe('kbach() plugin — dev server reads only the scanned source folders', () => {
+  let dir: string;
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('ignores a build output and other folders the initial scan skips; still reads a new source file', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
+    mkdirSync(join(dir, 'src'));
+    mkdirSync(join(dir, 'build', 'client', 'assets'), { recursive: true });
+    writeFileSync(join(dir, 'src', 'App.tsx'), '<div className="flex" />', 'utf-8');
+    const bundle = join(dir, 'build', 'client', 'assets', 'three-abc.js');
+    // as the minifier wrote it in the real bundle: template literals, which the scanner reads whole
+    writeFileSync(bundle, 'Ya=`\\\\[\\\\]\\\\.:\\\\/`,Xa=RegExp(`[\\\\[\\\\]\\\\.:\\\\/]`,`g`),Za=`[^\\\\[\\\\]\\\\.:\\\\/]`,c=`p-8`;', 'utf-8');
+    const stray = join(dir, 'scratch.ts');
+    writeFileSync(stray, 'const x = "grid";', 'utf-8');
+
+    const plugin = kbach();
+    await (plugin.configResolved as (r: { root: string }) => Promise<void>)({ root: dir });
+    (plugin.buildStart as () => void)();
+    const handlers: Record<string, (file: string) => void> = {};
+    const fakeServer = { watcher: { on: (event: string, fn: (file: string) => void) => (handlers[event] = fn), emit: () => undefined } };
+    (plugin.configureServer as unknown as (s: typeof fakeServer) => void)(fakeServer);
+
+    vi.useFakeTimers();
+    handlers.add!(bundle.replace(/\\/g, '/'));
+    handlers.add!(stray);
+    await (plugin.handleHotUpdate as unknown as (ctx: { file: string; server: typeof fakeServer }) => Promise<void>)({ file: bundle, server: fakeServer });
+    const fresh = join(dir, 'src', 'New.tsx');
+    writeFileSync(fresh, '<p className="italic" />', 'utf-8');
+    handlers.add!(fresh.replace(/\\/g, '/'));
+    vi.advanceTimersByTime(CSS_SYNC_DEBOUNCE_MS);
+    vi.useRealTimers();
+
+    const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
+    expect(css).toContain('display: flex');
+    expect(css).toContain('font-style: italic'); // a new file in src/ is still read
+    expect(css).not.toMatch(/\.\\\[\\\\/); // no rule from the bundle's regex strings
+    expect(css).not.toContain('padding: 2rem'); // nor its p-8
+    expect(css).not.toContain('display: grid'); // nor a file outside the scanned folders
+  });
+});

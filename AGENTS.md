@@ -360,6 +360,16 @@ truth (`generate-palette.mjs`), not hand-maintained in either binding.
 
 ---
 
+### Arbitrary properties need a real property name
+
+`[mask-type:luminance]` (`parser.rs`): the name before the colon must be a
+CSS property name, plain or vendor-prefixed (`mask-type`, `-webkit-mask`: a
+letter first, then letters, digits and `-`) or custom (`--my_var`), checked by
+`is_css_property_name`. Before (through core-engine 1.1.1) any text there
+passed, so a regex string from a bundled library, three.js's
+`[\\[\\]\\.:\\/]`, became the rule `\\[\\]\\.: \\/` (2026-12-17; how it got
+scanned: react AGENTS.md §2).
+
 ## 8. How the engine is built
 
 `@kbach/core-engine` is a Rust crate. `npm run build` in that package

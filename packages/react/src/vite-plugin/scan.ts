@@ -6,7 +6,7 @@
 // surface: no styled() scanning (this project has no styled() HOC).
 
 import { readdirSync, readFileSync, statSync } from 'fs';
-import { join } from 'path';
+import { isAbsolute, join, relative, resolve } from 'path';
 import { expandGroups } from './wasmNode';
 
 /**
@@ -306,6 +306,26 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', '.next', '.ou
 const MAX_SCAN_DEPTH = 10;
 
 const DEFAULT_FILE_MATCH = /\.(tsx?|jsx?)$/;
+
+/**
+ * Whether `file` is one the initial scan (`scanDir` over each of `includeDirs`) reads: a source
+ * file under one of them, not in a skipped or dot folder. The dev server's watcher reports every
+ * file under the project root, and its handlers used to scan any changed .js/.ts outside
+ * node_modules: a production build written while it ran (`build/client/assets/three-….js`) was
+ * scanned, and three.js's minified `"[\\[\\]\\.:\\/]"` became two broken rules in kbach.css
+ * (2026-12-17). Now the watcher reads exactly what a fresh start does.
+ */
+export function isScannedSourceFile(root: string, includeDirs: readonly string[], file: string): boolean {
+  if (!DEFAULT_FILE_MATCH.test(file)) return false;
+  for (const dir of includeDirs) {
+    const rel = relative(resolve(root, dir), file);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) continue;
+    const parts = rel.split(/[\\/]/);
+    if (parts.length - 1 > MAX_SCAN_DEPTH + 1) continue;
+    if (parts.every((part) => !part.startsWith('.') && !SKIP_DIRS.has(part))) return true;
+  }
+  return false;
+}
 
 /**
  * Recursively walks `dir`, calling `onFile` for every entry matching

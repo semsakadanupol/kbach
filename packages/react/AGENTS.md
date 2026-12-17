@@ -118,7 +118,15 @@ real-build check.
    of a comparison (`lang === 'diff' && 'bg-green-6/10'` inside `clsx()`)
    is a tested value, not classes, and is skipped (scan.ts
    `pushClassLikeStrings`); before 1.0.0-beta.30 it was warned about as an
-   unknown class.
+   unknown class. The dev server's watcher (`add`/`unlink`,
+   `handleHotUpdate`) reads exactly the files that walk reads
+   (`isScannedSourceFile`, scan.ts: a source file under an `include` dir,
+   outside `SKIP_DIRS` and dot folders). Through 1.1.1 it read any changed
+   `.js`/`.ts` outside `node_modules`, so a production build written while
+   the dev server ran (`build/client/assets/three-….js`) was scanned, and
+   three.js's minified `` `[\\[\\]\\.:\\/]` `` became two broken rules in
+   a project's kbach.css (2026-12-17). A file outside every `include` dir
+   is no longer read on a hot update either, the same as on a fresh start.
 2. The engine parses each class → emits CSS rules (with the correct
    `@media` / selector wrappers for modifiers).
 3. Rules are written between the `/* kbach:start */` / `/* kbach:end */`

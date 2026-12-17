@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { extractClassStrings, scanUsedTags } from './scan';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { extractClassStrings, isScannedSourceFile, scanUsedTags } from './scan';
 
 describe('extractClassStrings', () => {
   // What the docs teach for classes that change (kbach-docs: Dynamic classes and Common mistakes,
@@ -237,5 +239,24 @@ describe('scanUsedTags', () => {
   it('ignores a tag mentioned only inside a comment', () => {
     const code = '// <video src="x.mp4" />\nfunction add(a, b) { return a + b; }';
     expect(scanUsedTags(code).size).toBe(0);
+  });
+});
+
+describe('isScannedSourceFile', () => {
+  const root = join(tmpdir(), 'project');
+  const at = (...parts: string[]) => join(root, ...parts);
+  it('a source file under an included folder', () => {
+    expect(isScannedSourceFile(root, ['src', 'app'], at('app', 'routes', 'home.tsx'))).toBe(true);
+    expect(isScannedSourceFile(root, ['src'], at('src', 'a.js').replace(/\\/g, '/'))).toBe(true);
+    expect(isScannedSourceFile(root, ['.'], at('main.ts'))).toBe(true);
+  });
+  it('not a build output, a dependency, a dot folder, another folder or another kind of file', () => {
+    expect(isScannedSourceFile(root, ['src', 'app'], at('build', 'client', 'assets', 'three-x.js'))).toBe(false);
+    expect(isScannedSourceFile(root, ['.'], at('build', 'client', 'assets', 'three-x.js'))).toBe(false);
+    expect(isScannedSourceFile(root, ['.'], at('node_modules', '.vite', 'deps', 'three.js'))).toBe(false);
+    expect(isScannedSourceFile(root, ['src'], at('src', 'dist', 'a.js'))).toBe(false);
+    expect(isScannedSourceFile(root, ['src'], at('src', '.cache', 'a.ts'))).toBe(false);
+    expect(isScannedSourceFile(root, ['src'], at('scripts', 'a.ts'))).toBe(false);
+    expect(isScannedSourceFile(root, ['src'], at('src', 'a.css'))).toBe(false);
   });
 });

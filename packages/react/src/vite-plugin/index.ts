@@ -6,6 +6,7 @@ import { pathToFileURL } from 'url';
 import { createRequire } from 'module';
 import type { Plugin } from 'vite';
 import { writeKbachToFile, KBACH_START, KBACH_END } from './format';
+import { isScannedSourceFile } from './scan';
 import { defaultTheme } from '../theme';
 import type { ThemeConfig } from '../theme';
 import { resolveKbachConfig } from '../config';
@@ -389,7 +390,8 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
           void reloadConfig(server);
           return;
         }
-        if (!/\.(tsx?|jsx?)$/.test(file)) return;
+        // only what the initial scan reads (not a build/ written while the server runs)
+        if (!isScannedSourceFile(root, includeDirs, file)) return;
         if (isUnlink) {
           engine.removeFile(file);
         } else {
@@ -426,7 +428,7 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
         await reloadConfig(server);
         return;
       }
-      if (!/\.(tsx?|jsx?)$/.test(file)) return;
+      if (!isScannedSourceFile(root, includeDirs, file)) return;
       try {
         engine.processFile(file, readSourceFile(file));
       } catch {

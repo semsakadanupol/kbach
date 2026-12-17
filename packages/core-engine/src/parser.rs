@@ -242,6 +242,20 @@ pub struct ParsedClass {
 /// generated CSS selector fragment, the exact same injection surface an
 /// arbitrary utility value has, so they reuse this same check rather than
 /// duplicating (or worse, skipping) it.
+/// Whether an arbitrary property's name (`mask-type` in `[mask-type:luminance]`) is a CSS
+/// property name: a plain or vendor-prefixed one (`mask-type`, `-webkit-mask`, a letter first,
+/// then letters, digits and `-`), or a custom property (`--my_var`). Anything else in that place
+/// isn't a property at all: a regex in a bundled library, `"[\\[\\]\\.:\\/]"` (three.js), was
+/// read as the property `\\[\\]\\.` and became a broken rule in kbach.css (2026-12-17).
+pub(crate) fn is_css_property_name(property: &str) -> bool {
+    if let Some(custom) = property.strip_prefix("--") {
+        return !custom.is_empty() && custom.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    }
+    let name = property.strip_prefix('-').unwrap_or(property);
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_alphabetic()) && chars.all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
 pub(crate) fn is_safe_arbitrary_value(value: &str) -> bool {
     !value.contains('{') && !value.contains('}') && !value.contains(';')
 }
@@ -446,7 +460,7 @@ pub fn parse_class(token: &str) -> ParsedClass {
     if base.len() >= 2 && base.starts_with('[') && base.ends_with(']') {
         let raw = &base[1..base.len() - 1];
         if let Some((property, value)) = raw.split_once(':') {
-            if !property.is_empty() && !value.is_empty() && is_safe_arbitrary_value(raw) {
+            if is_css_property_name(property) && !value.is_empty() && is_safe_arbitrary_value(raw) {
                 let value = normalize_math_whitespace(&expand_theme_functions(&value.replace('_', " ")));
                 return ParsedClass {
                     modifiers,
@@ -1024,6 +1038,27 @@ mod tests {
         assert_ne!(empty_prop.utility, ARBITRARY_PROPERTY_SENTINEL);
         let empty_value = parse_class("[mask-type:]");
         assert_ne!(empty_value.utility, ARBITRARY_PROPERTY_SENTINEL);
+    }
+
+    #[test]
+    fn rejects_an_arbitrary_property_whose_name_is_not_a_property() {
+        // three.js's PropertyBinding, bundled and minified: new RegExp("[\\[\\]\\.:\\/]")
+        // and "[^\\[\\]\\.:\\/]" reached the scanner as these two strings (2026-12-17)
+        for token in [r"[\\[\\]\\.:\\/]", r"[^\\[\\]\\.:\\/]", "[1px:2px]", "[a b:c]", "[--:x]", "[-:x]"] {
+            assert_ne!(parse_class(token).utility, ARBITRARY_PROPERTY_SENTINEL, "{token}");
+        }
+        // real ones still work: plain, vendor-prefixed, custom properties
+        for (token, value) in [
+            ("[mask-type:luminance]", "mask-type:luminance"),
+            ("[-webkit-mask:none]", "-webkit-mask:none"),
+            ("[--my_var:10px]", "--my_var:10px"),
+            ("[--brand-2:#fff]", "--brand-2:#fff"),
+            ("[MASK-TYPE:alpha]", "MASK-TYPE:alpha"),
+        ] {
+            let p = parse_class(token);
+            assert_eq!(p.utility, ARBITRARY_PROPERTY_SENTINEL, "{token}");
+            assert_eq!(p.value.as_deref(), Some(value));
+        }
     }
 
     #[test]

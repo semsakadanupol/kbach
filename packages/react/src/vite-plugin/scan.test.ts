@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { extractClassStrings, isScannedSourceFile, scanUsedTags } from './scan';
+import { extractClassCandidates, extractClassStrings, isScannedSourceFile, scanUsedTags } from './scan';
 
 describe('extractClassStrings', () => {
   // What the docs teach for classes that change (kbach-docs: Dynamic classes and Common mistakes,
@@ -206,6 +206,64 @@ describe('extractClassStrings', () => {
   it('still tokenizes a template literal inside className={...} (already covered by rule 2, harmless double-scan by rule 4)', () => {
     const code = '<div className={`p-4 ${isActive ? "bg-blue-6" : "bg-gray-9"}`} />';
     expect(extractClassStrings(code)).toEqual(expect.arrayContaining(['p-4', 'bg-blue-6', 'bg-gray-9']));
+  });
+});
+
+// What the scanner takes for a string, a comment or a regex (lexer.ts). Reported 2026-12-18 as
+// "Unknown class …" from a comment in kbach-docs' src/playground/react.ts; the same slip lost
+// real classes, which then had no CSS.
+describe('where strings, comments and regexes end', () => {
+  const checked = (code: string) => [...extractClassCandidates(code).checked];
+
+  it('a quote in a regex opens no string, so the comment after it is still a comment', () => {
+    const code = ['const re = /(["\'`])x/g;', '/** classes written as one className="p-9 …" value */', 'const el = <b className="p-1" />;'].join('\n');
+    expect(checked(code)).toEqual(['p-1']);
+    expect(checked('return /["]/.test(s); // className="p-9"\n<b className="p-1" />')).toEqual(['p-1']);
+  });
+
+  it('"//" and "/*" in a regex start no comment', () => {
+    expect(checked('const re = /https?:\\/\\//; const el = <b className="p-1" />;')).toEqual(['p-1']);
+    expect(checked('const re = /[/*]/; const el = <b className="p-1" />;')).toEqual(['p-1']);
+  });
+
+  it('a division or a closing tag is no regex', () => {
+    expect(checked('const a = b / c; /* className="p-9" */ const d = (e) / f; const el = <b className="p-1" />;')).toEqual(['p-1']);
+    expect(checked('<div></div>\n{/* className="p-9" */}\n<br />\n<img alt={x} /> // className="p-9"\n<b className="p-1" />')).toEqual(['p-1']);
+  });
+
+  it('an apostrophe in JSX text opens no string', () => {
+    expect(checked('<p>Don\'t</p>\n{/* className="p-9" */}\n<b className="p-1" />')).toEqual(['p-1']);
+  });
+
+  it('an address in JSX text starts no comment', () => {
+    expect(checked('<p>See https://kbach.example <b className="p-1">x</b></p>')).toEqual(['p-1']);
+  });
+
+  it('reads a className or kb value written over several lines', () => {
+    expect(checked('<div className="flex\n    p-1\n  " />')).toEqual(['flex', 'p-1']);
+    expect(checked("<div kb='flex\r\n  p-1' />")).toEqual(['flex', 'p-1']);
+  });
+
+  it('does not take code for such a value', () => {
+    const code = ["if (line.startsWith('className=\"')) {", '  return start;', '}', 'const el = <b className="p-1" />;'].join('\n');
+    expect(checked(code)).toEqual(['p-1']);
+  });
+
+  it('a lone backtick in a regex or a string does not turn later templates inside out', () => {
+    const found = extractClassStrings("const a = /`/; const b = '`' + \"`\";\nconst LIST = `p-1 flex`; const other = 1; const MORE = `p-2`;");
+    expect(found).toEqual(['p-1', 'flex', 'p-2']);
+  });
+
+  it('never takes text without a letter or a digit for a class', () => {
+    expect(checked('<b className="… · — + p-1 -mt-2" />')).toEqual(['p-1', '-mt-2']);
+  });
+
+  it('stays quick on a large file with nothing closed', () => {
+    const start = Date.now();
+    extractClassStrings('className="\n'.repeat(3000));
+    extractClassStrings("= '\n".repeat(20000));
+    extractClassStrings('= /a '.repeat(20000));
+    expect(Date.now() - start).toBeLessThan(3000);
   });
 });
 

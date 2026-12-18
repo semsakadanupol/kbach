@@ -327,6 +327,19 @@ Router portfolio). The `at file:line:column` now points at the class
 written whole, not the first place its letters appear (`in` used to point
 inside `Links`).
 
+The scanner isn't a JS parser. Comments come out first, and
+vite-plugin/lexer.ts decides where a string, a regex literal and a `//`
+comment start and end, for it and for the variant-group rewrite
+(groups.ts). Through 1.1.2-beta.1 any quote opened a string that ran to
+the next one like it, so a quote in a regex (`` /["'`]/ ``) or an
+apostrophe in JSX text (`Don't`) turned the file inside out after it: a
+JSDoc's `className="…"` was reported as `Unknown class …` (2026-12-18).
+The same slip lost real classes, which then had no CSS in a static build:
+those after a regex holding `//` or `/*`, or after a bare `https://…` in
+JSX text on the same line. A `className="…"` string written over several
+lines wasn't read at all; it is now. A token without a letter or a digit
+is never a class.
+
 ## 9. Common failure modes
 
 - **`p-(--gap)`, `bg-blue-6/(--o)`, `text-(length:--size)` (any class

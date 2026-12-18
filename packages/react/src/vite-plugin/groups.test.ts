@@ -37,6 +37,11 @@ describe('rewriteVariantGroups', () => {
     expect(rewrite('no groups at all')).toBeNull();
   });
 
+  it('a quote or slashes in a regex before a group don’t hide it', () => {
+    expect(rewrite('const re = /["\'`]/;\nconst el = <b className="hover:(p-1 p-2)" />;')).toContain('className="hover:p-1 hover:p-2"');
+    expect(rewrite('const re = /https?:\\/\\//; const el = <b className="hover:(p-1 p-2)" />;')).toContain('className="hover:p-1 hover:p-2"');
+  });
+
   it('expandInText leaves outer whitespace and non-class text alone', () => {
     expect(expandInText('  hover:(a-1 b-2)  ', expandGroups)).toBe('  hover:a-1 hover:b-2  ');
     expect(expandInText('a\\nb hover:(c-1)', expandGroups)).toBe('a\\nb hover:(c-1)');

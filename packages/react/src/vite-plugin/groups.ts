@@ -12,6 +12,8 @@
  * Line breaks inside a rewritten string are kept (padded after it), so line numbers don't move.
  */
 
+import { isLineComment, regexEnd, stringEnd } from './lexer';
+
 /** A token a class could be: no quotes, braces, semicolons, angle brackets or question marks. */
 const CLASS_TOKEN = /^[^\s'"`{};<>?\\]+$/;
 
@@ -73,7 +75,7 @@ export function rewriteVariantGroups(code: string, expand: (classes: string) => 
   while (i < n) {
     const ch = code[i]!;
     const two = ch + (code[i + 1] ?? '');
-    if (two === '//') {
+    if (isLineComment(code, i)) {
       const end = code.indexOf('\n', i);
       const stop = end < 0 ? n : end;
       out += code.slice(i, stop);
@@ -87,22 +89,19 @@ export function rewriteVariantGroups(code: string, expand: (classes: string) => 
       i = stop;
       continue;
     }
-    if (ch === '"' || ch === "'") {
-      let j = i + 1;
-      while (j < n && code[j] !== ch && code[j] !== '\n') j += code[j] === '\\' ? 2 : 1;
-      // (a JSX attribute value may run over lines; a JS string can't, so a newline before the
-      // closing quote means this wasn't one: an apostrophe in JSX text, say)
-      if (code[j] === '\n' && ch === "'") {
-        out += ch;
-        i++;
-        continue;
-      }
-      if (code[j] === '\n') while (j < n && code[j] !== ch) j++;
-      const text = code.slice(i + 1, j);
+    const regex = ch === '/' ? regexEnd(code, i) : -1;
+    if (regex > 0) {
+      out += code.slice(i, regex);
+      i = regex;
+      continue;
+    }
+    const close = ch === '"' || ch === "'" ? stringEnd(code, i) : -1;
+    if (close > 0) {
+      const text = code.slice(i + 1, close);
       const next = expandInText(text, expand);
       if (next !== text) changed = true;
-      out += ch + next + (code[j] ?? '');
-      i = j + 1;
+      out += ch + next + ch;
+      i = close + 1;
       continue;
     }
     if (ch === '`') {

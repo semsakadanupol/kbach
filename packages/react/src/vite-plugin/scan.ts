@@ -7,6 +7,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { isAbsolute, join, relative, resolve } from 'path';
+import { isLineComment, regexEnd, stringEnd } from './lexer';
 import { expandGroups } from './wasmNode';
 
 /**
@@ -25,6 +26,8 @@ import { expandGroups } from './wasmNode';
  * expression isn't stripped — a rare case, and failing to strip it there
  * only risks under-stripping, never the false-positive class extraction
  * this function exists to prevent.
+ *
+ * Where a string or a regex literal ends is lexer.ts's business.
  */
 function stripComments(code: string): string {
   let out = '';
@@ -34,7 +37,7 @@ function stripComments(code: string): string {
   while (i < n) {
     const two = code[i]! + (code[i + 1] ?? '');
 
-    if (two === '//') {
+    if (isLineComment(code, i)) {
       i += 2;
       while (i < n && code[i] !== '\n') i++;
       continue;
@@ -47,16 +50,10 @@ function stripComments(code: string): string {
     }
 
     const ch = code[i]!;
-    if (ch === '"' || ch === "'") {
-      out += ch;
-      i++;
-      while (i < n && code[i] !== ch) {
-        if (code[i] === '\\') { out += code[i]! + (code[i + 1] ?? ''); i += 2; continue; }
-        out += code[i];
-        i++;
-      }
-      out += code[i] ?? '';
-      i++;
+    const end = ch === '/' ? regexEnd(code, i) : ch === '"' || ch === "'" ? stringEnd(code, i) + 1 : -1;
+    if (end > 0) {
+      out += pairedBackticks(code.slice(i, end));
+      i = end;
       continue;
     }
     if (ch === '`') {
@@ -91,6 +88,15 @@ function stripComments(code: string): string {
   return out;
 }
 
+/**
+ * A string or regex with its backticks blanked when there's an odd one out (`/["'`]/`): the
+ * catch-all for template literals pairs backticks from the top of the file, so a lone one made it
+ * read the code between the templates after it instead of the templates.
+ */
+function pairedBackticks(literal: string): string {
+  return literal.split('`').length % 2 === 0 ? literal.replace(/`/g, ' ') : literal;
+}
+
 function splitClassTokens(str: string): string[] {
   return str.split(/\s+/).filter(Boolean);
 }
@@ -101,8 +107,9 @@ function splitClassTokens(str: string): string[] {
 // ("nested-" from `` `nested-${size}` ``), or ternary/quote punctuation left
 // over from a mismatched/partially-resolved expression. Negative-value
 // utilities (`-mt-4`) legitimately start with "-", so only a TRAILING dash
-// is filtered.
-const NOT_A_CLASS_NAME_RE = /[${}]|-$|^[?:&|!"'=<>]+$/;
+// is filtered. Nor is anything without a letter or a digit: the "…" of
+// `className="…"` in an example.
+const NOT_A_CLASS_NAME_RE = /[${}]|-$|^[^\p{L}\p{N}]+$/u;
 
 /**
  * True if `token` contains a `(`/`)` that isn't nested inside a `[...]`
@@ -245,9 +252,15 @@ export function extractClassCandidates(rawCode: string): { tokens: string[]; che
   const found = new Set<string>();
 
   // 1. Simple string attrs: className="..." or kb="...".
-  const simpleRe = /(?:className|kb)=(["'])((?:(?!\1).)*)\1/g;
+  // A value may run over several lines. One that does and holds code isn't a
+  // value: the text `className="` in a string, paired with a later quote.
+  const simpleRe = /(?:className|kb)=(?:"([^"]{0,20000})"|'([^']{0,20000})')/g;
   let m: RegExpExecArray | null;
-  while ((m = simpleRe.exec(code)) !== null) pushTokens(m[2]!, found);
+  while ((m = simpleRe.exec(code)) !== null) {
+    const value = (m[1] ?? m[2])!;
+    if (value.includes('\n') && /[;{}]|=\s*$/.test(value)) simpleRe.lastIndex = m.index + m[0].indexOf('=') + 2;
+    else pushTokens(value, found);
+  }
 
   // 2. JSX expression block: className={...} — brace-tracking for nested {}.
   // `\b` anchors both patterns below to a whole identifier — without it,

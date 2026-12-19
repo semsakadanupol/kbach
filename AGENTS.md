@@ -381,6 +381,10 @@ produces:
   `import.meta.url`.
 - `wasm-pack build --target nodejs` → `dist-node/` — used by the build
   plugins (Vite/PostCSS) at compile time.
+- `scripts/finish-packages.mjs` then removes the `package.json`, README and
+  LICENSE wasm-pack writes into both (they named another package,
+  "kbach-core-engine 0.0.0", inside ours). `dist-node/` keeps a
+  `package.json` of only `"type": "commonjs"`: the package is ESM.
 - `build:android` (cargo-ndk) → `libkbach_core_engine.so` for `arm64-v8a`
   and `x86_64`, copied into
   `packages/react-native/android/src/main/jniLibs/`. **These are prebuilt
@@ -396,7 +400,9 @@ produces:
   core-engine beta.20 to beta.23.
 - **After publishing, test what npm actually serves:** `npm run test:live`
   (`scripts/live-test/run.mjs`; `-- --tag latest` or a version, `-- --keep`
-  to keep the project). It installs the published `@kbach/*` (tag `beta` by
+  to keep the project). `-- --local`, for BEFORE a publish, packs this
+  workspace's built packages instead and skips the CDN check; it also loads
+  each React Native web entry (`rn-web-check.cjs`). It installs the published `@kbach/*` (tag `beta` by
   default) into a fresh temp folder, never this workspace, and checks variant
   groups and `compose` through the CDN (jsDelivr, in jsdom with the real
   network), a Vite build, a Next.js 16 build with Turbopack and with webpack,
@@ -470,7 +476,10 @@ No deprecated properties either: `sr-only` hides with
 Kbach is independent and not endorsed by them. Public text says
 "Tailwind CSS-compatible class names", never "Tailwind parity" or anything
 implying affiliation, and every README carries the non-affiliation line.
-Default theme values derived from Tailwind (MIT) require its notice:
+Default theme values derived from Tailwind (MIT) require its notice, and so
+do the Rust libraries compiled into the `.wasm` and `.so` files (their part
+of the file is written by `packages/core-engine/scripts/generate-rust-notices.mjs`:
+run it after changing a Rust dependency).
 `THIRD_PARTY_NOTICES.md` at the repo root is the single source, copied into
 each package that ships the engine (`core-engine`, `react`,
 `react-native`, `browser`, `vscode-extension`) by

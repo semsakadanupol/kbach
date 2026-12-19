@@ -6,7 +6,8 @@
 // changed classes all get styled.
 //
 // Runs twice: once from the README's short CDN URL
-// (https://cdn.jsdelivr.net/npm/@kbach/browser) and once self-hosted
+// (https://cdn.jsdelivr.net/npm/@kbach/browser), minified as jsDelivr serves
+// it, and once as built, self-hosted
 // (/vendor/kbach.js). The fake fetch() serves the .wasm ONLY at the exact
 // URL each case should request, so a wrong lookup fails here instead of in
 // a user's browser. 1.0.0-beta.0 shipped with exactly that bug, because an
@@ -20,6 +21,7 @@
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { transformSync } from 'esbuild';
 import jsdom from 'jsdom';
 
 const { JSDOM, requestInterceptor } = jsdom;
@@ -27,16 +29,20 @@ const { JSDOM, requestInterceptor } = jsdom;
 const pkgDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { version } = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf-8'));
 const bundle = readFileSync(join(pkgDir, 'dist', 'kbach.js'));
+// what a page gets from jsDelivr's short URL: it minifies a default file that isn't minified
+const minified = Buffer.from(transformSync(bundle.toString('utf-8'), { minify: true }).code);
 const wasm = readFileSync(join(pkgDir, 'dist', 'kbach_core_engine_bg.wasm'));
 
 const cases = [
   {
     name: 'short CDN URL',
+    script: minified,
     scriptSrc: 'https://cdn.jsdelivr.net/npm/@kbach/browser',
     expectedWasm: `https://cdn.jsdelivr.net/npm/@kbach/browser@${version}/dist/kbach_core_engine_bg.wasm`,
   },
   {
     name: 'self-hosted',
+    script: bundle,
     scriptSrc: '/vendor/kbach.js',
     expectedWasm: 'http://127.0.0.1:5500/vendor/kbach_core_engine_bg.wasm',
   },
@@ -44,16 +50,16 @@ const cases = [
 
 // Serves the built bundle for the <script src> URL, and refuses every other
 // subresource so the check never touches the network.
-const serveBundleAt = (scriptUrl) =>
+const serveBundleAt = (scriptUrl, script) =>
   requestInterceptor((request) =>
     request.url === scriptUrl
-      ? new Response(bundle, { headers: { 'Content-Type': 'text/javascript' } })
+      ? new Response(script, { headers: { 'Content-Type': 'text/javascript' } })
       : new Response('Not found', { status: 404 }),
   );
 
 const failures = [];
 
-async function run({ name, scriptSrc, expectedWasm }) {
+async function run({ name, script, scriptSrc, expectedWasm }) {
   const check = (ok, message) => {
     if (!ok) failures.push(`[${name}] ${message}`);
   };
@@ -65,7 +71,7 @@ async function run({ name, scriptSrc, expectedWasm }) {
     {
       url: pageUrl,
       runScripts: 'dangerously',
-      resources: { interceptors: [serveBundleAt(new URL(scriptSrc, pageUrl).href)] },
+      resources: { interceptors: [serveBundleAt(new URL(scriptSrc, pageUrl).href, script)] },
       beforeParse(window) {
         window.Response = Response;
         window.fetch = async (url) => {

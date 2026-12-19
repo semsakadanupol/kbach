@@ -147,23 +147,12 @@ function isEsmRequireFailure(err: unknown): boolean {
 // a reload after an edit (see the plugin's config watcher) would
 // otherwise get the old contents back.
 async function importConfigModule(path: string): Promise<KbachConfig | undefined> {
-  const url = pathToFileURL(path).href;
-  let mod: { default?: KbachConfig };
-  try {
-    mod = (await nativeImport(url + '?t=' + Date.now())) as typeof mod;
-  } catch (err) {
-    // A vm sandbox with no native import() (vitest's module runner): a plain
-    // import() works there, just without the cache-buster.
-    if ((err as NodeJS.ErrnoException).code !== 'ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING') throw err;
-    mod = (await import(url)) as typeof mod;
-  }
+  // The `?t=` query only busts Node's ESM cache. The comments keep a bundler
+  // that takes this file in from turning the import into one of its own.
+  const url = pathToFileURL(path).href + '?t=' + Date.now();
+  const mod = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ url)) as { default?: KbachConfig };
   return (mod.default ?? mod) as KbachConfig;
 }
-
-// Node's own import(), built at runtime so no bundler or module runner
-// rewrites it (Vite loads its own config files the same way); the `?t=`
-// query only busts Node's ESM cache through a real import().
-const nativeImport = new Function('url', 'return import(url)') as (url: string) => Promise<unknown>;
 
 function requireConfigModule(root: string, path: string): KbachConfig | undefined {
   const req = createRequire(root);

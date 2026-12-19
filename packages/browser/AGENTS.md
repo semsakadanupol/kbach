@@ -103,12 +103,15 @@ components. Consequences:
   `.wasm` from that same file on purpose, since a mismatched glue/binary
   pair fails at load time.
 
-`npm run build` = `tsup` (`tsup.config.ts`: IIFE, browser, minified,
+`npm run build` = `tsup` (`tsup.config.ts`: IIFE, browser, NOT minified,
 `noExternal: [/.*/]`, no source map) → `scripts/copy-wasm.mjs` →
-`scripts/verify-bundle.mjs`. The last step loads the BUILT
+`scripts/verify-bundle.mjs`. Since 1.1.2-beta.1 npm ships readable code, for
+people and scanners to audit; jsDelivr minifies a default file that isn't
+(about 21 KB, as before), and unpkg serves it as it is (44 KB, 14 KB
+gzipped). The last step loads the BUILT
 `dist/kbach.js` into jsdom **through a real `<script src>`** (served by a
 jsdom `requestInterceptor`), with the real `.wasm`, twice: from the short
-CDN URL and self-hosted. Its fake `fetch` serves the `.wasm` only at the
+CDN URL (a minified copy) and self-hosted. Its fake `fetch` serves the `.wasm` only at the
 exact URL each case must request. The build fails unless that URL is
 right, existing, added and changed classes are styled, mode-aware colors
 use their variable, the page's `class` is never rewritten, and `toggle()`

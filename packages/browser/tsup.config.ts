@@ -6,8 +6,7 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
 /**
  * ONE self-contained classic-script file, `dist/kbach.js`, for
  * `<script src="https://cdn.jsdelivr.net/npm/@kbach/browser">` (package.json's
- * `jsdelivr`/`unpkg` fields point here). IIFE, browser platform, minified,
- * with everything bundled in: @kbach/react's runtime modules (imported from
+ * `jsdelivr`/`unpkg` fields point here). IIFE, browser platform, with everything bundled in: @kbach/react's runtime modules (imported from
  * its src/, see AGENTS.md §2) and @kbach/core-engine's WASM glue, since a
  * plain script tag has no node_modules to resolve anything from.
  *
@@ -17,6 +16,11 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
  * scripts/copy-wasm.mjs puts the .wasm next to the bundle. No source map:
  * it would ship in the npm tarball for every installer, and debugging a
  * prototype page doesn't need one.
+ *
+ * Not minified, so what npm ships can be read and audited (security scanners,
+ * Socket for one, mark a package down for minified code). Pages still get a
+ * small file: jsDelivr minifies a package's default file itself when it isn't
+ * already, and verify-bundle.mjs runs a minified copy too.
  */
 export default defineConfig({
   entry: { kbach: 'src/index.ts' },
@@ -24,7 +28,7 @@ export default defineConfig({
   format: ['iife'],
   platform: 'browser',
   target: 'es2020',
-  minify: true,
+  minify: false,
   sourcemap: false,
   dts: false,
   clean: true,

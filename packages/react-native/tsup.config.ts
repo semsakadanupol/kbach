@@ -110,10 +110,13 @@ export default defineConfig([
       theme: 'src/theme.ts',
       darkModeStore: 'src/darkModeStore.ts',
       dynamicTokens: 'src/dynamicTokens.ts',
+      // Not state, size: the web engine's 750 KB of base64, which each of
+      // the three web entries used to carry its own copy of.
+      'wasmBinary.generated': 'src/wasmBinary.generated.ts',
     },
     format: ['cjs'],
     dts: true, // The only dts pass now — covers every public entry (native + web), since the ESM pass above only builds a subset.
     clean: false, // See the ESM pass's own `clean: false` comment — cleaning happens once, up front, in the npm scripts instead of either tsup pass.
-    external: ['react-native', './theme', './darkModeStore', './dynamicTokens'],
+    external: ['react-native', './theme', './darkModeStore', './dynamicTokens', './wasmBinary.generated'],
   },
 ]);

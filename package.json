@@ -17,12 +17,12 @@
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",
     "lint": "turbo run lint",
-    "verify:generated": "node packages/core-engine/scripts/verify-generated.mjs && node scripts/sync-ai-rules.mjs --check",
+    "verify:generated": "node packages/core-engine/scripts/verify-generated.mjs && node packages/core-engine/scripts/generate-rust-notices.mjs --check && node scripts/sync-ai-rules.mjs --check",
     "test:live": "node scripts/live-test/run.mjs",
     "clean": "turbo run clean && node -e \"require('fs').rmSync('node_modules',{recursive:true,force:true})\""
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
+    "@types/node": "^22.0.0",
     "@types/react": "^19.2.0",
     "turbo": "^2.0.0",
     "typescript": "^6.0.0"

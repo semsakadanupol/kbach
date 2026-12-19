@@ -77,7 +77,8 @@ script tag:
 
 ## Self-hosting
 
-Serve `dist/kbach.js` and
+Serve `dist/kbach.js` (readable source: minify it as you do your own
+scripts) and
 `dist/kbach_core_engine_bg.wasm` from the same folder, or point at the
 `.wasm` explicitly with `<script src="/kbach.js" data-wasm="/assets/kbach_core_engine_bg.wasm">`.
 

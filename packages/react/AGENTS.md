@@ -288,8 +288,9 @@ rescans and rewrites kbach.css, with no restart (`reloadConfig` in
 vite-plugin/index.ts, 1.0.0-beta.29+). A config that fails to load
 mid-edit is reported and the last good theme kept. Both loaders bypass
 Node's module cache (`delete require.cache[…]`; `import()` with a `?t=`
-query through a runtime-built `new Function` import, which a bundler or
-vitest can't rewrite). A `.js` config that is an ES module goes straight
+query, marked for webpack, Turbopack and Vite to leave alone). Don't build
+that import with `new Function`, as it was until 1.1.2-beta.2: security
+scanners (Socket) report the package as running code from text. A `.js` config that is an ES module goes straight
 to `import()`: in an ESM-type project, and one written with `export`/
 `import` in a project without `"type": "module"` (`looksLikeEsModule`, the
 Next.js default: `create-next-app` sets no `type`). Node 22+ can `require()`

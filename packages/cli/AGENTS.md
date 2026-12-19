@@ -234,6 +234,12 @@ kbach <init|doctor> [--dry-run] [-y|--yes] [--pm <npm|pnpm|yarn|bun>] [--cwd <pa
 
 ## 6. Codemod approach
 
+`recast`, `@babel/parser` and `@clack/prompts` are devDependencies, bundled
+into `dist/cli.js`: `npx` fetches one package. (Until 1.0.0 they were
+`dependencies` too, downloaded and never used.)
+`scripts/bundle-licenses.mjs` writes their licenses, and those of what they
+bring, to `dist/THIRD_PARTY_LICENSES.txt` from what esbuild bundled.
+
 Every config-file edit is a codemod via `recast` (parser:
 `recast/parsers/babel-ts`, i.e. `@babel/parser` with TS+JSX enabled), not
 string templating — existing formatting and comments outside the nodes

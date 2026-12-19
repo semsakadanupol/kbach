@@ -1,6 +1,6 @@
 {
   "name": "@kbach/cli",
-  "version": "1.0.0",
+  "version": "1.0.1-beta.0",
   "description": "Kbach's setup CLI — `npx @kbach/cli init` wires up @kbach/react or @kbach/react-native in an existing project (framework detection, config edits, install); `npx @kbach/cli doctor` diagnoses an already-broken setup. Installed globally (`npm i -g @kbach/cli`), both commands are also available as plain `kbach init` / `kbach doctor`.",
   "keywords": [
     "css",
@@ -34,22 +34,20 @@
     "kbach": "dist/cli.js"
   },
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup && node scripts/bundle-licenses.mjs",
     "dev": "tsup --watch",
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "lint": "tsc --noEmit"
   },
-  "dependencies": {
+  "devDependencies": {
     "@babel/parser": "^7.26.0",
     "@clack/prompts": "^0.9.0",
-    "recast": "^0.23.9"
-  },
-  "devDependencies": {
-    "@types/node": "^20.0.0",
+    "@types/node": "^22.0.0",
+    "recast": "^0.23.9",
     "tsup": "^8.0.0",
     "typescript": "^6.0.0",
-    "vitest": "^1.0.0"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=18.0.0"

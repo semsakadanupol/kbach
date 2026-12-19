@@ -3,15 +3,17 @@
 // (`hover:(a b)`) and compose (kbach.config.js) through
 //   - the CDN: @kbach/browser from jsDelivr, in jsdom with the real network;
 //   - a Vite build and a Next.js 16 build (Turbopack, then webpack) using @kbach/react;
-//   - @kbach/react-native's JSX runtime on Expo Go's JS engine and on the native path.
+//   - @kbach/react-native's JSX runtime on Expo Go's JS engine, on the native path and on the web.
 //
 //   npm run test:live                 the packages tagged beta
 //   npm run test:live -- --tag latest  or any dist-tag / version
 //   npm run test:live -- --keep        keep the temp project (always kept when a check fails)
+//   npm run test:live -- --local       this workspace's packages, packed as npm publish would pack
+//                                      them (build them first; no CDN check: it needs the published file)
 //
 // Everything is installed into a fresh temp folder, never from this workspace, so this is what
-// a release really ships. Needs the network; not part of `npm test` or CI. Run it after a
-// publish, once `npm view @kbach/<pkg> dist-tags` shows the new version.
+// a release really ships. Needs the network; not part of `npm test` or CI. Run it with --local
+// before a publish, and as it is after one, once `npm view @kbach/<pkg> dist-tags` shows the new version.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -23,6 +25,8 @@ const fixtures = join(here, 'fixtures');
 const argv = process.argv.slice(2);
 const tag = argv.includes('--tag') ? argv[argv.indexOf('--tag') + 1] : 'beta';
 const keep = argv.includes('--keep');
+const local = argv.includes('--local');
+const names = ['core-engine', 'react', 'react-native', 'browser'];
 
 const dir = mkdtempSync(join(tmpdir(), 'kbach-live-'));
 const write = (rel, text) => {
@@ -33,11 +37,16 @@ const write = (rel, text) => {
 const run = (cmd, args, cwd = dir, env = {}) =>
   spawnSync(cmd, args, { cwd, encoding: 'utf-8', shell: process.platform === 'win32' && cmd !== 'node', env: { ...process.env, NO_COLOR: '1', ...env } });
 
-console.log(`Kbach live test: @kbach/*@${tag} from npm, in ${dir}\n`);
+console.log(`Kbach live test: ${local ? 'this workspace’s packages, packed' : `@kbach/*@${tag} from npm`}, in ${dir}\n`);
 
 // 1. a project with the published packages (peer deps left out: react-native is stubbed below)
 write('package.json', JSON.stringify({ name: 'kbach-live-test', private: true, type: 'module' }, null, 2));
-const kbach = ['core-engine', 'react', 'react-native', 'browser'].map((p) => `@kbach/${p}@${tag}`);
+const pack = (p) => {
+  const packed = run('npm', ['pack', '--silent', '--pack-destination', dir], join(here, '..', '..', 'packages', p));
+  if (packed.status !== 0) throw new Error(`npm pack failed in packages/${p}:\n${packed.stderr}`);
+  return './' + packed.stdout.trim().split('\n').pop().trim();
+};
+const kbach = names.map((p) => (local ? pack(p) : `@kbach/${p}@${tag}`));
 const tools = ['react@19', 'react-dom@19', 'react-test-renderer@19', 'vite@5', '@vitejs/plugin-react@4', 'next@16', 'jsdom@30'];
 const install = run('npm', ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', '--loglevel=error', ...kbach, ...tools]);
 if (install.status !== 0) {
@@ -45,13 +54,14 @@ if (install.status !== 0) {
   process.exit(1);
 }
 const version = (p) => JSON.parse(readFileSync(join(dir, 'node_modules', '@kbach', p, 'package.json'), 'utf-8')).version;
-for (const p of ['core-engine', 'react', 'react-native', 'browser']) console.log(`  @kbach/${p.padEnd(12)} ${version(p)}`);
+for (const p of names) console.log(`  @kbach/${p.padEnd(12)} ${version(p)}`);
 console.log('');
 
 // 2. the apps: one component (fixtures/app/Card.jsx) and one kbach.config.mjs
 cpSync(join(fixtures, 'build-check.mjs'), join(dir, 'build-check.mjs'));
 cpSync(join(fixtures, 'cdn-check.mjs'), join(dir, 'cdn-check.mjs'));
 cpSync(join(fixtures, 'rn-check.cjs'), join(dir, 'rn-check.cjs'));
+cpSync(join(fixtures, 'rn-web-check.cjs'), join(dir, 'rn-web-check.cjs'));
 mkdirSync(join(dir, 'node_modules', 'react-native'), { recursive: true });
 cpSync(join(fixtures, 'rn-stub', 'index.js'), join(dir, 'node_modules', 'react-native', 'index.js'));
 write('node_modules/react-native/package.json', JSON.stringify({ name: 'react-native', version: '0.0.0-stub', main: 'index.js' }));
@@ -87,7 +97,7 @@ const build = (cwd, args, label) => {
   return run('node', ['build-check.mjs', join(dir, cwd, cwd === 'vite' ? 'dist' : '.next'), label]);
 };
 
-step('CDN', () => run('node', ['cdn-check.mjs', version('browser')]));
+if (!local) step('CDN', () => run('node', ['cdn-check.mjs', version('browser')]));
 step('Vite build', () => build('vite', ['vite', 'build'], 'Vite build'));
 step('Next.js, Turbopack', () => build('next', ['next', 'build'], 'Next.js build, Turbopack'));
 step('Next.js, webpack', () => {
@@ -96,6 +106,7 @@ step('Next.js, webpack', () => {
 });
 step('React Native, js', () => run('node', ['rn-check.cjs', 'js']));
 step('React Native, native', () => run('node', ['rn-check.cjs', 'native']));
+step('React Native, web', () => run('node', ['rn-web-check.cjs']));
 
 const failed = results.filter((ok) => !ok).length;
 console.log(`\n${failed ? `${failed} of ${results.length} failed` : `all ${results.length} passed`}`);

@@ -1,7 +1,6 @@
 // `npm run build`: the browser and Node WASM builds (wasm-pack), then the
 // Android .so files when the NDK is available. Every cargo run gets
 // rustEnv() (see rust-env.mjs: no build machine's paths in the binaries).
-import { rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { rustEnv } from './rust-env.mjs';
 
@@ -15,7 +14,5 @@ function run(cmd, args) {
 
 run('wasm-pack', ['build', '--target', 'web', '--out-dir', 'dist']);
 run('wasm-pack', ['build', '--target', 'nodejs', '--out-dir', 'dist-node']);
-// wasm-pack writes a .gitignore of "*" into each, which would hide them from npm pack.
-rmSync('dist/.gitignore', { force: true });
-rmSync('dist-node/.gitignore', { force: true });
+run('node', ['scripts/finish-packages.mjs']);
 run('node', ['scripts/build-android-if-available.mjs']);

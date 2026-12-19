@@ -51,7 +51,7 @@ writeFileSync(
 // rebuilding core-engine's web-target WASM build — see
 // packages/core-engine/scripts/generate-wasm-base64.mjs for why this exists
 // at all instead of a plain fetched .wasm file).
-export const KBACH_CORE_ENGINE_WASM_BASE64 = '${base64}';
+export const KBACH_CORE_ENGINE_WASM_BASE64: string = '${base64}';
 `,
 );
 

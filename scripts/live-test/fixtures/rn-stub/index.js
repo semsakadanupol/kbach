@@ -33,3 +33,6 @@ module.exports = {
     listeners.forEach((l) => l());
   },
 };
+
+// (never runs: the names, for Node to find them when an ES module imports this file)
+0 && (module.exports = { View, Text, Pressable, Platform, Appearance, Dimensions, useWindowDimensions, TurboModuleRegistry, NativeModules });

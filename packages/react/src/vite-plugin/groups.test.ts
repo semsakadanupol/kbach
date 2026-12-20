@@ -5,7 +5,7 @@ import { extractClassStrings } from './scan';
 import { withKbach } from '../next';
 import kbachLoader from '../loader';
 
-// Variant groups in source (2026-11-28): the Vite plugin's transform and the Next.js loader
+// Variant groups in source: the Vite plugin's transform and the Next.js loader
 // expand them in strings only, so the flat classes reach the page.
 const rewrite = (code: string) => rewriteVariantGroups(code, expandGroups);
 

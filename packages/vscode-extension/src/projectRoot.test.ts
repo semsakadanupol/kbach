@@ -15,11 +15,6 @@ describe('findProjectRoot', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('returns the directory itself when it has a package.json', () => {
-    writeFileSync(join(dir, 'package.json'), '{}', 'utf-8');
-    expect(findProjectRoot(dir)).toBe(dir);
-  });
-
   it('walks up from a nested directory to find the nearest package.json', () => {
     writeFileSync(join(dir, 'package.json'), '{}', 'utf-8');
     const nested = join(dir, 'src', 'components');

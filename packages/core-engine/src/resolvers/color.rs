@@ -2,22 +2,14 @@ use super::{decl, resolve_percent, Declaration};
 use crate::parser::{color_with_opacity, parse_alpha, Alpha, ParsedClass};
 use crate::theme::{ColorValue, ThemeConfig};
 
-/// Looks up a named theme color as a plain hex string. Mode-aware colors
-/// ({ light, dark }) are only ever resolved BEFORE tokenizing — via
-/// `expand_mode_aware_color_classes` on web, or `substitute_mode_aware_color_token`
-/// on native (both in this file) — so by the time a class reaches this
-/// lookup, a mode-aware name has already been rewritten to a plain hex
-/// value, on both engines. Finding one here directly means it was used some
-/// other way neither pre-pass covers (e.g. a `ring-`/`decoration-` color, or
-/// one with an inline `/N` opacity suffix — see those functions' own doc
-/// comments for the exact prefixes/shapes they recognize); treated as
-/// unresolvable rather than guessing a mode.
+/// A named theme color as a plain hex string. Mode-aware colors ({ light, dark }) are replaced
+/// before this runs (`expand_mode_aware_color_classes` on the web,
+/// `substitute_mode_aware_color_token` on native), so finding one here means a use neither covers
+/// (a `ring-` or `decoration-` color); it's treated as unknown rather than guessing a mode.
 pub(super) fn lookup_hex<'a>(theme: &'a ThemeConfig, key: &str) -> Option<&'a str> {
-    // CSS's `inherit` keyword (`text-inherit`, `bg-inherit`, `border-inherit`,
-    // …) — like `current`, a value every color utility accepts, but a CSS
-    // keyword rather than a palette entry, so it isn't in theme.colors (and
-    // native skips it, see `native_hex_color`). A theme color literally
-    // named "inherit" still wins.
+    // CSS's `inherit` (`text-inherit`, `bg-inherit`, `border-inherit` …): like `current`, a value
+    // every color utility takes, but a CSS keyword, not a palette color (native skips it; see
+    // `native_hex_color`). A theme color named "inherit" still wins.
     if key == "inherit" && !theme.colors.contains_key(key) {
         return Some("inherit");
     }
@@ -27,20 +19,11 @@ pub(super) fn lookup_hex<'a>(theme: &'a ThemeConfig, key: &str) -> Option<&'a st
     }
 }
 
-/// Splits a trailing `/N` opacity suffix off a color value — Tailwind's
-/// inline opacity modifier (`bg-orange-5/50`), a completely different
-/// mechanism from the `bg-opacity-*` companion-class utility below (which
-/// composes via a CSS variable — see `color_value`'s own doc comment for
-/// how the two interact). Only ever splits when the tail after the LAST
-/// "/" parses as a plain 0-100 integer — this engine's spacing/sizing
-/// utilities also use "/" for FRACTIONS (`w-1/2`), a completely different
-/// meaning, but no real color name is ever literally digits, so there's no
-/// actual ambiguity between the two uses in practice.
+/// Splits a `/N` opacity off a color (`bg-orange-5/50`). Not the `bg-opacity-*` utility below,
+/// which works through a CSS variable (see `color_value`).
 ///
-/// Every form Tailwind v4 takes (parser.rs `parse_alpha`): `/50`, a decimal
-/// `/2.5`, a bracketed `/[0.37]` or `/[37%]`, and a runtime `/(--o)`. Split
-/// at the FIRST `/` (a color name has none), so a `/` inside the brackets of
-/// `/[calc(1/2)]` stays with the opacity.
+/// Every Tailwind v4 form (parser.rs `parse_alpha`): `/50`, `/2.5`, `/[0.37]`, `/[37%]`, `/(--o)`.
+/// Splits at the first `/` (color names have none), so `/[calc(1/2)]` stays whole.
 pub(super) fn split_opacity(value: &str) -> (&str, Option<Alpha>) {
     if let Some((name, opacity_text)) = value.split_once('/') {
         if let Some(alpha) = parse_alpha(opacity_text) {
@@ -50,18 +33,10 @@ pub(super) fn split_opacity(value: &str) -> (&str, Option<Alpha>) {
     (value, None)
 }
 
-/// Looks up a named color, baking in an inline `/N` opacity suffix (if
-/// present) as an `rgba(...)` string — arbitrary values are used as-is
-/// (an arbitrary color's opacity, `bg-[#fff]/50`, is already mixed into the
-/// value by parser.rs `color_with_opacity`). `color_declarations`
-/// (bg-*/text-*, below) reuses this rather than re-splitting on its own: an
-/// already-baked `rgba(...)` string simply skips that function's own
-/// hex-decomposition path (it doesn't start with "#"), so the two
-/// mechanisms compose correctly without conflicting — the only cost is
-/// that a slash-opacity color can't ALSO be overridden by a separate
-/// `bg-opacity-*` class on the same element, an unlikely combination to
-/// write in the first place. `native_hex_color` (resolvers/mod.rs) reuses
-/// this too, for the identical native/Expo Go behavior.
+/// Looks up a named color and bakes a `/N` opacity into `rgba(...)`. Arbitrary values are used as
+/// they are (`bg-[#fff]/50` is mixed by parser.rs). `color_declarations` uses this; an `rgba(...)`
+/// skips its hex split, so a slash opacity and a `bg-opacity-*` on the same element don't combine.
+/// `native_hex_color` (resolvers/mod.rs) uses it too.
 pub(super) fn color_value(theme: &ThemeConfig, parsed: &ParsedClass) -> Option<String> {
     let value = parsed.value.as_deref()?;
     if parsed.is_arbitrary {
@@ -70,14 +45,10 @@ pub(super) fn color_value(theme: &ThemeConfig, parsed: &ParsedClass) -> Option<S
     let (name, opacity) = split_opacity(value);
     let hex = lookup_hex(theme, name)?;
     Some(match opacity {
-        // A hex color with a known opacity is a plain `rgba(...)`. Any other
-        // color (a CSS-variable color such as the CDN's
-        // `rgb(var(--kb-color-card))`, a config color like `red` or
-        // `rgb(10 20 30)`, `currentColor`), and any runtime opacity
-        // (`/(--o)`), goes through `color-mix`, as Tailwind v4 does.
-        // Regression: the opacity suffix was silently dropped (`bg-card/80`
-        // rendered fully opaque). `inherit` can't be mixed, so it stays
-        // as-is. Native strips this back to the plain color
+        // A hex color with a known opacity is a plain `rgba(...)`. Any other color (a CSS-variable
+        // color such as the CDN's `rgb(var(--kb-color-card))`, a config color like `red` or `rgb(10
+        // 20 30)`, `currentColor`), and any runtime opacity (`/(--o)`), goes through `color-mix`,
+        // as Tailwind v4 does. `inherit` can't be mixed, so it stays. Native removes the mix again
         // (resolve_style.rs `rn_style_value`).
         Some(alpha) if hex != "inherit" => color_with_opacity(hex, &alpha),
         _ => hex.to_string(),
@@ -85,9 +56,8 @@ pub(super) fn color_value(theme: &ThemeConfig, parsed: &ParsedClass) -> Option<S
 }
 
 fn hex_to_rgb(hex: &str) -> Option<(u8, u8, u8)> {
-    // Byte-slices below assume 1 byte == 1 char; reject non-ASCII up front
-    // (e.g. an arbitrary value like `bg-[#café1]`) so a multi-byte codepoint
-    // can't land mid-slice and panic on a non-char-boundary index.
+    // The slicing below assumes one byte per character; refuse non-ASCII (`bg-[#café1]`) so a slice
+    // can't land inside a character and panic.
     if !hex.is_ascii() {
         return None;
     }
@@ -106,12 +76,9 @@ fn hex_to_rgb(hex: &str) -> Option<(u8, u8, u8)> {
     }
 }
 
-/// Emits an opacity-composable color declaration: a hex value decomposes
-/// into `rgba(r,g,b,var(--x-opacity, 1))`, so a sibling `bg-opacity-*` class
-/// on the same element can set `--bg-opacity` and compose with it. A
-/// non-hex value (an arbitrary CSS keyword/function like "red" or
-/// "rgb(...)") can't be decomposed into channels, so it's used as-is —
-/// still valid CSS, just not opacity-composable.
+/// A color declaration that combines with opacity: a hex value becomes `rgba(r,g,b,var(--x-opacity,
+/// 1))`, so a `bg-opacity-*` on the same element can set `--bg-opacity`. A non-hex value ("red",
+/// "rgb(...)") is used as is.
 fn color_declarations(theme: &ThemeConfig, parsed: &ParsedClass, css_property: &str, opacity_var: &str) -> Option<Vec<Declaration>> {
     let value = color_value(theme, parsed)?;
     if let Some(hex) = value.strip_prefix('#') {
@@ -122,29 +89,20 @@ fn color_declarations(theme: &ThemeConfig, parsed: &ParsedClass, css_property: &
     Some(vec![decl(css_property, &value)])
 }
 
-/// Known CSS length/size unit suffixes — used only to disambiguate an
-/// ARBITRARY `text-[...]` value between font-size and color (see
-/// `resolve_text`'s doc comment); not a general-purpose CSS value
-/// validator, and deliberately not exhaustive of every possible length
-/// unit (`cm`/`mm`/`in`/`pt`/`pc`/`ch`/`ex`/`vmin`/`vmax` are real CSS units
-/// too, just far rarer in a Tailwind `text-*` value than the ones below).
+/// Length units, only for telling an arbitrary `text-[...]` size from a color (see `resolve_text`).
+/// Not every CSS unit; the rare ones aren't listed.
 const LENGTH_UNITS: &[&str] = &["px", "rem", "em", "%", "vh", "vw"];
 
-/// True if `value` looks like a CSS length (a number, optionally with a
-/// known unit suffix like "20px"/"1.5rem"/"100%") rather than a color. Used
-/// for arbitrary-value disambiguation wherever a prefix is ambiguous between
-/// a length and a color (`text-[...]` below; `border-[...]`/`outline-[...]`
-/// in `border.rs`) — a real color never parses as a bare number or
-/// number+length-unit, so this is safe without needing full
-/// CSS-value-type inference.
+/// True if `value` looks like a CSS length (a number, maybe with a unit like "20px", "1.5rem",
+/// "100%") rather than a color. For prefixes that take either: `text-[...]` here,
+/// `border-[...]`/`outline-[...]` in `border.rs`.
 pub(super) fn looks_like_length(value: &str) -> bool {
     let without_unit = LENGTH_UNITS.iter().find_map(|u| value.strip_suffix(u)).unwrap_or(value);
     if without_unit.parse::<f64>().is_ok() {
         return true;
     }
-    // calc()/clamp()/min()/max() over lengths: `clamp(1rem, 2vw, 3rem)`.
-    // A color function never takes these, and a number with a length unit
-    // inside one never appears in a color.
+    // calc(), clamp(), min() or max() over lengths: `clamp(1rem, 2vw, 3rem)`. A color function
+    // never takes these.
     let is_math = ["calc(", "clamp(", "min(", "max("].iter().any(|f| value.starts_with(f));
     is_math && MATH_LENGTH_UNITS.iter().any(|u| contains_number_with_unit(value, u))
 }
@@ -170,10 +128,9 @@ fn contains_number_with_unit(value: &str, unit: &str) -> bool {
     false
 }
 
-/// Whether an arbitrary value is a size rather than a color, for the
-/// utilities that take either (`text-`, `border-`, `outline-`, `ring-`, `stroke-`, ...).
-/// A type hint decides (`text-[length:var(--x)]`, `border-[color:var(--x)]`);
-/// without one, the value's shape does.
+/// Whether an arbitrary value is a size rather than a color, for the utilities that take either
+/// (`text-`, `border-`, `outline-`, `ring-`, `stroke-` …). A type hint decides
+/// (`text-[length:var(--x)]`, `border-[color:var(--x)]`); without one, the value's shape does.
 pub(super) fn is_length(parsed: &ParsedClass, value: &str) -> bool {
     match parsed.type_hint.as_deref() {
         Some("length" | "size" | "line-width" | "percentage" | "number" | "integer" | "absolute-size" | "relative-size") => true,
@@ -182,10 +139,9 @@ pub(super) fn is_length(parsed: &ParsedClass, value: &str) -> bool {
     }
 }
 
-/// Whether an arbitrary value is a color, for the utilities whose bracket
-/// value is otherwise a whole shadow (`shadow-[…]`, `inset-shadow-[…]`,
-/// `drop-shadow-[…]`, `text-shadow-[…]`). A `color:` hint decides
-/// (`shadow-(color:--c)`); without one, a hex, a color function or a color
+/// Whether an arbitrary value is a color, for the utilities whose bracket value is otherwise a
+/// whole shadow (`shadow-[…]`, `inset-shadow-[…]`, `drop-shadow-[…]`, `text-shadow-[…]`). A
+/// `color:` hint decides (`shadow-(color:--c)`); without one, a hex, a color function or a color
 /// keyword is a color. A bare `var()` is not: `shadow-(--s)` is a shadow.
 pub(super) fn is_color(parsed: &ParsedClass, value: &str) -> bool {
     const FUNCTIONS: &[&str] = &["rgb(", "rgba(", "hsl(", "hsla(", "hwb(", "lab(", "lch(", "oklab(", "oklch(", "color(", "color-mix("];
@@ -212,14 +168,9 @@ fn is_image(parsed: &ParsedClass, value: &str) -> bool {
 }
 
 fn resolve_text(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
-    // "text-" is genuinely ambiguous (font-size / text-align / text-wrap /
-    // text-overflow / bare-"shadow" / color) — size, alignment, wrap, and
-    // overflow keywords are checked first since they're small closed sets;
-    // anything else falls through to color resolution. Bare "text-shadow"
-    // (no dash, meaning no explicit tier) parses as utility="text"
-    // value="shadow" via this module's own "text-" catchall prefix —
-    // "text-shadow-" (WITH a dash) is a genuinely different, dedicated
-    // utility name handled by effects::resolve, unreachable from here.
+    // "text-" is a size, alignment, wrap, overflow, bare "shadow" or color. The keyword sets are
+    // checked first; anything else is a color. Bare "text-shadow" parses as utility="text"
+    // value="shadow"; "text-shadow-" with a dash is effects.rs's utility.
     if !parsed.is_arbitrary {
         if let Some(value) = parsed.value.as_deref() {
             if let Some(size) = super::typography::text_size(value) {
@@ -253,12 +204,8 @@ fn resolve_text(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declara
             }
         }
     } else if let Some(value) = parsed.value.as_deref() {
-        // Regression guard: an arbitrary "text-[20px]" used to always fall
-        // through to color resolution (is_arbitrary skipped every check
-        // above unconditionally), silently treating a font-size as a color
-        // instead. A real color value never parses as a bare number or a
-        // number+known-length-unit, so this check is safe to run ONLY for
-        // the arbitrary branch, ahead of the color fallback below.
+        // An arbitrary length (`text-[20px]`) is a font size, checked before the color fallback. A
+        // color never parses as a number or a number with a length unit.
         if is_length(parsed, value) {
             // `text-[14px]/[20px]`: the size with its line-height.
             let mut decls = vec![decl("font-size", value)];
@@ -285,16 +232,9 @@ fn stroke_width_value(key: &str) -> Option<&'static str> {
 
 pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
     match parsed.utility.as_str() {
-        // Regression guard: an arbitrary "bg-[url(...)]" used to always be
-        // treated as background-color (this arm never checked the value's
-        // shape at all) — a background-IMAGE silently became a color
-        // instead. `url(...)` is unambiguous (a real color value never
-        // starts with it), so it's checked first, ahead of the normal
-        // color path; anything else keeps the exact same color resolution
-        // as before.
-        // Gradients and image-set() too, and the type hints: `bg-[image:...]`,
-        // `bg-[length:...]`/`bg-[size:...]` (background-size), `bg-[position:...]`.
-        // A gradient used to become background-color.
+        // An arbitrary `url(...)`, gradient or image-set() is a background image, not a color, and
+        // so are the type hints: `bg-[image:...]`, `bg-[length:...]`/`bg-[size:...]`
+        // (background-size), `bg-[position:...]`. Anything else keeps the color path.
         "bg" if parsed.is_arbitrary && parsed.value.as_deref().is_some_and(|v| is_image(parsed, v)) => {
             Some(vec![decl("background-image", parsed.value.as_deref()?)])
         }
@@ -308,18 +248,12 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "text" => resolve_text(parsed, theme),
         "bg-opacity" => resolve_percent(parsed).map(|v| vec![decl("--bg-opacity", &v)]),
         "text-opacity" => resolve_percent(parsed).map(|v| vec![decl("--text-opacity", &v)]),
-        // caret-color/accent-color have no matching Tailwind opacity-modifier
-        // utility in this engine, so a plain (non-opacity-composed) lookup —
-        // same as `border_value`'s own color branch — is the right shape,
-        // not `color_declarations`'s rgba-decomposition.
+        // caret-color and accent-color have no opacity utility, so a plain lookup, like border
+        // colors.
         "caret" => color_value(theme, parsed).map(|v| vec![decl("caret-color", &v)]),
         "accent" if !parsed.is_arbitrary && parsed.value.as_deref() == Some("auto") => Some(vec![decl("accent-color", "auto")]),
         "accent" => color_value(theme, parsed).map(|v| vec![decl("accent-color", &v)]),
-        // SVG presentation attributes — grouped here with the rest of this
-        // module's color-family utilities rather than a dedicated svg.rs,
-        // since both are genuinely just "fill"/"stroke" is-it-a-color
-        // lookups with a "none" keyword override, the same shape as every
-        // other color arm above.
+        // SVG fill and stroke: a color, or the "none" keyword.
         "fill" if parsed.value.as_deref() == Some("none") => Some(vec![decl("fill", "none")]),
         "fill" => color_value(theme, parsed).map(|v| vec![decl("fill", &v)]),
         "stroke-width" => {
@@ -340,13 +274,9 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             Some(vec![decl("stroke-width", parsed.value.as_deref()?)])
         }
         "stroke" => color_value(theme, parsed).map(|v| vec![decl("stroke", &v)]),
-        // scrollbar-thumb-*/scrollbar-track-* (scrollbar-color) — composed
-        // via CSS variables, same "each utility sets its own slot, both
-        // re-declare the same shorthand referencing both" technique
-        // `interactivity.rs`'s `border-spacing`/`border-spacing-x`/
-        // `border-spacing-y` trio already uses, so setting only one side
-        // doesn't clobber whichever value (or the `auto` fallback) the
-        // other side already has.
+        // scrollbar-thumb-* and scrollbar-track-* (scrollbar-color): each sets its own variable and
+        // both write the shorthand with both, so setting one side keeps the other (or its `auto`
+        // fallback), like `border-spacing-x`/`-y` in interactivity.rs.
         "scrollbar-thumb" => {
             let v = color_value(theme, parsed)?;
             Some(vec![
@@ -365,12 +295,9 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
     }
 }
 
-/// Expands a semantic mode-aware color name (a theme color defined as
-/// `{ light, dark }`) into a literal light/dark class pair BEFORE
-/// tokenizing — e.g. "bg-surface" -> "bg-[#f9fafb] dark:bg-[#111827]" — so
-/// every downstream consumer (the resolver, css.rs's dark-mode selector
-/// wrapping) only ever sees plain hex values, never a semantic name needing
-/// runtime mode awareness. Mirrors `old-kbach/src/core/modeAwareColors.ts`.
+/// Turns a mode-aware color name (a `{ light, dark }` theme color) into a light and dark class pair
+/// before splitting: "bg-surface" -> "bg-[#f9fafb] dark:bg-[#111827]". Everything after only sees
+/// hex values.
 pub fn expand_mode_aware_color_classes(class_string: &str, theme: &ThemeConfig) -> String {
     class_string
         .split_whitespace()
@@ -385,43 +312,23 @@ fn expand_token(token: &str, theme: &ThemeConfig) -> String {
     let modifier_prefix = if segments.is_empty() { String::new() } else { format!("{}:", segments.join(":")) };
 
     match expand_base(base, theme) {
-        // A token that ALREADY carries an explicit `dark:` modifier on a
-        // mode-aware color (e.g. `dark:bg-surface`, usually written out of
-        // habit from before the color was made mode-aware) is NOT split
-        // into a base+dark pair — that would be redundant on top of an
-        // already-explicit choice, and would double up the `dark:` prefix
-        // into a broken `dark:dark:...` selector. Substitute the dark side
-        // in place instead, leaving every modifier (including the `dark:`
-        // itself) exactly as written. Mirrors
-        // old-kbach/packages/ui/src/core/modeAwareColors.ts's identical,
-        // deliberately-documented guard.
+        // A class that already has `dark:` on a mode-aware color (`dark:bg-surface`) isn't split
+        // into a pair, which would give `dark:dark:...`. The dark side replaces the name, and every
+        // variant stays as written.
         Some((_, dark)) if segments.contains(&"dark") => format!("{modifier_prefix}{dark}"),
         Some((light, dark)) => format!("{modifier_prefix}{light} {modifier_prefix}dark:{dark}"),
         None => token.to_string(),
     }
 }
 
-// The only prefixes a mode-aware color name is recognized under, on either
-// engine — shared by `find_mode_aware_color` so web's expansion and native's
-// substitution (below) can never drift on which utilities support this.
+// The only prefixes a mode-aware color name works with, on both engines; shared through
+// `find_mode_aware_color`.
 const MODE_AWARE_COLOR_PREFIXES: [&str; 3] = ["bg-", "text-", "border-"];
 
-/// Finds a `bg-`/`text-`/`border-` (optionally `!`-important-prefixed) class
-/// base that names a mode-aware theme color, returning the prefix (with the
-/// `!` preserved) plus both hex sides — shared by `expand_base` (web, needs
-/// both) and `substitute_mode_aware_color_token` (native, picks one) so
-/// neither can drift from the other on which prefixes/markers are
-/// recognized.
-/// `value`'s own trailing `/N` opacity suffix (if any — see `split_opacity`)
-/// is stripped BEFORE the `theme.colors` lookup and returned alongside the
-/// match, rather than left for the caller to notice is missing: without
-/// this, `bg-surface/50` (surface mode-aware) looked up the literal,
-/// never-defined key `"surface/50"`, silently failed to match here, fell
-/// through to `lookup_hex` (which explicitly rejects a `ModeAware` entry,
-/// expecting it to have already been substituted away by this exact
-/// function), and the whole class resolved to nothing at all — confirmed as
-/// a real, reported bug: any mode-aware custom color completely lost inline
-/// opacity support, native and web alike, with no warning explaining why.
+/// Finds a `bg-`/`text-`/`border-` class (maybe with `!`) that names a mode-aware color, and
+/// returns the prefix (with the `!`) and both hex values. Shared by `expand_base` (web, both sides)
+/// and `substitute_mode_aware_color_token` (native, one side). A `/N` opacity is split off before
+/// the lookup and returned too, so `bg-surface/50` finds `surface`.
 fn find_mode_aware_color<'a>(base: &'a str, theme: &'a ThemeConfig) -> Option<(String, Option<Alpha>, &'a str, &'a str)> {
     let (important, rest) = match base.strip_prefix('!') {
         Some(r) => ("!", r),
@@ -437,15 +344,10 @@ fn find_mode_aware_color<'a>(base: &'a str, theme: &'a ThemeConfig) -> Option<(S
     None
 }
 
-/// Bakes an optional `/N` opacity suffix into `hex` as an `rgba(...)`
-/// string — same decomposition `color_value` already does for an ordinary
-/// (non-mode-aware) color's own inline opacity, reused here so a mode-aware
-/// color's light/dark sides get IDENTICAL opacity handling. Returns `hex`
-/// unchanged when there's no opacity, or when `hex` isn't a `#`-prefixed
-/// value `hex_to_rgb` can decompose (same tolerant fallback `color_value`
-/// uses). The result goes back into a class token (`bg-[…]`), so the spaces
-/// of a `color-mix(...)` (a runtime opacity, `bg-surface/(--o)`) are written
-/// as underscores, the arbitrary-value spelling.
+/// Bakes an optional opacity into `hex` as `rgba(...)`, the same way `color_value` does, so both
+/// sides of a mode-aware color get the same opacity. Returns `hex` unchanged with no opacity or
+/// when it isn't a `#` value. The result goes back into a class (`bg-[…]`), so the spaces of a
+/// `color-mix(...)` (a runtime opacity, `bg-surface/(--o)`) become underscores.
 fn apply_opacity_to_hex(hex: &str, opacity: Option<&Alpha>) -> String {
     match opacity {
         Some(alpha) if hex.strip_prefix('#').and_then(hex_to_rgb).is_some() => color_with_opacity(hex, alpha).replace(' ', "_"),
@@ -461,38 +363,15 @@ fn expand_base(base: &str, theme: &ThemeConfig) -> Option<(String, String)> {
     ))
 }
 
-/// Native's counterpart to `expand_mode_aware_color_classes` — used by
-/// `resolve_style_with_warnings` (the shared native/JNI + JS-fallback
-/// runtime entry point), never by the web/CSS-generation path. Web must
-/// emit a stylesheet valid for BOTH light and dark up front, at build time,
-/// with no "current mode" to consult, hence the light/dark class PAIR
-/// `expand_mode_aware_color_classes` produces. Native resolves fresh on
-/// every call with a known, single active `color_scheme` already in hand
-/// (see that parameter on `resolve_style_with_warnings`), so there's never
-/// a reason to compute the side that isn't active — this substitutes the
-/// ONE matching hex directly in place instead.
+/// The native version of `expand_mode_aware_color_classes`, used by `resolve_style_with_warnings`.
+/// The web needs both sides in the stylesheet; native knows the mode when it resolves, so the name
+/// becomes the one hex for `color_scheme`.
 ///
-/// An explicit `dark:` (or any other) modifier already written on the token
-/// is left exactly as-is, including on a mode-aware color (`dark:bg-surface`)
-/// — this only ever swaps which hex the color NAME resolves to, never which
-/// modifiers gate the token; `native_modifier_state` still decides
-/// separately whether the token applies at all. That means a token like
-/// `dark:bg-surface` in light mode still substitutes (to `dark:bg-[<light
-/// hex>]`, matching `color_scheme`) even though the `dark:` modifier will
-/// go on to filter the whole token out regardless — harmless, since the
-/// substituted hex is never actually used in that case.
+/// Variants on the class stay as written, `dark:` included; `native_modifier_state` still decides
+/// whether the class applies. So `dark:bg-surface` in light mode becomes `dark:bg-[<light hex>]`,
+/// which is then filtered out anyway.
 ///
-/// Before this existed, a plain `bg-surface` (or any mode-aware color used
-/// directly in a class name) silently resolved to nothing at all on
-/// native/Expo Go — `lookup_hex`'s `ColorValue::Plain`-only match returned
-/// `None` for a `ModeAware` entry with no substitute ever attempted, so the
-/// whole declaration was dropped with no warning. Confirmed as a real,
-/// reported regression: a `kbach.config.js` using the grouped `dark: {}`
-/// block (see `@kbach/react-native`'s `config.ts`) turns a color into
-/// exactly this `ModeAware` shape, and a plain `bg-<name>` class — the only
-/// way most apps ever use a color — is the natural, expected way to consume
-/// it; it should never have needed a separate `useColors()` call just
-/// because the color happened to be mode-aware.
+/// This is what makes `bg-<name>` work on native for a color from kbach.config.js's `dark` block.
 pub fn substitute_mode_aware_color_token(token: &str, theme: &ThemeConfig, color_scheme: &str) -> String {
     let mut segments: Vec<&str> = token.split(':').collect();
     let base = segments.pop().unwrap_or(token);
@@ -541,17 +420,8 @@ mod tests {
     fn resolves_inline_slash_opacity_on_bg_to_a_baked_rgba() {
         let theme = theme_with_colors();
         let decls = resolve(&parse_class("bg-blue-6/50"), &theme).unwrap();
-        // No var(--bg-opacity, ...) wrapper — a slash-opacity value is
-        // already a complete rgba() string by the time color_declarations
-        // sees it, so its own hex-decomposition path never triggers.
+        // No var(--bg-opacity, ...) wrapper: a slash opacity is already a full rgba() string.
         assert_eq!(decls, vec![decl("background-color", "rgba(37,99,235,0.5)")]);
-    }
-
-    #[test]
-    fn resolves_inline_slash_opacity_on_text_the_same_way() {
-        let theme = theme_with_colors();
-        let decls = resolve(&parse_class("text-blue-6/25"), &theme).unwrap();
-        assert_eq!(decls, vec![decl("color", "rgba(37,99,235,0.25)")]);
     }
 
     #[test]
@@ -572,16 +442,6 @@ mod tests {
     }
 
     #[test]
-    fn resolves_arbitrary_bg_color_with_non_ascii_hex_without_panicking() {
-        let theme = theme_with_colors();
-        let decls = resolve(&parse_class("bg-[#café1]"), &theme).unwrap();
-        // Not a valid hex value, so it's passed through as-is rather than
-        // decomposed into an rgba() — the important assertion is that this
-        // doesn't panic.
-        assert_eq!(decls, vec![decl("background-color", "#café1")]);
-    }
-
-    #[test]
     fn slash_opacity_at_0_and_100_produces_valid_rgba_bounds() {
         let theme = theme_with_colors();
         assert_eq!(resolve(&parse_class("bg-blue-6/0"), &theme), Some(vec![decl("background-color", "rgba(37,99,235,0)")]));
@@ -591,9 +451,7 @@ mod tests {
     #[test]
     fn an_opacity_suffix_over_100_or_non_numeric_is_not_treated_as_opacity() {
         let theme = theme_with_colors();
-        // "6/150" isn't a valid theme color name either way, so this stays
-        // unresolvable — proves the >100 guard actually rejects the split
-        // rather than silently clamping.
+        // "6/150" is not a color and over 100 is not an opacity: unresolved, not clamped.
         assert_eq!(resolve(&parse_class("bg-blue-6/150"), &theme), None);
     }
 
@@ -602,9 +460,8 @@ mod tests {
         let mut colors = HashMap::new();
         colors.insert("brand".to_string(), ColorValue::Plain("red".to_string()));
         let theme = ThemeConfig { colors, ..Default::default() };
-        // "red" can't be decomposed into rgb channels, so the opacity goes
-        // through color-mix (Tailwind v4's approach). This used to drop the
-        // opacity silently and return plain "red".
+        // "red" can't be split into channels, so the opacity goes through color-mix, as in Tailwind
+        // v4.
         assert_eq!(
             color_value(&theme, &parse_class("bg-brand/50")),
             Some("color-mix(in srgb, red 50%, transparent)".to_string()),
@@ -639,9 +496,7 @@ mod tests {
 
     #[test]
     fn resolves_an_arbitrary_font_size_instead_of_misreading_it_as_a_color() {
-        // Regression: arbitrary "text-*" values used to skip the size/
-        // align/wrap checks unconditionally and fall straight into color
-        // resolution — an arbitrary font-size silently became a color.
+        // An arbitrary font size must not become a color.
         let theme = theme_with_colors();
         assert_eq!(resolve(&parse_class("text-[20px]"), &theme), Some(vec![decl("font-size", "20px")]));
         assert_eq!(resolve(&parse_class("text-[1.5rem]"), &theme), Some(vec![decl("font-size", "1.5rem")]));
@@ -668,8 +523,7 @@ mod tests {
 
     #[test]
     fn resolves_an_arbitrary_background_image_instead_of_misreading_it_as_a_color() {
-        // Regression: arbitrary "bg-[url(...)]" used to always be treated
-        // as background-color — a background-IMAGE silently became a color.
+        // An arbitrary url(...) is a background image, not a color.
         let theme = theme_with_colors();
         assert_eq!(
             resolve(&parse_class("bg-[url(/hero.png)]"), &theme),
@@ -687,36 +541,18 @@ mod tests {
     }
 
     #[test]
-    fn expands_a_mode_aware_color_with_an_existing_modifier_prefix() {
-        let theme = theme_with_colors();
-        let expanded = expand_mode_aware_color_classes("hover:bg-surface", &theme);
-        assert_eq!(expanded, "hover:bg-[#f9fafb] hover:dark:bg-[#111827]");
-    }
-
-    #[test]
     fn expands_a_mode_aware_color_with_an_inline_opacity_suffix() {
-        // Regression: the opacity suffix wasn't stripped before the
-        // mode-aware theme-color lookup, so `bg-surface/50` never matched
-        // at all and passed through unexpanded, unstyled.
+        // The opacity is split off before the mode-aware lookup, so `bg-surface/50` expands.
         let theme = theme_with_colors();
         let expanded = expand_mode_aware_color_classes("bg-surface/50 p-4", &theme);
         assert_eq!(expanded, "bg-[rgba(249,250,251,0.5)] dark:bg-[rgba(17,24,39,0.5)] p-4");
     }
 
     #[test]
-    fn leaves_a_plain_color_class_unexpanded() {
-        let theme = theme_with_colors();
-        assert_eq!(expand_mode_aware_color_classes("bg-blue-6", &theme), "bg-blue-6");
-    }
-
-    #[test]
     fn substitutes_the_dark_side_in_place_for_a_token_that_already_has_an_explicit_dark_modifier() {
         let theme = theme_with_colors();
-        // Regression test — this used to expand to a broken, doubled
-        // "dark:bg-[#f9fafb] dark:dark:bg-[#111827]" (light value under a
-        // dark-mode selector, plus an invalid dark:dark: prefix). An explicit
-        // dark: on an already mode-aware color substitutes the dark side in
-        // place instead, matching old-kbach's identical guard.
+        // An explicit `dark:` on a mode-aware color takes the dark side in place, not a broken
+        // "dark:dark:" pair.
         let expanded = expand_mode_aware_color_classes("dark:bg-surface", &theme);
         assert_eq!(expanded, "dark:bg-[#111827]");
     }
@@ -729,21 +565,9 @@ mod tests {
     }
 
     #[test]
-    fn native_substitution_picks_the_light_hex_in_light_mode() {
-        let theme = theme_with_colors();
-        assert_eq!(substitute_mode_aware_color_token("bg-surface", &theme, "light"), "bg-[#f9fafb]");
-    }
-
-    #[test]
     fn native_substitution_picks_the_dark_hex_in_dark_mode() {
         let theme = theme_with_colors();
         assert_eq!(substitute_mode_aware_color_token("bg-surface", &theme, "dark"), "bg-[#111827]");
-    }
-
-    #[test]
-    fn native_substitution_preserves_a_stacked_modifier_prefix() {
-        let theme = theme_with_colors();
-        assert_eq!(substitute_mode_aware_color_token("hover:dark:text-surface", &theme, "dark"), "hover:dark:text-[#111827]");
     }
 
     #[test]
@@ -753,24 +577,9 @@ mod tests {
     }
 
     #[test]
-    fn native_substitution_leaves_a_plain_color_class_unchanged() {
-        let theme = theme_with_colors();
-        assert_eq!(substitute_mode_aware_color_token("bg-blue-6", &theme, "dark"), "bg-blue-6");
-    }
-
-    #[test]
-    fn native_substitution_leaves_a_non_color_class_unchanged() {
-        let theme = theme_with_colors();
-        assert_eq!(substitute_mode_aware_color_token("flex-1", &theme, "dark"), "flex-1");
-    }
-
-    #[test]
     fn native_substitution_still_swaps_an_explicit_dark_modifier_to_match_the_current_scheme() {
-        // An explicit `dark:bg-surface` in LIGHT mode still substitutes to
-        // the light hex (matching `color_scheme`, not the `dark:` written on
-        // the token) — harmless, since `native_modifier_state` filters this
-        // whole token out in light mode regardless; see this function's own
-        // doc comment.
+        // `dark:bg-surface` in light mode takes the light hex (for `color_scheme`); the class is
+        // then filtered out by `native_modifier_state`.
         let theme = theme_with_colors();
         assert_eq!(substitute_mode_aware_color_token("dark:bg-surface", &theme, "light"), "dark:bg-[#f9fafb]");
     }

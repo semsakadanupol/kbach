@@ -1,11 +1,6 @@
 /**
- * Forked from packages/react/src/terminalWarn.ts rather than imported —
- * this package runs against arbitrary target projects (including pure RN
- * ones that never depend on @kbach/react at all), so it can't take that
- * package as a runtime dependency just for ~40 lines of ANSI helpers. Kept
- * in sync by hand: same "→ [Kbach]" tag, same TTY/NO_COLOR gating, same
- * palette choices (see that file's doc comment for why gray uses "bright
- * black" instead of SGR "dim").
+ * Terminal colors, a copy of @kbach/react's terminalWarn.ts: the CLI runs in projects that don't
+ * have @kbach/react. Keep the two the same.
  */
 const useColor = !!process.stdout?.isTTY && !process.env.NO_COLOR;
 const paint = (code: string, s: string) => (useColor ? `\x1b[${code}m${s}\x1b[0m` : s);

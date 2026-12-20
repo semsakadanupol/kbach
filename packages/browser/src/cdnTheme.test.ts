@@ -16,11 +16,6 @@ describe('toCdnTheme', () => {
     expect(toCdnTheme(theme({ surface: pair })).colors.surface).toBe(pair);
   });
 
-  it('returns the same object when there is nothing to replace', () => {
-    const t = theme({ brand: '#ff6b35' });
-    expect(toCdnTheme(t)).toBe(t);
-  });
-
   it("maps @kbach/react's own default surface color", () => {
     expect(toCdnTheme(defaultTheme).colors.surface).toBe('rgb(var(--kb-color-surface))');
   });

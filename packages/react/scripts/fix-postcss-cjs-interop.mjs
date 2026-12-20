@@ -1,21 +1,7 @@
-// dist/postcss-plugin.js's CJS build ends with `module.exports =
-// __toCommonJS(postcss_plugin_exports)`, giving `{ default: kbachPostcss,
-// __esModule: true }` — a plain object, not the callable plugin function
-// itself. Next.js's internal postcss plugin loader (and any other
-// require()-based postcss.config loader, which is the norm — postcss
-// configs are conventionally CJS) does `require('@kbach/react/postcss')`
-// expecting either a function or an object with `.postcss === true`
-// directly on it; getting `{ default: fn }` instead means neither check
-// passes, so the loader hands the wrapper object itself to
-// `new postcss.Processor([...])`, which throws "[object Object] is not a
-// PostCSS plugin" (webpack) or silently no-ops (Turbopack — confirmed live
-// against a real `create-next-app` scaffold on both bundlers).
-//
-// tsup ships a `cjsInterop` option that's supposed to append exactly this
-// shim automatically, but it did not fire for this entry in this build
-// (verified: identical output with and without the option enabled) — so,
-// same as react-native's append-classname-types.mjs, this is a
-// deterministic post-build step instead of trusting tsup's own mechanism.
+// The CommonJS build of dist/postcss-plugin.js exports `{ default: kbachPostcss }`, but PostCSS
+// config loaders (Next.js's among them) `require()` it and want the plugin function itself: webpack
+// fails with "[object Object] is not a PostCSS plugin", Turbopack does nothing. This makes
+// `module.exports` the function. tsup's `cjsInterop` option doesn't do it for this entry.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';

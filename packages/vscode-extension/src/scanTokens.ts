@@ -1,22 +1,9 @@
 /**
- * Finds every candidate class token in a document, WITH its absolute
- * character offset, for diagnostics to anchor a range to — the one thing
- * `@kbach/react`'s own build-time scanner (`vite-plugin/scan.ts`) never
- * needed, since it only ever checked SET membership, not position.
+ * Finds the classes in a document with their positions, for the underlines.
  *
- * Deliberately narrower than that scanner: only `className="..."` /
- * `kb="..."` literal-string attributes, and `clsx(/cn(/kb(/classnames(/cx(`
- * call arguments' QUOTED string literals — no backtick-template-literal
- * catch-all. That catch-all is exactly what caused real false-positive
- * "Unknown class" warnings on plain prose earlier in this project's own
- * history (see packages/react/src/vite-plugin/scan.ts's own doc comments
- * on `isJsxExpressionChildTemplateLiteral`/`hasUnbracketedParen`) — a
- * missed dynamic class there just means the BUILD doesn't statically see
- * it (safe default: still resolves fine via runtime `kb()`), but a false
- * positive HERE is a live, in-your-face squiggly underline on text that
- * was never a class at all. Erring conservative is the right trade in an
- * editor diagnostic, the opposite of the build-time scanner's own
- * reasoning.
+ * Narrower than the build's scanner: only `className="…"` / `kb="…"` and the quoted strings in
+ * `clsx(`, `cn(`, `kb(`, `classnames(` and `cx(` calls, no template literals. A class the build
+ * misses still works at run time; an underline on words that aren't classes is worse.
  */
 
 import { classesWithOffsets } from '@kbach/react/tools';
@@ -32,7 +19,7 @@ export interface TokenMatch {
   prefix: string;
 }
 
-/** Every class in `str`, variant groups applied (2026-11-28; `@kbach/react/tools`'s classesWithOffsets). */
+/** Every class in `str`, variant groups applied (as `@kbach/react/tools`'s classesWithOffsets). */
 export function splitTokensWithOffsets(str: string, baseOffset: number): TokenMatch[] {
   return classesWithOffsets(str, baseOffset).map(({ cls, start, end }) => {
     const written = str.slice(start - baseOffset, end - baseOffset);
@@ -54,10 +41,8 @@ const QUOTED_STRING_RE = /(["'])((?:(?!\1).)*)\1/g;
 const MAX_BLOCK_SCAN_LEN = 20_000;
 
 /**
- * `code` with every `//` and `/* *\/` comment replaced by spaces (newlines
- * kept), so offsets still line up with the document. A `clsx('…')` example
- * written in a comment used to be checked like real code. Strings are
- * skipped over, so a "//" inside one (a URL) isn't taken for a comment.
+ * `code` with every comment replaced by spaces (newlines kept), so offsets still match. Strings are
+ * skipped, so a "//" in one isn't a comment.
  */
 function blankComments(code: string): { code: string; strings: [number, number][] } {
   const out = code.split('');
@@ -112,9 +97,8 @@ function insideString(strings: [number, number][], offset: number): boolean {
   return false;
 }
 
-// A string on either side of a comparison is a value being tested, not a
-// class: in `clsx(lang === 'diff' && 'bg-green-6/10')` only the second
-// string is classes (same rule as @kbach/react's build-time scanner).
+// A string in a comparison is a value, not classes: in `clsx(lang === 'diff' && 'bg-green-6/10')`
+// only the second one is.
 const COMPARED_BEFORE_RE = /[=!]==?\s*$/;
 const COMPARED_AFTER_RE = /^\s*[=!]==?/;
 
@@ -143,10 +127,9 @@ export function scanClassStrings(rawCode: string, kind: DocumentKind = 'js'): Cl
   return kind === 'html' ? scanHtmlClassStrings(rawCode) : scanJsClassStrings(rawCode);
 }
 
-// `el.classList.add('a', 'b')` / `remove` / `replace('a', 'b')`: every quoted argument is a class;
-// `toggle('a', on)`: the first. Read in an HTML page's inline scripts, where @kbach/browser styles
-// every class the page ends up with (not in JS/TS files: a React app's classList is usually a
-// plain CSS hook, and a false underline there is worse than a missed one).
+// `classList.add('a', 'b')`, `remove`, `replace`: every quoted argument; `toggle('a', on)`: the
+// first. Only in an HTML page's scripts, where the CDN script styles every class; in a React app
+// classList is usually a plain CSS hook.
 const CLASS_LIST_RE = /\bclassList\s*\.\s*(add|remove|toggle|replace)\s*\(/g;
 
 function scanJsClassStrings(rawCode: string, options: { classList?: boolean } = {}): ClassString[] {
@@ -159,18 +142,14 @@ function scanJsClassStrings(rawCode: string, options: { classList?: boolean } = 
     // `'<div className="x" />'` written inside a JS string (a test fixture,
     // a code sample) is text, not JSX.
     if (insideString(strings, m.index)) continue;
-    // The opening quote is the first occurrence of the captured quote
-    // character in the whole match (`className="` or `kb='`) — content
-    // starts exactly one character after it.
+    // Content starts right after the opening quote.
     const contentStart = m.index + m[0].indexOf(m[1]!) + 1;
     found.push({ start: contentStart, text: m[2]! });
   }
 
   CALL_RE.lastIndex = 0;
   while ((m = CALL_RE.exec(code)) !== null) {
-    // A real call is never inside quotes: `cn(` in a string (a test
-    // fixture, a message) used to start a "call" that ran into the code
-    // after it, flagging every word there.
+    // A real call is never inside quotes.
     if (insideString(strings, m.index)) continue;
     let depth = 1;
     let i = m.index + m[0].length;
@@ -228,10 +207,8 @@ interface HtmlAttribute {
 }
 
 /**
- * The tag starting at `lt` (a `<` followed by a letter), read the way a browser tokenizes it: its
- * attributes, quoted values may span lines and hold a `>` (`[&>p]:mt-2`). `end` is just past its
- * `>`, or the text's end for a tag still being typed (`open`). Null when `lt` doesn't start a tag
- * (`a < b` in text).
+ * The tag at `lt`, read as a browser does: attribute values may span lines and hold a `>`. `end` is
+ * just past its `>`, or the text's end for a tag being typed (`open`). Null when `lt` isn't a tag.
  */
 export function readHtmlTag(text: string, lt: number): { name: string; attributes: HtmlAttribute[]; end: number; open: boolean } | null {
   const m = /^<([a-zA-Z][\w:.-]*)/.exec(text.slice(lt, lt + 80));
@@ -291,10 +268,8 @@ function isJsScript(attributes: HtmlAttribute[]): boolean {
 const TEMPLATE_SYNTAX_RE = /\{\{|\{%|\$\{|<%|<\?/;
 
 /**
- * Every `class` attribute's value in an HTML page, and the class strings of its inline scripts
- * (`clsx(`…, `classList.add(`…). Comments are skipped, and so are `<style>`, `<textarea>` and
- * `<title>` content (text, not tags); `:class` / `[class.x]` (Vue, Alpine, Angular bindings) are
- * other attributes, not `class`.
+ * Every `class` value in an HTML page, and the class strings in its inline scripts. Comments,
+ * `<style>`, `<textarea>` and `<title>` are skipped; `:class` and `[class.x]` aren't `class`.
  */
 function scanHtmlClassStrings(html: string): ClassString[] {
   const found: ClassString[] = [];
@@ -333,16 +308,9 @@ function scanHtmlClassStrings(html: string): ClassString[] {
 }
 
 /**
- * Splits a single class token on ':' outside `[...]` brackets — modifier
- * segments first, the base utility last (`dark:bg-[url(a:b)]` ->
- * `['dark', 'bg-[url(a:b)]']`). Parentheses count too, as in the engine's
- * own parser: the `:` of `text-(length:--size)` is a type hint, not a
- * modifier separator. The ONE copy every TypeScript caller in
- * this package uses (`colorToken.ts`, `nativeUnsupported.ts`), so the
- * color decorator and the native-unsupported diagnostic can never split
- * the same token two different ways. `scripts/generate-vocabulary.mjs`
- * keeps its own plain-JS copy only because it runs as a standalone Node
- * script, before any TypeScript build — keep it in sync with this one.
+ * Splits a class on `:` outside brackets and parentheses, variants first: `dark:bg-[url(a:b)]` ->
+ * `['dark', 'bg-[url(a:b)]']`; in `text-(length:--size)` the `:` is a type hint. The one copy in
+ * this package; scripts/generate-vocabulary.mjs keeps its own, keep them the same.
  */
 export function splitRespectingBrackets(token: string): string[] {
   const parts: string[] = [];

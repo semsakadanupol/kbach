@@ -1,44 +1,20 @@
 #!/usr/bin/env node
-// Generates a TRIMMED copy of the wasm-pack web-target glue
-// (dist/kbach_core_engine.js) for @kbach/react-native's nativeBridge.web.ts
-// to import directly as its own source file, instead of depending on the
-// external @kbach/core-engine package for the web path at all.
+// Writes a trimmed copy of wasm-pack's web glue (dist/kbach_core_engine.js) for
+// @kbach/react-native's nativeBridge.web.ts.
 //
-// Why this needs to exist rather than just `import { initSync,
-// resolve_style_json } from '@kbach/core-engine'`: the FULL glue file also
-// contains an unused async `init()`/`__wbg_init` function (wasm-bindgen's
-// default export) whose body references `import.meta.url` — and
-// `import.meta` is syntactically valid ONLY inside an ES module. Metro
-// doesn't always load @kbach/react-native's dependency graph as ESM
-// uniformly across every bundling target: Expo Router's static-rendering
-// (SSR) server bundle in particular loads it in a context where
-// `import.meta` throws "Cannot use 'import.meta' outside a module" at
-// PARSE time — before any code even runs, since the dead `init()` function
-// is never called but its source text still has to parse — confirmed by
-// hand against a real Expo Router app with static rendering enabled.
-// nativeBridge.web.ts never calls that function at all (it uses
-// `initSync()` with the base64-embedded binary from generate-wasm-base64.mjs
-// instead), so the fix is removing it from the copy react-native actually
-// ships, not chasing every bundler's module-format quirks.
+// The full glue has an unused async `init()` that uses `import.meta.url`. Expo Router's server
+// bundle doesn't load it as an ES module, so the file fails to parse ("Cannot use 'import.meta'
+// outside a module") even though `init()` is never called. nativeBridge.web.ts uses `initSync()`
+// with the base64 binary instead.
 //
-// Strips (by name, brace-matched — not needed by nativeBridge.web.ts):
-//   - default_colors_json (build-time-only export)
-//   - generate_css (the `.class`-selector CSS generator @kbach/react uses
-//     against a real DOM `className` — Expo Web can't use it at all, since
-//     react-native-web doesn't forward `className` to the DOM; see
-//     generate_css_attr's own doc comment in lib.rs)
-//   - __wbg_load, __wbg_init (the async init path; __wbg_init is the one
-//     that references import.meta.url)
-// Keeps everything else — the marshaling helpers, `resolve_style_json`,
-// `generate_css_attr` (the `[data-kb~="..."]`-selector CSS generator Expo
-// Web's hover:/focus:/group-*/etc. support uses), and `initSync` —
-// byte-for-byte as wasm-bindgen generated them, so this script only ever
-// removes code, never rewrites logic by hand.
+// Removed (by name, matching braces):
+//   - default_colors_json (build time only)
+//   - generate_css (the `.class` CSS; react-native-web doesn't pass `className` to the page)
+//   - __wbg_load, __wbg_init (the async init; __wbg_init uses import.meta.url)
+// Everything else stays exactly as wasm-bindgen wrote it, so this only removes code.
 //
-// Usage: node generate-web-glue.mjs <output-path-relative-to-cwd>
-// Run manually after `npm run build` regenerates dist/kbach_core_engine.js
-// — not wired into any prebuild hook, same reasoning as this directory's
-// other generate-*.mjs scripts.
+// Usage: node generate-web-glue.mjs <output-path-relative-to-cwd> Run by hand after `npm run build`
+// rebuilds dist/kbach_core_engine.js.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { dirname, join } from 'path';
@@ -61,9 +37,7 @@ function stripFunction(src, startMarker) {
   if (start === -1) {
     throw new Error(`generate-web-glue.mjs: expected to find "${startMarker}" in ${glueSourcePath} — wasm-bindgen's codegen may have changed; update this script's strip list.`);
   }
-  // Absorb a directly-preceding JSDoc block (and the blank line before it,
-  // if any) so removing the function doesn't leave an orphaned comment
-  // describing code that's no longer there.
+  // Remove the doc comment right before the function too (and the blank line before it).
   const docEnd = src.lastIndexOf('*/', start);
   const docStart = docEnd === -1 ? -1 : src.lastIndexOf('/**', docEnd);
   if (docStart !== -1 && src.slice(docEnd + 2, start).trim() === '') {

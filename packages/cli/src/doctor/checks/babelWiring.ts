@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isBabelPluginWired } from '../../codemods/babelConfig';
 import { findFirstExisting } from '../../fsFind';
+import { rel } from '../../ui';
 import type { DoctorCheckResult } from '../types';
 
 const PLUGIN_ENTRY = '@kbach/react-native/babel-plugin';
@@ -12,7 +13,7 @@ export function checkBabelPluginWiring(root: string): DoctorCheckResult {
     return {
       label: 'babel.config.js has the kbach plugin',
       status: 'fail',
-      fix: 'No babel.config.js found at the project root.',
+      fix: 'There is no babel.config.js in the project folder.',
     };
   }
   const result = isBabelPluginWired(readFileSync(path, 'utf-8'), PLUGIN_ENTRY);
@@ -20,7 +21,7 @@ export function checkBabelPluginWiring(root: string): DoctorCheckResult {
     return {
       label: 'babel.config.js has the kbach plugin',
       status: 'fail',
-      fix: `Couldn't verify automatically (${result.reason}) — confirm '${PLUGIN_ENTRY}' appears in the plugins array in ${path}.`,
+      fix: `Couldn't read it (${result.reason}). Check that ${rel(root, path)} lists '${PLUGIN_ENTRY}' in plugins.`,
     };
   }
   return result.wired
@@ -28,6 +29,6 @@ export function checkBabelPluginWiring(root: string): DoctorCheckResult {
     : {
         label: 'babel.config.js has the kbach plugin',
         status: 'fail',
-        fix: `Run \`npx @kbach/cli init\` or add '${PLUGIN_ENTRY}' to the plugins array in ${path}.`,
+        fix: `Add '${PLUGIN_ENTRY}' to plugins in ${rel(root, path)}.`,
       };
 }

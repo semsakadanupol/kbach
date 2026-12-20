@@ -6,17 +6,8 @@ const EOCD_MIN_SIZE = 22;
 const MAX_COMMENT_SEARCH = 65_557; // EOCD_MIN_SIZE + max 16-bit comment length (65535)
 
 /**
- * Lists every entry NAME in a `.zip`/`.apk`'s central directory — no
- * decompression, so no zip library dependency is needed: existence checks
- * only ever need the directory listing, never an entry's content. Reads
- * the End Of Central Directory record from the tail of the file (scanning
- * backward for its signature, since it can be followed by a variable-
- * length comment) and walks the central directory it points to. Returns
- * null rather than throwing for anything this minimal parser doesn't
- * handle (not a zip at all, or ZIP64 — used by only the largest APKs,
- * verified out of scope here since `doctor` just needs a yes/no answer
- * and a null "can't tell" is a safe, honest result for a check to report
- * as inconclusive rather than a false negative).
+ * The entry names in a `.zip` or `.apk`, read from its central directory without unzipping
+ * anything. Null for what this can't read (not a zip, or ZIP64), which `doctor` reports as unknown.
  */
 export function listZipEntryNames(zipPath: string): string[] | null {
   let buf: Buffer;

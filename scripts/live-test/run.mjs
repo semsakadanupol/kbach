@@ -1,19 +1,13 @@
 #!/usr/bin/env node
-// Tests the PUBLISHED packages, as a user gets them from npm, on every platform: variant groups
-// (`hover:(a b)`) and compose (kbach.config.js) through
-//   - the CDN: @kbach/browser from jsDelivr, in jsdom with the real network;
-//   - a Vite build and a Next.js 16 build (Turbopack, then webpack) using @kbach/react;
-//   - @kbach/react-native's JSX runtime on Expo Go's JS engine, on the native path and on the web.
+// Tests the published packages as a user installs them, in a fresh temp folder: variant groups and
+// compose on the CDN, in a Vite and a Next.js build, and in React Native (JS engine, native, web).
 //
-//   npm run test:live                 the packages tagged beta
-//   npm run test:live -- --tag latest  or any dist-tag / version
-//   npm run test:live -- --keep        keep the temp project (always kept when a check fails)
-//   npm run test:live -- --local       this workspace's packages, packed as npm publish would pack
-//                                      them (build them first; no CDN check: it needs the published file)
+//   npm run test:live                  the beta packages
+//   npm run test:live -- --tag latest  any dist-tag or version
+//   npm run test:live -- --keep        keep the temp project (kept anyway when a check fails)
+//   npm run test:live -- --local       this workspace's packages, packed (build first; no CDN check)
 //
-// Everything is installed into a fresh temp folder, never from this workspace, so this is what
-// a release really ships. Needs the network; not part of `npm test` or CI. Run it with --local
-// before a publish, and as it is after one, once `npm view @kbach/<pkg> dist-tags` shows the new version.
+// Needs the network; not part of `npm test`. Run it with --local before a publish, and again after.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, cpSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';

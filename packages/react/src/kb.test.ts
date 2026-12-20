@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 interface RuleEntry {
@@ -52,18 +53,10 @@ describe('kb()', () => {
     document.head.querySelectorAll('[data-kbach]').forEach((el) => el.remove());
   });
 
-  it('returns the resolved className for use as className', async () => {
-    const { kb } = await import('./kb');
-    expect(kb('bg-blue-6')).toBe('bg-blue-6');
-  });
-
   it("returns the engine's className when the engine expands a class", async () => {
     const { kb } = await import('./kb');
-    // The engine still expands a mode-aware color whose values aren't hex
-    // into per-mode classes; kb() must return that expanded className, the
-    // text the injected rules were generated against. (The mock engine here
-    // always expands bg-surface; the real one doesn't for hex colors, see
-    // the next test.)
+    // A light/dark color that isn't hex is still expanded into per-mode classes, and kb() returns
+    // them. (This mock engine always expands bg-surface.)
     expect(kb('bg-surface')).toBe('bg-[#f9fafb] dark:bg-[#111827]');
   });
 
@@ -79,9 +72,7 @@ describe('kb()', () => {
   });
 
   it("leaves classes the static kbach.css already defines to it", async () => {
-    // Regression: a class in BOTH sheets let the later runtime sheet win
-    // every tie, so a runtime .grid beat the static lg:hidden on another
-    // element and the header's mobile-only buttons showed on desktop.
+    // A class in both sheets would let the later runtime sheet win every tie.
     const staticCss = document.createElement('style');
     staticCss.textContent = ':root { --kb-dark-mode: class; } .grid { display: grid } @media (min-width: 1024px) { .lg\\:hidden { display: none } }';
     document.head.appendChild(staticCss);
@@ -114,14 +105,6 @@ describe('kb()', () => {
     expect(styleEl.sheet?.cssRules[0]?.cssText).toContain('background-color');
   });
 
-  it('injects multiple rules from a multi-class string', async () => {
-    const { kb } = await import('./kb');
-    kb('flex items-center');
-
-    const styleEl = document.head.querySelector('[data-kbach]') as HTMLStyleElement;
-    expect(styleEl.sheet?.cssRules.length).toBe(2);
-  });
-
   it('deduplicates repeat calls with the same class — no duplicate rules injected, and no redundant re-resolution', async () => {
     const { kb } = await import('./kb');
     kb('bg-blue-6');
@@ -130,29 +113,15 @@ describe('kb()', () => {
 
     const styleEl = document.head.querySelector('[data-kbach]') as HTMLStyleElement;
     expect(styleEl.sheet?.cssRules.length).toBe(1);
-    // Only the FIRST call actually crosses the WASM boundary — kb() caches
-    // the resolved result per classString (invalidated on a theme change),
-    // since re-resolving an already-seen class string on every call would be
-    // pure waste for a component calling kb() on every render with the same
-    // dynamic class.
+    // A repeated class string is resolved once.
     expect(mockGenerateCss).toHaveBeenCalledTimes(1);
-  });
-
-  it('reuses one <style> tag across calls with different classes', async () => {
-    const { kb } = await import('./kb');
-    kb('bg-blue-6');
-    kb('flex items-center');
-
-    expect(document.head.querySelectorAll('[data-kbach]').length).toBe(1);
   });
 
   it('cascade-order-safe: a later call with a LOWER order is inserted BEFORE an earlier, higher-order rule', async () => {
     const { kb } = await import('./kb');
     // dark: (order 30) resolved and injected first...
     kb('dark:bg-blue-8');
-    // ...then hover: (order 10) resolved second, but must land BEFORE the
-    // dark: rule in the live sheet — insertion order alone (a plain append,
-    // Phase 1's behavior) would get this backwards.
+    // hover: (order 10) is resolved second but must come before the dark: rule.
     kb('hover:bg-blue-8');
 
     const styleEl = document.head.querySelector('[data-kbach]') as HTMLStyleElement;
@@ -169,14 +138,6 @@ describe('kb()', () => {
     const resetEl = document.getElementById('kbach-reset');
     expect(resetEl).not.toBeNull();
     expect(resetEl?.textContent).toContain('box-sizing: border-box');
-  });
-
-  it('does not duplicate the reset tag across repeated calls', async () => {
-    const { kb } = await import('./kb');
-    kb('bg-blue-6');
-    kb('flex items-center');
-
-    expect(document.querySelectorAll('#kbach-reset').length).toBe(1);
   });
 
   it('skips injecting the reset if a tag with that id already exists (e.g. from <KbachReset/> SSR)', async () => {

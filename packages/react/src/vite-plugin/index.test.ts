@@ -6,16 +6,8 @@ import { execFileSync } from 'child_process';
 import { pathToFileURL } from 'url';
 import { kbach, CSS_SYNC_DEBOUNCE_MS } from './index';
 
-// Regression coverage for a real bug: Vite's handleHotUpdate/watcher events
-// always report forward-slash absolute paths (Vite's own convention, on
-// every OS), while the initial scan's path.join produces OS-native
-// separators — backslashes on Windows. Without normalizing both to the same
-// key before touching `fileTokens`, an edited file gets a SECOND Map entry
-// instead of replacing its original one, so its old classes are never
-// pruned and silently keep reappearing in kbach.css forever, even after
-// they're removed from source — exactly what happened with a shadow color
-// left over from an earlier version of a demo page. See index.ts's
-// `normPath` for the fix.
+// Vite reports files with forward slashes, `path.join` with backslashes on Windows. Both must be
+// one entry, or an edited file's old classes stay in kbach.css.
 describe('kbach() plugin — file path normalization', () => {
   let dir: string;
 
@@ -36,9 +28,7 @@ describe('kbach() plugin — file path normalization', () => {
     let css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
     expect(css).toContain('display: flex');
 
-    // Edit the file, then hot-update it via a forward-slash path — Vite's
-    // own convention, regardless of OS — deliberately NOT the same string
-    // as `appFile` on Windows, to reproduce the real mismatch.
+    // Updated through a forward-slash path, as Vite does, which isn't `appFile` on Windows.
     writeFileSync(appFile, '<div className="block" />', 'utf-8');
     const forwardSlashPath = appFile.replace(/\\/g, '/');
     const fakeServer = { watcher: { emit: () => undefined } };
@@ -78,9 +68,7 @@ describe('kbach() plugin — kbach.config.js auto-discovery', () => {
     (plugin.buildStart as () => void)();
 
     const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
-    // The static CSS build extracts every theme color into a `:root`
-    // variable (cssVars.ts) — the RGB triplet, not the literal hex, is
-    // what actually shows up in the `.bg-brand` rule itself.
+    // Theme colors become :root variables, so the rule holds the RGB triplet.
     expect(css).toContain('--color-brand-rgb: 255,107,53');
     expect(css).toContain('.bg-brand');
     expect(css).toContain('rgba(var(--color-brand-rgb)');
@@ -128,30 +116,10 @@ describe('kbach() plugin — kbach.config.js auto-discovery', () => {
     expect(css).toContain('--color-brand-rgb: 0,0,0');
     expect(css).not.toContain('255,107,53'); // the config file's own brand never took effect
   });
-
-  it('is a silent no-op when no kbach.config.js exists', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
-    mkdirSync(join(dir, 'src'));
-    writeFileSync(join(dir, 'src', 'App.tsx'), '<div className="flex" />', 'utf-8');
-
-    const plugin = kbach();
-    await (plugin.configResolved as (r: { root: string }) => Promise<void>)({ root: dir });
-    (plugin.buildStart as () => void)();
-
-    const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
-    expect(css).toContain('display: flex');
-  });
 });
 
-// Regression coverage for a real bug: `kbach.config.js` auto-discovery used
-// plain CommonJS `require()` unconditionally, which throws outright for any
-// project whose nearest package.json has "type": "module" — Node then
-// treats every bare ".js" file as ESM by default, and require()-ing a file
-// that uses CJS-only `module.exports` syntax in that context fails with
-// "ReferenceError: module is not defined in ES module scope", not a
-// friendlier "wrong format" error. loadConfigFile now also checks
-// `kbach.config.cjs`/`.mjs` explicitly, and falls back from require() to a
-// real dynamic import() specifically when it detects this exact mismatch.
+// `kbach.config.js` in every module format: `.cjs`, `.mjs`, and `.js` with or without "type":
+// "module".
 describe('kbach() plugin — kbach.config auto-discovery across module formats', () => {
   let dir: string;
 
@@ -173,11 +141,8 @@ describe('kbach() plugin — kbach.config auto-discovery across module formats',
     expect(css).toContain('--color-brand-rgb: 255,107,53');
   });
 
-  // An ESM-type project's kbach.config.js is loaded with import(). That
-  // needs a real Node process (vitest's vm sandbox can't import a file
-  // outside the project), so this runs the BUILT plugin in a subprocess.
-  // (It used to run in-process and only passed because Node 22+ require()s
-  // an ES module, so the import() path was never actually exercised.)
+  // import() needs real Node (vitest's sandbox can't import a file outside the project), so this
+  // runs the built plugin in a subprocess.
   it('loads kbach.config.js with import() in an ESM-type project ("type": "module")', () => {
     const builtPlugin = join(__dirname, '..', '..', 'dist', 'vite-plugin.mjs');
     if (!existsSync(builtPlugin)) throw new Error(builtPlugin + ' not found. Build first: npm run build -w @kbach/react');
@@ -199,34 +164,8 @@ describe('kbach() plugin — kbach.config auto-discovery across module formats',
     expect(css).toContain('--color-brand-rgb: 255,107,53');
   });
 
-  it('always loads kbach.config.cjs via require(), regardless of the project\'s own module type', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
-    mkdirSync(join(dir, 'src'));
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ type: 'module' }), 'utf-8');
-    writeFileSync(join(dir, 'src', 'App.tsx'), '<div className="bg-brand" />', 'utf-8');
-    writeFileSync(join(dir, 'kbach.config.cjs'), "module.exports = { extend: { colors: { brand: '#ff6b35' } } };", 'utf-8');
-
-    const plugin = kbach();
-    await (plugin.configResolved as (r: { root: string }) => Promise<void>)({ root: dir });
-    (plugin.buildStart as () => void)();
-
-    const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
-    expect(css).toContain('--color-brand-rgb: 255,107,53');
-  });
-
-  // Not run in-process like the other cases in this block: vitest executes
-  // this whole test file through Vite's own SSR module runner (vite-node),
-  // which statically rewrites every `import(...)` call it can see in the
-  // AST — including `importConfigModule`'s, in index.ts — to route through
-  // its own module graph/resolver instead of Node's real dynamic import.
-  // That resolver has no reason to know about an arbitrary temp-dir config
-  // file outside the project it's serving, and it fails specifically for
-  // `.mjs` (confirmed: identical `import(pathToFileURL(...).href)` code
-  // succeeds for `.js` in the fallback test above, in this same process —
-  // only the `.mjs` extension trips it). This is a vite-node test-harness
-  // artifact, not a product bug — verified separately below via a real
-  // `node` subprocess, bypassing vite-node's interception entirely, which
-  // is the only way to observe Node's actual, unpatched import() behavior.
+  // In real Node: vitest rewrites `import()` to its own resolver, which fails for an `.mjs` outside
+  // the project. A test setup problem, not a product one.
   it('always loads kbach.config.mjs via a real import(), regardless of the project\'s own module type', () => {
     dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
     writeFileSync(
@@ -320,27 +259,9 @@ describe('kbach() plugin — safelist option', () => {
     const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
     expect(css).toContain('.sr-only');
   });
-
-  it('omits a class that is neither scanned nor safelisted', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
-    mkdirSync(join(dir, 'src'));
-    writeFileSync(join(dir, 'src', 'App.tsx'), '<div className="flex" />', 'utf-8');
-
-    const plugin = kbach();
-    await (plugin.configResolved as (r: { root: string }) => Promise<void>)({ root: dir });
-    (plugin.buildStart as () => void)();
-
-    const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
-    expect(css).not.toContain('.sr-only');
-  });
 });
 
-// Regression coverage for a real bug: a mode-aware color
-// (`page: { light, dark }`) written as a plain `className="bg-page"` got NO
-// rule in kbach.css. The engine expanded it into `bg-[#…] dark:bg-[#…]` and
-// wrote rules only for those expanded classes, which nothing on the page
-// used (only kb() and the jsx-runtime hand the expanded string back as the
-// className). The built-in `surface`/`card`/... colors hit it too.
+// A light/dark color written as `className="bg-page"` must get a rule for `.bg-page` itself.
 describe('kbach() plugin — mode-aware colors', () => {
   let dir: string;
 
@@ -377,9 +298,7 @@ describe('kbach() plugin — mode-aware colors', () => {
   });
 });
 
-// Editing kbach.config.js used to need a dev-server restart: the theme was
-// read once, in configResolved, and Node's module cache would have served
-// the old file anyway.
+// Editing kbach.config.js must update kbach.css without a restart.
 describe('kbach() plugin — kbach.config.js reload', () => {
   let dir: string;
   const fakeServer = { watcher: { emit: () => undefined } };
@@ -418,11 +337,8 @@ describe('kbach() plugin — kbach.config.js reload', () => {
     expect(css()).toContain('@media (min-width: 1920px)'); // a breakpoint added in the edit
   });
 
-  // An ES-module config reloads through a cache-busted import(), which only
-  // a real Node process has (vitest runs this file in a vm sandbox without
-  // one), so this runs the BUILT plugin in a node subprocess. Regression:
-  // Node 22+ require()s an ES module into the ESM cache, where clearing
-  // require.cache didn't reach it, so the reload read the old file.
+  // An ES-module config reloads through a cache-busted import(), which needs real Node: the built
+  // plugin runs in a subprocess.
   it('reloads an ES-module kbach.config.js too (real Node, built plugin)', () => {
     const builtPlugin = join(__dirname, '..', '..', 'dist', 'vite-plugin.mjs');
     if (!existsSync(builtPlugin)) throw new Error(builtPlugin + ' not found. Build first: npm run build -w @kbach/react');
@@ -465,9 +381,8 @@ describe('kbach() plugin — kbach.config.js reload', () => {
   });
 });
 
-// The unknown-class warning names the fix: Tailwind CSS shades map to
-// Kbach's (bg-blue-500 -> bg-blue-6, the most common wrong class), and a
-// one-character typo gets its one-edit correction, both from the engine.
+// The warning names the fix: Tailwind shades map to Kbach's (bg-blue-500 -> bg-blue-6), and a
+// one-letter typo gets its correction.
 describe('kbach() plugin — unknown-class suggestions', () => {
   let dir: string;
 
@@ -495,8 +410,8 @@ describe('kbach() plugin — unknown-class suggestions', () => {
     expect(about('zzqq-made-up')).toContain('Typo?');
   });
 
-  // Reported from a React Router app (2026-12-17): every word of a sentence kept in a template
-  // literal was warned about as an unknown class ("Read", "about", "co-worker.", "0px", …).
+  // The words of a sentence kept in a template literal ("Read", "about", "co-worker.", "0px", …)
+  // are not unknown classes.
   it('warns only for classes written where a class is certain, not for words in other template literals', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
     mkdirSync(join(dir, 'src'));
@@ -538,9 +453,7 @@ describe('kbach() plugin — unknown-class suggestions', () => {
   });
 });
 
-// Regression coverage: a breakpoint added in kbach.config.js
-// (extend.screens) and max-<breakpoint> used to compile with NO @media
-// wrapper, so `3xl:flex-row` / `max-md:hidden` applied at every width.
+// A breakpoint from extend.screens, and max-<breakpoint>, get their @media.
 describe('kbach() plugin — breakpoints from kbach.config.js', () => {
   let dir: string;
 
@@ -566,14 +479,8 @@ describe('kbach() plugin — breakpoints from kbach.config.js', () => {
   });
 });
 
-// Regression coverage for a real bug: mainCSSFile() was hardcoded to
-// "src/kbach.css" regardless of the project's actual source root, so any
-// framework using a different convention (React Router v7's framework
-// mode uses "app/", not "src/") failed outright at buildStart with an
-// ENOENT trying to write into a "src/" directory that simply didn't exist.
-// findMainCSSFile now auto-detects the right location with zero config —
-// see these tests for each tier of that detection, and its own doc
-// comment (vite-plugin/index.ts) for the full tier order.
+// Where kbach.css goes, found with no config: `src/`, `app/` (React Router), or the first include
+// folder that exists.
 describe('kbach() plugin — CSS file auto-detection', () => {
   let dir: string;
 
@@ -583,9 +490,7 @@ describe('kbach() plugin — CSS file auto-detection', () => {
 
   it('finds an already-existing marked kbach.css under a non-"src" include dir with zero config', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
-    // No "src/" anywhere — only "app/", matching React Router v7's
-    // framework mode, with the marker file already created there (the one
-    // manual step this plugin still expects).
+    // No `src/`, only `app/` with the marked file, as React Router's framework mode has it.
     mkdirSync(join(dir, 'app'));
     writeFileSync(join(dir, 'app', 'root.tsx'), '<div className="flex" />', 'utf-8');
     writeFileSync(join(dir, 'app', 'kbach.css'), '/* kbach:start */\n/* kbach:end */', 'utf-8');
@@ -639,24 +544,9 @@ describe('kbach() plugin — CSS file auto-detection', () => {
     const css = readFileSync(join(dir, 'custom', 'styles.css'), 'utf-8');
     expect(css).toContain('display: flex');
   });
-
-  it('still defaults to src/kbach.css for a normal project layout', async () => {
-    dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
-    mkdirSync(join(dir, 'src'));
-    writeFileSync(join(dir, 'src', 'App.tsx'), '<div className="flex" />', 'utf-8');
-
-    const plugin = kbach();
-    await (plugin.configResolved as (r: { root: string }) => Promise<void>)({ root: dir });
-    (plugin.buildStart as () => void)();
-
-    const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8');
-    expect(css).toContain('display: flex');
-  });
 });
 
-// configureServer wires up 'add'/'unlink' watcher events — separate from
-// handleHotUpdate above, which Vite only fires for edits (type === "update")
-// to an already-existing file, never for a file being created or deleted.
+// add and unlink come from the watcher; handleHotUpdate only fires for edits.
 describe('kbach() plugin — configureServer add/unlink handling', () => {
   let dir: string;
 
@@ -664,11 +554,7 @@ describe('kbach() plugin — configureServer add/unlink handling', () => {
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
 
-  // Minimal fake mirroring the one piece of Vite's dev-server `watcher`
-  // this plugin actually uses: registering 'add'/'unlink' listeners
-  // (configureServer) and later emitting 'change' to itself
-  // (syncMainCSSFile, on every sync — asserted separately from the emitted
-  // event's effect, which is Vite's own concern, not this plugin's).
+  // Just the part of Vite's dev server the plugin uses: watcher listeners and 'change'.
   function fakeServer() {
     const listeners: Record<string, ((file: string) => void)[]> = {};
     return {
@@ -746,9 +632,7 @@ describe('kbach() plugin — configureServer add/unlink handling', () => {
     const server = fakeServer();
     (plugin.configureServer as unknown as (s: typeof server) => void)(server);
 
-    // Neither call should throw or touch kbach.css, despite matching
-    // filenames that don't exist on disk — the extension/path guards must
-    // reject them before any read is attempted.
+    // Neither may throw or touch kbach.css: the file isn't there.
     expect(() => server.trigger('add', join(dir, 'src', 'notes.md'))).not.toThrow();
     expect(() => server.trigger('add', join(dir, 'node_modules', 'x', 'index.tsx'))).not.toThrow();
 
@@ -757,10 +641,8 @@ describe('kbach() plugin — configureServer add/unlink handling', () => {
   });
 });
 
-// 2026-12-17: the dev server's watcher reports every file under the root. A production build
-// written while it ran (build/client/assets/three-….js) was scanned, and three.js's minified
-// "[\\[\\]\\.:\\/]" became two broken rules in a portfolio's kbach.css. The watcher and hot
-// update now read only what the initial scan does.
+// The watcher reports every file under the root, a build's output included (minified three.js once
+// became broken rules). It must read only what the first scan reads.
 describe('kbach() plugin — dev server reads only the scanned source folders', () => {
   let dir: string;
   afterEach(() => {

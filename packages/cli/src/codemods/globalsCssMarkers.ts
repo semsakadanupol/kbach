@@ -2,13 +2,8 @@ const START = '/* kbach:start */';
 const END = '/* kbach:end */';
 
 /**
- * Ensures `globals.css` has the `/* kbach:start *\/` / `/* kbach:end *\/`
- * marker pair the PostCSS plugin fills between (packages/react/AGENTS.md
- * §1) — inserting it at the end of the file if missing. Never touches
- * existing content between an already-present pair, on this run or any
- * later one: the plugin owns everything between the markers, and a second
- * `init` run must be a true no-op here, not a chance to clobber whatever
- * the plugin has since generated.
+ * Adds the `/* kbach:start *\/` / `/* kbach:end *\/` pair the PostCSS plugin fills, at the end of
+ * `globals.css`. When the pair is there, it never touches what's between them.
  */
 export function ensureKbachCssMarkers(source: string): { changed: boolean; code: string } {
   if (source.includes(START) && source.includes(END)) {

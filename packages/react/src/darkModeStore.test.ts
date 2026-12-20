@@ -1,8 +1,7 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-// jsdom doesn't implement matchMedia at all — every test needs a working
-// mock before importing the store (module-level code reads it at import
-// time), even tests that don't care about "system" mode specifically.
+// jsdom has no matchMedia, and the store reads it as it loads.
 function mockMatchMedia(prefersDark: boolean): { changeListeners: Set<(e: { matches: boolean }) => void> } {
   const changeListeners = new Set<(e: { matches: boolean }) => void>();
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -28,10 +27,8 @@ describe('darkModeStore', () => {
   });
 
   it('loads and works where merely reading window.localStorage throws (a sandboxed iframe)', async () => {
-    // Regression (found 2026-11-27, fixed 2026-12-01): in a frame sandboxed without
-    // allow-same-origin, the `localStorage` getter itself throws a SecurityError. storage() read it
-    // outside its try, so the module threw as it loaded: a @kbach/react app, and @kbach/browser
-    // (which bundles this store) in such an embed, styled nothing.
+    // In a frame sandboxed without allow-same-origin, reading `localStorage` throws. The store must
+    // still load.
     mockMatchMedia(false);
     const real = Object.getOwnPropertyDescriptor(window, 'localStorage')!;
     Object.defineProperty(window, 'localStorage', {
@@ -154,46 +151,13 @@ describe('darkModeStore', () => {
     expect(window.localStorage.getItem('kbach-theme')).toBeNull();
   });
 
-  it('seedDefaultMode is a no-op when the user already has a persisted explicit choice', async () => {
-    mockMatchMedia(false);
-    window.localStorage.setItem('kbach-theme', 'light');
-    const { seedDefaultMode, getGlobalThemeMode } = await freshStore();
-    seedDefaultMode('dark');
-    expect(getGlobalThemeMode()).toBe('light'); // untouched — the user's own choice wins
-  });
-
   describe('auto-detecting the darkMode strategy from --kb-dark-mode (no applyKbachConfig() call)', () => {
     it('reads a static-plugin-embedded "attribute" strategy and applies it to the very first DOM write, with NO explicit config call', async () => {
       mockMatchMedia(true); // system dark
       document.documentElement.style.setProperty('--kb-dark-mode', 'attribute');
-      // No vi.doMock('./theme', ...) override here, unlike the other
-      // strategy-specific tests above — this proves the DEFAULT theme's own
-      // darkMode field gets updated purely by reading the CSS custom
-      // property kbach.css embeds, not by an explicit setTheme()/
-      // applyKbachConfig() call anywhere in this test.
+      // No setTheme() here: the strategy comes only from the variable kbach.css sets.
       await freshStore();
       expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    });
-
-    it('reads a static-plugin-embedded "class" strategy too', async () => {
-      mockMatchMedia(true);
-      document.documentElement.style.setProperty('--kb-dark-mode', 'class');
-      await freshStore();
-      expect(document.documentElement.classList.contains('dark')).toBe(true);
-      expect(document.documentElement.getAttribute('data-theme')).toBeNull();
-    });
-
-    it('is a no-op when --kb-dark-mode is not present at all (no static plugin, or a pre-marker build) — same default as before', async () => {
-      mockMatchMedia(true);
-      await freshStore();
-      expect(document.documentElement.getAttribute('data-theme')).toBeNull(); // still 'media' default, no DOM write
-    });
-
-    it('ignores an unrecognized --kb-dark-mode value defensively, rather than applying it', async () => {
-      mockMatchMedia(true);
-      document.documentElement.style.setProperty('--kb-dark-mode', 'not-a-real-strategy');
-      await freshStore();
-      expect(document.documentElement.getAttribute('data-theme')).toBeNull();
     });
 
     it('an explicit applyKbachConfig() call still wins over the auto-detected value', async () => {

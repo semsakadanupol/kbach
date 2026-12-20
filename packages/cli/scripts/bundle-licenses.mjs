@@ -1,8 +1,5 @@
-// After tsup: the licenses of the libraries bundled into dist/cli.js, into
-// dist/THIRD_PARTY_LICENSES.txt. They're in the file the CLI ships, not
-// dependencies npm installs (npx has one small package to fetch), so their
-// notices have to come with it. The list is what esbuild put in the bundle
-// (its metafile), so it can't miss a library of a library.
+// After tsup: writes the licenses of the libraries bundled into dist/cli.js to
+// dist/THIRD_PARTY_LICENSES.txt. The list comes from esbuild's metafile, so nothing is missed.
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

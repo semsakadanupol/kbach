@@ -2,7 +2,7 @@
   "name": "kbach-vscode",
   "displayName": "Kbach IntelliSense",
   "description": "Class autocomplete, hover previews, and inline typo diagnostics for Kbach — the Rust-powered utility-class styling engine for React, React Native and plain HTML.",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "publisher": "kbach",
   "icon": "images/icon.png",
   "galleryBanner": {
@@ -21,7 +21,7 @@
     "directory": "packages/vscode-extension"
   },
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.97.0"
   },
   "categories": [
     "Programming Languages",
@@ -33,13 +33,17 @@
     "react",
     "react native",
     "expo",
+    "html",
     "css",
     "utility classes",
     "utility-first",
     "className",
-    "html",
     "autocomplete",
-    "intellisense"
+    "intellisense",
+    "hover",
+    "diagnostics",
+    "color picker",
+    "variant groups"
   ],
   "activationEvents": [
     "onLanguage:javascript",
@@ -49,23 +53,109 @@
     "onLanguage:html"
   ],
   "main": "./dist/extension.js",
-  "contributes": {},
+  "contributes": {
+    "commands": [
+      {
+        "command": "kbach.restart",
+        "title": "Restart",
+        "category": "Kbach"
+      },
+      {
+        "command": "kbach.showOutput",
+        "title": "Show Output",
+        "category": "Kbach"
+      }
+    ],
+    "configuration": {
+      "title": "Kbach",
+      "properties": {
+        "kbach.enable": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Turn Kbach IntelliSense on or off. Set it in a folder's settings to turn it off there only."
+        },
+        "kbach.detect": {
+          "type": "string",
+          "enum": [
+            "project",
+            "always"
+          ],
+          "enumDescriptions": [
+            "Only where Kbach is used: the file imports `@kbach/`, the page loads Kbach, or the project has an `@kbach/*` package or a `kbach.config.js`.",
+            "Every JavaScript, TypeScript and HTML file."
+          ],
+          "default": "project",
+          "scope": "resource",
+          "markdownDescription": "Which files Kbach IntelliSense works in. The status bar says whether it works in the open file, and why."
+        },
+        "kbach.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Glob patterns of files to leave alone, such as `**/legacy/**`. `node_modules`, build output and `*.min.js` are always left alone."
+        },
+        "kbach.lint.unknownClass": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning",
+            "info",
+            "hint",
+            "ignore"
+          ],
+          "default": "warning",
+          "scope": "resource",
+          "markdownDescription": "How to show a class Kbach doesn't have, such as `bg-blue-500`."
+        },
+        "kbach.lint.conflict": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning",
+            "info",
+            "hint",
+            "ignore"
+          ],
+          "default": "warning",
+          "scope": "resource",
+          "markdownDescription": "How to show two classes that set the same thing, such as `p-4 p-6`."
+        },
+        "kbach.lint.nativeUnsupported": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning",
+            "info",
+            "hint",
+            "ignore"
+          ],
+          "default": "warning",
+          "scope": "resource",
+          "markdownDescription": "How to show a class that does nothing on React Native, such as `grid`. Only in React Native projects."
+        }
+      }
+    }
+  },
   "scripts": {
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup && node scripts/copy-engine.mjs",
     "dev": "tsup --watch",
     "generate:colors": "node ../core-engine/scripts/generate-palette.mjs src/generatedPalette.ts",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --no-isolate",
     "lint": "tsc --noEmit",
     "package": "node -e \"require('fs').copyFileSync('../../LICENSE','LICENSE')\" && npx @vscode/vsce package --no-dependencies",
     "publish:marketplace": "node -e \"require('fs').copyFileSync('../../LICENSE','LICENSE')\" && npx @vscode/vsce publish --no-dependencies"
   },
   "devDependencies": {
-    "@kbach/core-engine": "1.1.2-beta.1",
-    "@kbach/react": "1.1.2-beta.3",
-    "@types/node": "^22.0.0",
-    "@types/vscode": "^1.85.0",
-    "tsup": "^8.0.0",
-    "typescript": "^6.0.0",
+    "@kbach/core-engine": "0.0.1-beta.0",
+    "@kbach/react": "0.0.1-beta.0",
+    "@types/node": "^22.20.8",
+    "@types/vscode": "^1.97.0",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }
 }

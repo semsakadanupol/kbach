@@ -71,16 +71,9 @@ try {
 }
 
 // --- Android .so drift check --------------------------------------------
-// The prebuilt JNI binaries below have no text/generator counterpart above
-// (they're what previously went stale for days relative to resolve_style.rs
-// with nothing catching it — see build-android-if-available.mjs's own doc
-// comment). Best-effort: rebuilds them into a temp dir with cargo-ndk and
-// byte-compares against what's committed. A machine without the NDK/
-// cargo-ndk (this repo's own CI today, which has no Android toolchain set
-// up) can't run this check at all — it skips with a warning rather than
-// failing, same philosophy as build-android-if-available.mjs. On any
-// machine that DOES have the toolchain, this now actually catches drift
-// instead of relying on remembering to run `npm run build:android` by hand.
+// Rebuilds the committed .so files into a temp dir with cargo-ndk and byte-compares them. They
+// carry panic line numbers, so even a comment change in the Rust source makes them differ.
+// Without the NDK or cargo-ndk (CI included) the check is skipped with a warning.
 const soTargets = [
   { ndkTarget: 'arm64-v8a', committed: 'packages/react-native/android/src/main/jniLibs/arm64-v8a/libkbach_core_engine.so' },
   { ndkTarget: 'x86_64', committed: 'packages/react-native/android/src/main/jniLibs/x86_64/libkbach_core_engine.so' },

@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
-// cssInjector.web.ts's real DOM injection (a <style> tag, CSSOM
-// insertRule) is exercised here (unlike every other test in this package,
-// which never touches a DOM at all) — this package's default vitest
-// environment is 'node' (see vitest.config.ts), so this file opts into
-// jsdom on its own, same as @kbach/react's jsdom-environment tests.
+// cssInjector.web.ts writes a real <style> tag, so this file runs in jsdom; the package default is
+// node.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const mockInitSync = vi.fn();
@@ -17,9 +14,7 @@ vi.mock('./wasmGlue.generated', () => ({
   generate_css_attr: mockGenerateCssAttr,
 }));
 
-// The real wasmBinary.generated.ts is a ~400KB base64 string committed for
-// production use — irrelevant to these tests (initSync itself is mocked
-// above), so a tiny stand-in keeps the test file/output readable.
+// The real file is a large base64 string; initSync is mocked, so a tiny one is enough.
 vi.mock('./wasmBinary.generated', () => ({ KBACH_CORE_ENGINE_WASM_BASE64: 'AA==' }));
 
 describe('nativeBridge.web', () => {

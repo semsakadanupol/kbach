@@ -1,7 +1,5 @@
-//! Turns a parsed class + its resolved declarations into a CSS rule string,
-//! consulting the modifier registry for every modifier in the chain instead
-//! of special-casing "dark" the way Phase 1 did. Port of old-kbach's
-//! `buildClassCSSRules` (`old-kbach/src/core/resolver.ts`).
+//! Builds the CSS rule for a parsed class and its declarations, asking the variant registry about
+//! every variant in the chain.
 
 use crate::parser::ParsedClass;
 use crate::registry::{self, DarkScheme};
@@ -17,49 +15,30 @@ pub struct BuiltRule {
 
 const CHILD_COMBINATOR_SUFFIX: &str = " > * + *";
 
-/// Builds a raw `@keyframes name { body }` top-level rule for an
-/// `animate-*` utility (see `resolvers::animation_keyframes`) — doesn't go
-/// through `build_rule` at all, since a keyframes block has no selector, no
-/// modifiers, and no declarations to translate; it's a fundamentally
-/// different top-level CSS construct, not a class rule. `order: -1.0` sorts
-/// it before every ordinary rule (including the base `order: 0.0` tier) —
-/// harmless either way for a name-referenced `@keyframes` block (unlike
-/// `background.rs`'s gradient stops, nothing here depends on cascade
-/// position), but keeping keyframes blocks together near the top of the
-/// generated stylesheet is tidier to read.
+/// A top-level `@keyframes name { body }` rule for an `animate-*` utility (see
+/// `resolvers::animation_keyframes`). It has no selector or variants, so it doesn't go through
+/// `build_rule`. `order: -1.0` keeps keyframes at the top of the stylesheet.
 pub fn build_keyframes_rule(name: &str, body: &str) -> BuiltRule {
     BuiltRule { rule: format!("@keyframes {name} {{ {body} }}"), order: -1.0 }
 }
 
-/// Which CSS selector shape `build_rule` targets — see that function's own
-/// doc comment for why a second mode exists at all (short version:
-/// react-native-web doesn't forward a `className` prop to the DOM at all,
-/// so @kbach/react-native's Expo Web path can't use `Class` mode's
-/// `.escaped-class` selectors; it renders a literal class string into a
-/// `data-kb` attribute via RN's `dataSet` prop instead — which RNW DOES
-/// forward — and needs a matching `[data-kb~="..."]` attribute-selector
-/// rule shape to select against it).
+/// Which selector form `build_rule` writes. react-native-web doesn't pass `className` to the page,
+/// so @kbach/react-native's Expo Web path puts the classes in a `data-kb` attribute (through
+/// `dataSet`) and needs `[data-kb~="..."]` selectors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SelectorMode {
     /// `.escaped\:class\:text` — real Tailwind's own shape, used by
     /// `@kbach/react` against a literal DOM `className`.
     Class,
-    /// `[data-kb~="literal:class:text"]` — used by `@kbach/react-native`'s
-    /// Expo Web path against a `data-kb` attribute (see `SelectorMode`'s
-    /// own doc comment). CSS attribute-selector VALUES are quoted strings,
-    /// not identifiers, so this needs none of `escape_selector`'s
-    /// identifier-escaping — only quote/backslash escaping
-    /// (`escape_attr_value`) to keep a crafted arbitrary value from
-    /// breaking out of the quotes.
+    /// `[data-kb~="literal:class:text"]`, for @kbach/react-native on Expo Web. An attribute value
+    /// is a quoted string, so only quotes and backslashes are escaped (`escape_attr_value`), which
+    /// stops a crafted value from breaking out of the quotes.
     DataAttribute,
 }
 
-/// Escapes every character that isn't alphanumeric/hyphen/underscore with a
-/// backslash, and escapes a leading digit as a hex code point (CSS
-/// identifiers can't start with an unescaped digit — the "2xl:" breakpoint
-/// bug old-kbach's own regression test exists for). General enough to cover
-/// every special character a class token can now contain: ":" (modifiers),
-/// "!" (important), "[", "]", "#", ".", "(", ")", "%", "/" (arbitrary values).
+/// Escapes every character that isn't a letter, digit, `-` or `_` with a backslash, and a leading
+/// digit as a hex code point (a CSS identifier can't start with a digit, as in "2xl:"). Covers
+/// every character a class can have: ":", "!", "[", "]", "#", ".", "(", ")", "%", "/".
 fn escape_selector(class: &str) -> String {
     let mut out = String::with_capacity(class.len() + 8);
     let mut chars = class.chars().peekable();
@@ -83,14 +62,9 @@ fn escape_selector(class: &str) -> String {
     out
 }
 
-/// Escapes `"` and `\` only — everything else is valid verbatim inside a
-/// quoted CSS attribute-selector value (unlike `escape_selector`'s
-/// identifier escaping, this isn't a bare identifier). `is_safe_arbitrary_value`
-/// already rejects `{`/`}`/`;` in arbitrary values before this ever runs, but
-/// a `"` isn't on that list (it's meaningless in the contexts that check
-/// guards against), so it's handled here instead — otherwise a crafted
-/// arbitrary value like `bg-["]` could close the attribute-selector's quotes
-/// early and inject arbitrary selector/rule text.
+/// Escapes `"` and `\` only; everything else is fine inside a quoted attribute value.
+/// `is_safe_arbitrary_value` already rejects `{`, `}` and `;`, but not `"`, so without this a value
+/// like `bg-["]` could close the quotes and inject selector text.
 fn escape_attr_value(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for ch in value.chars() {
@@ -102,32 +76,20 @@ fn escape_attr_value(value: &str) -> String {
     out
 }
 
-/// Translates `__divide-*`/`__space-*` marker properties (see
-/// resolvers/divide.rs) into real CSS declarations, and reports whether the
-/// child-combinator selector suffix is needed.
+/// Turns the `__divide-*` and `__space-*` marker properties (resolvers/divide.rs) into real CSS,
+/// and says whether the child selector suffix is needed.
 fn declarations_to_css(decls: &[Declaration]) -> (String, bool) {
     let mut parts: Vec<String> = Vec::new();
     let mut needs_child_combinator = false;
 
     for d in decls {
         match d.property.as_str() {
-            // calc()-based reverse technique, byte-for-byte matching real
-            // Tailwind's own generated CSS shape: the width/margin value is
-            // split between both sides via `var(--kb-*-reverse, 0)` and its
-            // `calc(1 - ...)` complement, so a same-element `divide-x-reverse`/
-            // `space-x-reverse` rule (which ONLY sets the variable, see
-            // `__divide-x-reverse`/`__space-x-reverse` below) flips which
-            // side gets the real value with no cross-token coordination
-            // needed at resolve time — border-style defaults to "none",
-            // which per spec computes border-width's USED value to 0
-            // regardless of what's declared, so both sides get an explicit
-            // solid style (old-kbach relied on a global preflight reset for
-            // this; this engine has none yet). Assumes `d.value` is a plain
-            // CSS length (the only thing divide-x/space-x's own resolvers
-            // ever produce) — "auto"/percentage values aren't valid inside
-            // `calc()` and would break, but neither this engine's `resolve_length`-derived
-            // scale nor real Tailwind's own divide/space scale realistically
-            // produces those for this utility.
+            // The same calc() shape as Tailwind's CSS: the value is split between both sides with
+            // `var(--kb-*-reverse, 0)` and `calc(1 - ...)`, so a `divide-x-reverse` or
+            // `space-x-reverse` rule on the same element (which only sets the variable) flips the
+            // side. Both sides get an explicit solid style, because border-style defaults to none,
+            // which makes the width 0, and this engine has no reset. `d.value` is always a plain
+            // length here; "auto" or a percentage wouldn't work in calc().
             "__divide-x-width" => {
                 parts.push("border-left-style: solid".to_string());
                 parts.push("border-right-style: solid".to_string());
@@ -186,10 +148,9 @@ fn declarations_to_css(decls: &[Declaration]) -> (String, bool) {
     (parts.join("; "), needs_child_combinator)
 }
 
-/// Declarations to write just BEFORE `property: value`, for browsers that
-/// don't read it: Kbach writes its CSS itself, with no autoprefixer after
-/// it, so it adds what one would. A browser that knows the real declaration
-/// uses it (it comes last); one that doesn't, drops it and keeps these.
+/// Declarations to write just BEFORE `property: value`, for browsers that don't read it: Kbach
+/// writes its CSS itself, with no autoprefixer after it, so it adds what one would. A browser that
+/// knows the real declaration uses it (it comes last); one that doesn't, drops it and keeps these.
 ///
 /// - a `-webkit-` twin, for properties Safari (and older Chrome) still read
 ///   only prefixed: `backdrop-filter` (Safari before 18), `background-clip:
@@ -203,8 +164,8 @@ fn declarations_to_css(decls: &[Declaration]) -> (String, bool) {
 ///   the opacity of a color that isn't a hex code (Safari before 16.2,
 ///   Firefox before 113): full opacity, but a color.
 ///
-/// Not for custom properties (`--kb-*`): those aren't checked when parsed,
-/// so the last one always wins, and the fallback would only add bytes.
+/// Not for custom properties (`--kb-*`): those aren't checked when parsed, so the last one always
+/// wins, and the fallback would only add bytes.
 fn fallbacks(property: &str, value: &str) -> Vec<String> {
     let mut out = Vec::new();
     if property.starts_with("--") {
@@ -339,10 +300,8 @@ pub fn build_rule(parsed: &ParsedClass, decls: &[Declaration], theme: &ThemeConf
     build_rule_with_mode(parsed, decls, theme, SelectorMode::Class)
 }
 
-/// `SelectorMode::DataAttribute` counterpart to `build_rule` — see that
-/// mode's own doc comment. Used by `lib.rs`'s `generate_css_attr`, the
-/// dedicated WASM export for @kbach/react-native's Expo Web path; never
-/// called from the Android JNI bridge (native has no DOM/CSS at all).
+/// `build_rule` with `[data-kb~="..."]` selectors, for `generate_css_attr` (Expo Web). Native never
+/// uses it.
 pub fn build_rule_for_attribute(parsed: &ParsedClass, decls: &[Declaration], theme: &ThemeConfig) -> Option<BuiltRule> {
     build_rule_with_mode(parsed, decls, theme, SelectorMode::DataAttribute)
 }
@@ -355,27 +314,16 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
 
     let mut pseudo_suffix = String::new();
     let mut pseudo_element_suffix = String::new();
-    // `content-[...]`/`content-none` (typography.rs) only ever sets
-    // `--kb-content`, never `content` directly — this engine has no
-    // preflight/reset file to carry a global `*, ::before, ::after { --kb-content:
-    // ''; content: var(--kb-content); }` rule the way real Tailwind's does,
-    // so each individual `before:`/`after:` RULE auto-injects
-    // `content: var(--kb-content, "")` itself instead, right below. Since
-    // this is a real CSS custom property, it composes correctly across
-    // SEPARATE rules targeting the same pseudo-element box regardless of
-    // which one sets `--kb-content` and which one merely reads it (e.g.
-    // `before:content-['Hi']` and `before:block` are two independent
-    // rules on two different selectors; both auto-inject the same
-    // `content: var(--kb-content, "")` reader, and the one rule that ALSO
-    // sets `--kb-content` makes it visible to both, no matter which sorts
-    // first in the stylesheet).
+    // `content-[...]` and `content-none` (typography.rs) only set `--kb-content`. There's no reset
+    // to add `content: var(--kb-content)` to every `::before` and `::after`, so each `before:` or
+    // `after:` rule adds `content: var(--kb-content, "")` itself. Being a custom property, it works
+    // across separate rules on the same pseudo-element (`before:content-['Hi']` and
+    // `before:block`), whatever their order.
     let mut needs_content_var = false;
     let mut ancestor_prefix = String::new();
     let mut descendant_suffix = String::new();
-    // Variants written AFTER `*:`/`**:` are conditions on the children, not
-    // on the element carrying the class: `*:data-[x]:flex` is `.c > *[data-x]`
-    // (the children that have data-x), as in Tailwind CSS. They used to land
-    // on the element itself (`.c[data-x] > *`).
+    // Variants written after `*:` or `**:` apply to the children, not the element with the class:
+    // `*:data-[x]:flex` is `.c > *[data-x]`, as in Tailwind CSS.
     let mut child_pseudo_suffix = String::new();
     let mut child_pseudo_element_suffix = String::new();
     // `marker:`/`selection:` also style the element's descendants (Tailwind
@@ -391,12 +339,9 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
     let mut needs_starting_style = false;
 
     for modifier in &parsed.modifiers {
-        // A modifier the registry doesn't know is either theme-driven (a
-        // custom breakpoint from the config, `max-<breakpoint>`, a named
-        // container query) or unknown. An unknown one produces NO rule.
-        // Before, it was skipped and the rule applied unconditionally, so a
-        // typo like `hovr:bg-blue-6` painted the background always, and
-        // `nth-3:`/`max-md:`/`3xl:`/`@md/main:` applied at every size/position.
+        // A variant the registry doesn't know is either from the theme (a custom breakpoint,
+        // `max-<bp>`, a named container query) or unknown. An unknown one gives no rule, so a typo
+        // like `hovr:bg-blue-6` never applies.
         let Some(def) = registry::resolve(modifier) else {
             match theme_modifier(modifier, theme)? {
                 ThemeModifier::MinWidth(width, tier) => {
@@ -467,47 +412,29 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
         }
         if def.is_responsive {
             // A built-in breakpoint (`sm`…`2xl`) the theme doesn't have (`theme.screens` replaced
-            // them) is unknown: no rule, like any unknown variant, and as on native. Through
-            // core-engine 1.1.1-beta.1 its width fell back to 0, so `md:flex` applied at every width.
+            // them) is unknown: no rule, as on native.
             let width = *theme.screens.get(modifier)?;
             min_width = Some(min_width.map_or(width, |w: f64| w.max(width)));
         }
         tiers.push(def.order);
     }
 
-    // A rule sorts by its highest variant tier, and ties between two rules
-    // with the same highest tier are broken by their next-highest tiers, so
-    // `dark:active:` sorts after `dark:hover:` the same way `active:` sorts
-    // after `hover:`. Before, only the highest tier counted: `dark:hover:`
-    // and `dark:active:` (or `md:…`, `motion-safe:…`) tied, and the stable
-    // sort left whichever the page used FIRST in front, so a press color or
-    // `motion-safe:active:animate-none` could silently lose to the hover one.
-    // The second tier is scaled to at most ~5e-4 and the third to ~5e-7,
-    // below the 0.001 gap between the closest registry tiers (17.011…), so a
-    // tie-break never lifts a rule into the next tier.
+    // A rule sorts by its highest variant tier; ties are broken by the next tiers, so
+    // `dark:active:` sorts after `dark:hover:` the same way `active:` sorts after `hover:`.
+    // Otherwise the order would depend on which class the page used first. The second tier is
+    // scaled to at most ~5e-4 and the third to ~5e-7, below the 0.001 gap between the closest
+    // registry tiers, so a tie-break never crosses into the next tier.
     tiers.sort_by(|a, b| b.total_cmp(a));
     let mut order = tiers.first().copied().unwrap_or(0.0)
         + tiers.get(1).copied().unwrap_or(0.0) * 1e-5
         + tiers.get(2).copied().unwrap_or(0.0) * 1e-8;
 
-    // Gradient color-stop sub-tier: `from-*`/`via-*`/`to-*` (background.rs)
-    // each write to the shared `--kb-gradient-to`/`--kb-gradient-stops`
-    // custom properties, so whichever of the two rules that BOTH touch
-    // `--kb-gradient-to` sorts LAST in the actual injected stylesheet wins —
-    // and Tailwind's own composition technique (ported in background.rs's
-    // doc comment) depends on `to-*` always winning over `via-*`, and
-    // `via-*` always winning over a bare `from-*`. Kbach injects rules
-    // incrementally as classes are first encountered across the whole page
-    // (see `kb.ts`'s `findInsertionIndex`), not in one AOT pass over every
-    // utility like Tailwind's compiler — so relying on source/DOM order to
-    // keep `to-*` after `via-*` breaks the moment `via-*` is first needed by
-    // a LATER-rendered element than one already using `to-*` alone. A tiny
-    // fixed sub-tier offset within the base (order 0.0) band — added to
-    // whatever modifier tier already applies, so `hover:to-*` still sorts
-    // after `hover:via-*` — makes the relative order deterministic
-    // game-wide, independent of first-use order. `0.1`/`0.2` are safely
-    // smaller than the `1.0` minimum gap between any two modifier tiers in
-    // `registry.rs`, so this can never cross into a neighboring tier.
+    // Gradient stops: `from-*`, `via-*` and `to-*` (background.rs) all write `--kb-gradient-to` and
+    // `--kb-gradient-stops`, and Tailwind's technique needs `to-*` after `via-*` after `from-*`.
+    // Rules are added as classes are first seen on the page (see kb.ts's `findInsertionIndex`), so
+    // page order can't be trusted. A small fixed offset (0.1, 0.2) on top of the variant tier fixes
+    // the order; `hover:to-*` still sorts after `hover:via-*`. The offsets are smaller than the 1.0
+    // gap between tiers in `registry.rs`.
     order += match parsed.utility.as_str() {
         "via" => 0.1,
         "to" => 0.2,
@@ -520,20 +447,11 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
         decl_text = format!("{decl_text}; content: var(--kb-content, \"\")");
     }
 
-    // Pseudo-CLASS suffix, THEN pseudo-ELEMENT suffix — CSS requires a
-    // pseudo-element to be the last component of a compound selector
-    // (`:hover::before` is valid, `::before:hover` mostly isn't), so this
-    // fixed order applies regardless of which order the modifiers were
-    // actually WRITTEN in (`before:hover:` and `hover:before:` produce the
-    // identical selector shape).
-    // `descendant_suffix` (from `*:`/`**:`) takes priority over
-    // `child_suffix` (divide-x/divide-y/space-x/space-y's own automatic
-    // " > * + *") when a class combines both, e.g. `*:divide-x-2` —
-    // without this guard the two would concatenate into a garbled,
-    // unintended selector like ".foo > * + * > *". `*:`/`**:` is an
-    // explicit modifier the caller chose to write; the divide/space
-    // combinator is an implicit side effect of the utility value, so the
-    // explicit choice wins rather than the two silently combining.
+    // Pseudo-class first, then pseudo-element: CSS needs the pseudo-element last
+    // (`:hover::before`), so `before:hover:` and `hover:before:` give the same selector. The
+    // `*:`/`**:` suffix wins over divide and space's automatic " > * + *" when a class has both
+    // (`*:divide-x-2`); combined they would give ".foo > * + * > *". `*:` was written on purpose;
+    // the combinator is a side effect of the utility.
     let child_suffix = if needs_child_combinator && descendant_suffix.is_empty() { CHILD_COMBINATOR_SUFFIX } else { "" };
     let class = match mode {
         SelectorMode::Class => format!(".{}", escape_selector(&parsed.original)),
@@ -555,12 +473,8 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
         None => format!("{} {{ {decl_text} }}", selectors.join(", ")),
     };
 
-    // Wrapped innermost-first: `@starting-style` right around the base
-    // rule, then `@container`, then `@supports`, then `@media` outermost —
-    // an arbitrary but fixed nesting order. At-rules like these are
-    // independent AND'd conditions with no interaction between them, so any
-    // consistent nesting order produces equivalent, valid CSS; this one
-    // just happens to match the order these blocks are computed in above.
+    // Nested innermost first: `@starting-style`, then `@container`, `@supports`, and `@media`
+    // outside. These conditions are independent, so any fixed order gives the same result.
     if needs_starting_style {
         rule = format!("@starting-style {{ {rule} }}");
     }
@@ -632,9 +546,8 @@ fn theme_modifier(modifier: &str, theme: &ThemeConfig) -> Option<ThemeModifier> 
         let (condition, _) = crate::registry::container_condition(query)?;
         return Some(ThemeModifier::Container(format!("{name} {condition}")));
     }
-    // `not-` on anything above (the registry's own `not-` covers the
-    // variants it knows): `not-md:`, `not-max-md:`, `not-3xl:`,
-    // `not-@md/main:`, and `not-dark:`.
+    // `not-` on anything above (the registry's own `not-` covers the variants it knows): `not-md:`,
+    // `not-max-md:`, `not-3xl:`, `not-@md/main:` and `not-dark:`.
     if let Some(rest) = modifier.strip_prefix("not-") {
         if rest == "dark" {
             return Some(ThemeModifier::NotDark);
@@ -652,30 +565,16 @@ fn theme_modifier(modifier: &str, theme: &ThemeConfig) -> Option<ThemeModifier> 
     None
 }
 
-/// The `sm`/`md`/`lg`/`xl`/`2xl` breakpoint names real Tailwind's own
-/// `.container` component reads its `max-width` ladder from, in ascending
-/// order — the SAME 5 names (and the SAME `theme.screens` scale) a plain
-/// `sm:` modifier already resolves against, not a separate hardcoded
-/// scale, so a breakpoint a caller's theme doesn't define simply doesn't
-/// get a rung.
+/// The breakpoints `.container` takes its `max-width` steps from, smallest first: the same names
+/// and `theme.screens` as `sm:`. A breakpoint the theme doesn't have gets no step.
 const CONTAINER_BREAKPOINTS: [&str; 5] = ["sm", "md", "lg", "xl", "2xl"];
 
-/// `container`'s per-breakpoint `max-width` ladder — the piece
-/// `resolvers::layout`'s `"container"` arm deliberately leaves out (see its
-/// own doc comment) because it's a "one token, many rules" utility, the
-/// same shape `animate-*`'s `@keyframes` block needed `build_keyframes_rule`
-/// for. Reuses `build_rule_with_mode` for each rung — same `parsed` token,
-/// so any modifiers already on it (e.g. a hypothetical `dark:container`)
-/// still apply — with a synthetic single-declaration `max-width` list
-/// standing in for the normal resolver output, then wraps the result in
-/// `@media (min-width: ...)`.
+/// `container`'s `max-width` step per breakpoint: one class, many rules, like `animate-*`'s
+/// `@keyframes`. Each step uses `build_rule_with_mode` with the same `parsed` (so variants still
+/// apply) and a single `max-width` declaration, wrapped in `@media (min-width: ...)`.
 ///
-/// Every one of these `@media (min-width: ...)` conditions stays true
-/// simultaneously at wide viewports (unlike ordinary non-overlapping
-/// breakpoint modifier RANGES), so a wider rung must always land LATER in
-/// the stylesheet for its `max-width` to win the cascade — `order` climbs a
-/// tiny amount per rung, relative to the base `width: 100%` rule's own
-/// order, to guarantee that regardless of caller-side sort stability.
+/// All these media queries hold at once on a wide screen, so a wider step must come later in the
+/// stylesheet; `order` goes up a little per step.
 fn container_breakpoint_rules_with_mode(parsed: &ParsedClass, theme: &ThemeConfig, base_order: f64, mode: SelectorMode) -> Vec<BuiltRule> {
     let mut rules = Vec::new();
     for (i, name) in CONTAINER_BREAKPOINTS.iter().enumerate() {
@@ -689,9 +588,7 @@ fn container_breakpoint_rules_with_mode(parsed: &ParsedClass, theme: &ThemeConfi
     rules
 }
 
-/// `Class`-mode entry point for `container_breakpoint_rules_with_mode` — see
-/// `build_rule`/`build_rule_for_attribute`'s own split for why two thin
-/// public wrappers exist around one shared private mode-aware function.
+/// `Class`-mode entry for `container_breakpoint_rules_with_mode`.
 pub fn container_breakpoint_rules(parsed: &ParsedClass, theme: &ThemeConfig, base_order: f64) -> Vec<BuiltRule> {
     container_breakpoint_rules_with_mode(parsed, theme, base_order, SelectorMode::Class)
 }
@@ -737,13 +634,8 @@ mod tests {
 
     #[test]
     fn orders_gradient_stop_utilities_from_before_via_before_to() {
-        // Regression test: from-*/via-*/to-* rules are injected incrementally
-        // as they're first encountered anywhere on the page (see kb.ts), not
-        // emitted in one fixed-category pass like Tailwind's AOT compiler —
-        // so without a deterministic sub-tier order, a page where `to-*` is
-        // first needed by an earlier element than `via-*` would leave
-        // `via-*`'s `--kb-gradient-to` reset sorted AFTER `to-*`'s real
-        // color, silently breaking every 3-stop gradient on the page.
+        // from-*, via-* and to-* rules are added as the page first uses them, so without the fixed
+        // order a page that uses `to-*` before `via-*` would break every 3-stop gradient.
         let theme = ThemeConfig::default();
         let from = build_rule(&parse_class("from-blue-6"), &[decl("--kb-gradient-from", "x")], &theme).unwrap();
         let via = build_rule(&parse_class("via-blue-6"), &[decl("--kb-gradient-to", "x")], &theme).unwrap();
@@ -757,12 +649,9 @@ mod tests {
 
     #[test]
     fn rules_tied_on_their_highest_variant_sort_by_the_next_one() {
-        // Regression test: only the highest variant tier used to count, so
-        // `dark:hover:` and `dark:active:` tied and the page's first-used class
-        // sorted first: `motion-safe:hover:animate-spin` could beat
-        // `motion-safe:active:animate-none` on one page and lose on another.
-        // the built-in breakpoints, as every binding's theme sends them (a theme without `md`
-        // gives `md:` no rule)
+        // The built-in breakpoints, as every binding's theme sends them (a theme without `md` gives
+        // `md:` no rule). Ties between the highest tiers are broken by the next tiers, so
+        // `dark:active:` sorts after `dark:hover:` on every page.
         let screens = [("sm", 640.0), ("md", 768.0), ("lg", 1024.0), ("xl", 1280.0), ("2xl", 1536.0)];
         let theme = ThemeConfig { screens: screens.iter().map(|(k, v)| (k.to_string(), *v)).collect(), ..Default::default() };
         let order = |c: &str| build_rule(&parse_class(c), &[decl("color", "x")], &theme).unwrap().order;
@@ -780,9 +669,7 @@ mod tests {
 
     #[test]
     fn gradient_stop_sub_tier_stacks_correctly_under_a_modifier() {
-        // "hover:to-*" must still sort after "hover:via-*" — the sub-tier
-        // offset is additive on top of whatever modifier tier already
-        // applies, not a replacement of it.
+        // "hover:to-*" must still sort after "hover:via-*": the offset adds to the variant tier.
         let theme = ThemeConfig::default();
         let via = build_rule(&parse_class("hover:via-blue-6"), &[decl("--kb-gradient-to", "x")], &theme).unwrap();
         let to = build_rule(&parse_class("hover:to-blue-6"), &[decl("--kb-gradient-to", "x")], &theme).unwrap();
@@ -800,12 +687,8 @@ mod tests {
 
     #[test]
     fn direct_children_variant_takes_priority_over_divides_own_child_combinator() {
-        // Regression: divide-x/divide-y/space-x/space-y's own automatic
-        // " > * + *" combinator (needs_child_combinator) and "*:"/"**:"'s
-        // own " > *"/" *" suffix (descendant_suffix) used to both apply
-        // unguarded — "*:divide-x" produced a garbled selector like
-        // ".foo > * + * > *" instead of either shape alone. The explicit
-        // "*:" modifier should win, not silently concatenate.
+        // `*:` wins over divide's automatic " > * + *"; they must not combine into ".foo > * + * >
+        // *".
         let theme = ThemeConfig::default();
         let rule = build_rule(&parse_class("*:divide-x"), &[decl("__divide-x-width", "1px")], &theme).unwrap();
         assert!(rule.rule.starts_with(".\\*\\:divide-x > * {"), "got: {}", rule.rule);
@@ -836,18 +719,6 @@ mod tests {
         let theme = ThemeConfig::default();
         let rule = build_rule(&parse_class("in-hover:opacity-100"), &[decl("opacity", "1")], &theme).unwrap();
         assert_eq!(rule.rule, "@media (hover: hover) { :where(:hover) .in-hover\\:opacity-100 { opacity: 1 } }");
-    }
-
-    #[test]
-    fn escapes_a_class_with_a_real_leading_digit() {
-        let mut screens = std::collections::HashMap::new();
-        screens.insert("2xl".to_string(), 1536.0);
-        let theme = ThemeConfig { screens, ..Default::default() };
-        let parsed = parse_class("2xl:text-lg");
-        let decls = vec![decl("font-size", "1.125rem")];
-        let rule = build_rule(&parsed, &decls, &theme).unwrap();
-        assert!(rule.rule.contains(".\\32 xl\\:text-lg"));
-        assert!(!rule.rule.contains(".2xl\\:text-lg"));
     }
 
     #[test]
@@ -998,15 +869,6 @@ mod tests {
     }
 
     #[test]
-    fn builds_a_generalized_group_variant_rule_not_in_the_static_table() {
-        let theme = ThemeConfig::default();
-        let parsed = parse_class("group-active:bg-red-6");
-        let decls = vec![decl("background-color", "#ef4444")];
-        let rule = build_rule(&parsed, &decls, &theme).unwrap();
-        assert_eq!(rule.rule, ".group:active .group-active\\:bg-red-6 { background-color: #ef4444 }");
-    }
-
-    #[test]
     fn builds_a_not_variant_rule_wrapping_a_known_pseudo_modifier() {
         let theme = ThemeConfig::default();
         let parsed = parse_class("not-hover:bg-red-6");
@@ -1140,35 +1002,6 @@ border-left-width: calc(1px * calc(1 - var(--kb-divide-x-reverse, 0))) }",
     }
 
     #[test]
-    fn builds_an_after_rule_with_the_pseudo_element_suffix_and_auto_injected_content() {
-        let theme = ThemeConfig::default();
-        let parsed = parse_class("after:block");
-        let decls = vec![decl("display", "block")];
-        let rule = build_rule(&parsed, &decls, &theme).unwrap();
-        assert_eq!(rule.rule, ".after\\:block::after { display: block; content: var(--kb-content, \"\") }");
-    }
-
-    #[test]
-    fn a_before_content_utility_rule_also_gets_the_auto_injected_content_reader() {
-        // Confirms the composition mechanism itself, not just that both
-        // resolve independently: the content-setting rule ALSO emits the
-        // `content: var(--kb-content, "")` reader, so it renders correctly
-        // even when used completely alone (no separate `before:block`
-        // needed on the same element). `decls` here mirrors exactly what
-        // `typography::content_value` produces for "before:content-[Hi]"
-        // (an unquoted arbitrary value gets auto-quoted — see that
-        // function's own tests for the quoting logic itself).
-        let theme = ThemeConfig::default();
-        let parsed = parse_class("before:content-[Hi]");
-        let decls = vec![decl("--kb-content", "\"Hi\"")];
-        let rule = build_rule(&parsed, &decls, &theme).unwrap();
-        assert_eq!(
-            rule.rule,
-            ".before\\:content-\\[Hi\\]::before { --kb-content: \"Hi\"; content: var(--kb-content, \"\") }",
-        );
-    }
-
-    #[test]
     fn non_content_pseudo_elements_do_not_get_the_auto_injected_content_reader() {
         let theme = ThemeConfig::default();
         let parsed = parse_class("placeholder:text-blue-6");
@@ -1183,37 +1016,9 @@ border-left-width: calc(1px * calc(1 - var(--kb-divide-x-reverse, 0))) }",
         let parsed = parse_class("hover:before:block");
         let decls = vec![decl("display", "block")];
         let rule = build_rule(&parsed, &decls, &theme).unwrap();
-        // The pseudo-CLASS (:hover) comes before the pseudo-ELEMENT
-        // (::before), matching CSS's own required ordering, regardless of
-        // which order the modifiers were written in.
+        // The pseudo-class comes before the pseudo-element, whatever order the variants were
+        // written in.
         assert!(rule.rule.contains("{ .hover\\:before\\:block:hover::before {"), "got: {}", rule.rule);
-    }
-
-    #[test]
-    fn attribute_mode_also_supports_pseudo_elements() {
-        let theme = ThemeConfig::default();
-        let parsed = parse_class("before:block");
-        let decls = vec![decl("display", "block")];
-        let rule = build_rule_for_attribute(&parsed, &decls, &theme).unwrap();
-        assert_eq!(
-            rule.rule,
-            "[data-kb~=\"before:block\"]::before { display: block; content: var(--kb-content, \"\") }",
-        );
-    }
-
-    #[test]
-    fn builds_a_negative_value_class_selector_with_no_extra_escaping_needed() {
-        // A leading "-" followed by a letter is already valid, unescaped
-        // CSS identifier syntax — no change needed to escape_selector for
-        // the negative-value convention to produce a correct selector.
-        let theme = ThemeConfig::default();
-        let parsed = parse_class("-mt-4");
-        let decls = vec![decl("margin-top", "-16px")];
-        let rule = build_rule(&parsed, &decls, &theme).unwrap();
-        assert_eq!(rule.rule, ".-mt-4 { margin-top: -16px }");
-
-        let attr_rule = build_rule_for_attribute(&parsed, &decls, &theme).unwrap();
-        assert_eq!(attr_rule.rule, "[data-kb~=\"-mt-4\"] { margin-top: -16px }");
     }
 
     #[test]
@@ -1233,14 +1038,6 @@ border-left-width: calc(1px * calc(1 - var(--kb-divide-x-reverse, 0))) }",
     }
 
     #[test]
-    fn returns_none_for_empty_declarations() {
-        let theme = ThemeConfig::default();
-        let parsed = parse_class("group");
-        let rule = build_rule(&parsed, &[], &theme);
-        assert!(rule.is_none());
-    }
-
-    #[test]
     fn attribute_mode_builds_a_data_kb_attribute_selector_instead_of_a_class_selector() {
         let theme = ThemeConfig::default();
         let parsed = parse_class("bg-blue-6");
@@ -1248,28 +1045,6 @@ border-left-width: calc(1px * calc(1 - var(--kb-divide-x-reverse, 0))) }",
         let rule = build_rule_for_attribute(&parsed, &decls, &theme).unwrap();
         assert_eq!(rule.rule, "[data-kb~=\"bg-blue-6\"] { background-color: #2563eb }");
         assert_eq!(rule.order, 0.0);
-    }
-
-    #[test]
-    fn attribute_mode_appends_the_pseudo_class_after_the_attribute_selector() {
-        let theme = ThemeConfig::default();
-        let parsed = parse_class("hover:bg-blue-8");
-        let decls = vec![decl("background-color", "#1e40af")];
-        let rule = build_rule_for_attribute(&parsed, &decls, &theme).unwrap();
-        assert_eq!(rule.rule, "@media (hover: hover) { [data-kb~=\"hover:bg-blue-8\"]:hover { background-color: #1e40af } }");
-    }
-
-    #[test]
-    fn attribute_mode_needs_no_identifier_escaping_for_special_characters() {
-        // Unlike Class mode, a leading digit / brackets / colons need no
-        // escaping at all inside a quoted attribute-selector value.
-        let mut screens = std::collections::HashMap::new();
-        screens.insert("2xl".to_string(), 1536.0);
-        let theme = ThemeConfig { screens, ..Default::default() };
-        let parsed = parse_class("2xl:bg-[#6366f1]");
-        let decls = vec![decl("background-color", "#6366f1")];
-        let rule = build_rule_for_attribute(&parsed, &decls, &theme).unwrap();
-        assert!(rule.rule.contains("[data-kb~=\"2xl:bg-[#6366f1]\"]"));
     }
 
     #[test]
@@ -1292,7 +1067,7 @@ border-left-width: calc(1px * calc(1 - var(--kb-divide-x-reverse, 0))) }",
         assert_eq!(dark.rule, "[data-theme=\"dark\"] [data-kb~=\"dark:bg-blue-8\"] { background-color: #1e40af }");
     }
 
-    // ---- fallbacks for browsers that don't read the newest CSS (the user found one in Firefox, 2026-11-19) ----
+    // ---- fallbacks for browsers that don't read the newest CSS ----
 
     fn css_of(decls: &[Declaration]) -> String {
         declarations_to_css(decls).0

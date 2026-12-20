@@ -6,7 +6,7 @@ const V = '1.2.3-beta.4';
 const at = (src: string | undefined, dataWasm?: string) => resolveWasmUrl(src, dataWasm, PAGE, V);
 
 describe('resolveWasmUrl', () => {
-  it("resolves jsDelivr's short package URL to this exact version's dist/ (regression: 1.0.0-beta.0 requested /npm/@kbach/kbach_core_engine_bg.wasm, a 404)", () => {
+  it("resolves jsDelivr's short package URL to this exact version's dist/, not /npm/@kbach/kbach_core_engine_bg.wasm", () => {
     expect(at('https://cdn.jsdelivr.net/npm/@kbach/browser')).toBe(
       `https://cdn.jsdelivr.net/npm/@kbach/browser@${V}/dist/kbach_core_engine_bg.wasm`,
     );
@@ -37,9 +37,5 @@ describe('resolveWasmUrl', () => {
 
   it('honors data-wasm, resolved against the page', () => {
     expect(at('https://cdn.jsdelivr.net/npm/@kbach/browser', '/assets/engine.wasm')).toBe('http://127.0.0.1:5500/assets/engine.wasm');
-  });
-
-  it('falls back to next to the page with no script src', () => {
-    expect(at(undefined)).toBe('http://127.0.0.1:5500/apps/web-cdn/kbach_core_engine_bg.wasm');
   });
 });

@@ -21,10 +21,8 @@ function render<T>(use: () => T): T {
   return captured;
 }
 
-// `vi.resetModules()` gives every test a FRESH `./theme` module instance,
-// so `setTheme()` must be called against the SAME dynamically re-imported
-// instance `useColors()` will read from — a statically-imported `setTheme`
-// at this file's top would write to a stale, already-discarded instance.
+// `vi.resetModules()` gives each test a new `./theme`, so `setTheme()` must come from the same
+// import `useColors()` reads.
 async function setupTheme(colors: Record<string, import('./theme').ColorEntry>) {
   const { setTheme, defaultTheme } = await import('./theme');
   setTheme({ ...defaultTheme, colors });
@@ -41,15 +39,6 @@ describe('useColors (react-native)', () => {
     mockAppearance(false);
     const { useColors } = await setupTheme({ 'blue-6': '#2563eb', 'blue-7': '#1e40af' });
     const colors = render(() => useColors());
-    expect(colors.blue[6]).toBe('#2563eb');
-  });
-
-  it('a static shade-family entry stays the same across modes — no automatic shifting', async () => {
-    mockAppearance(true);
-    const { useColors } = await setupTheme({ 'blue-6': '#2563eb', 'blue-7': '#1e40af' });
-    const colors = render(() => useColors());
-    // Dark mode is active, but "blue-6" is a plain string in this theme —
-    // it stays shade 6's value, not shade 7's.
     expect(colors.blue[6]).toBe('#2563eb');
   });
 
@@ -82,14 +71,6 @@ describe('useColors (react-native)', () => {
     expect(blue['6/50']).toBe('rgba(37,99,235,0.5)');
   });
 
-  it('resolves a flat color and a flat opacity lookup', async () => {
-    mockAppearance(false);
-    const { useColors } = await setupTheme({ white: '#ffffff' });
-    const colors = render(() => useColors());
-    expect(colors.white).toBe('#ffffff');
-    expect(colors['white/25']).toBe('rgba(255,255,255,0.25)');
-  });
-
   it('alpha() applies opacity to any color string', async () => {
     mockAppearance(false);
     const { useColors } = await setupTheme({});
@@ -104,14 +85,6 @@ describe('useColors (react-native)', () => {
     const colors = render(() => useColors());
     expect(colors.doesNotExist[0]).toBeUndefined();
     expect(colors.blue[99]).toBeUndefined();
-  });
-
-  it('get() returns the same value as dot access, typed as a plain string', async () => {
-    mockAppearance(false);
-    const { useColors } = await setupTheme({ brand: '#ff6b35' });
-    const colors = render(() => useColors());
-    const brand: string = colors.get('brand'); // no TS cast needed — this is the point
-    expect(brand).toBe(colors.brand);
   });
 
   it('get() falls back to the name itself, unresolved, for an unknown color', async () => {

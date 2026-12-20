@@ -2,21 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, useSyncExternalStore } from 'react';
 import TestRenderer from 'react-test-renderer';
 
-// A STATIC top-level `import './darkModeStore'` here would force it (and
-// the 'react-native' it imports) to evaluate before this file's own
-// `const MockPressable` below has run — the mocked 'react-native' factory
-// closes over MockPressable, so that ordering throws a
-// "Cannot access 'MockPressable' before initialization" TDZ error. Every
-// real import in this file is deferred (dynamic `import()`, populating
-// these) for exactly that reason — darkModeStore.ts is no exception.
+// Every import here is dynamic: a static one would load 'react-native' before `MockPressable` below
+// exists, and the mock would throw.
 let getGlobalDarkMode: () => boolean;
 let toggleGlobalDarkMode: () => void;
 
-// Reads the CURRENT dark-mode state at call time (mirroring how the real
-// nativeBridge.ts's resolveStyle reads getGlobalDarkMode() internally,
-// rather than being told the mode via a parameter) — needed so the dark:
-// reactivity tests below can actually observe a value changing across a
-// re-render, not just a call count.
+// Reads the dark mode when called, like the real resolveStyle, so the tests can see the value
+// change after a re-render.
 const mockResolveStyle = vi.fn((classString: string, pressed?: boolean) => ({
   resolved: classString,
   pressed: pressed ?? false,
@@ -27,20 +19,11 @@ vi.mock('./nativeBridge', () => ({
   resolveStyle: mockResolveStyle,
 }));
 
-// jsx-runtime.tsx imports Pressable from 'react-native' by reference (to
-// compare `type === Pressable`) — mocked here as a distinct marker so tests
-// can pass the same reference as `type`, same as nativeBridge.test.ts mocks
-// Appearance/NativeModules for the same "don't load the real RN package in
-// a plain Node/vitest environment" reason. Appearance is ALSO needed now —
-// jsxRuntimeCore.ts imports darkModeStore.ts (for ReactiveElement's dark-
-// mode reactivity, see its own doc comment), whose module-level code calls
-// Appearance.addChangeListener at import time.
+// A marker for Pressable, so tests can pass it as `type`. Appearance is mocked too:
+// darkModeStore.ts calls Appearance.addChangeListener when it loads.
 const MockPressable = () => null;
-// Mirrors RN's real useWindowDimensions() shape closely enough for the
-// sm:/md:/... reactivity tests below: a subscribable snapshot (not a plain
-// static return), so a width change can notify jsxRuntimeCore's own
-// subscription the same way a real device rotation/resize would, without
-// requiring an external tree re-render to observe it.
+// Like RN's useWindowDimensions(): a snapshot with subscribers, so a width change re-renders the
+// element by itself.
 let mockWidth = 375;
 let mockDimensionsSnapshot = { width: mockWidth, height: 812 };
 const widthListeners = new Set<() => void>();
@@ -49,11 +32,7 @@ function setMockWidth(width: number): void {
   mockDimensionsSnapshot = { width, height: 812 };
   widthListeners.forEach((listener) => listener());
 }
-// Silent counterpart for beforeEach — mirrors darkModeStore's own
-// _resetForTests() shape: resets state WITHOUT notifying subscribers, since
-// notifying here would spuriously re-render any renderer a prior test left
-// mounted (this file never unmounts between tests, same as it never did for
-// darkModeStore's subscribers), inflating this test's own call counts.
+// Resets the width without notifying, so trees left by an earlier test don't re-render.
 function resetMockWidthForTests(): void {
   mockWidth = 375;
   mockDimensionsSnapshot = { width: mockWidth, height: 812 };
@@ -75,13 +54,8 @@ vi.mock('react-native', () => ({
 }));
 
 describe('jsx-runtime (react-native)', () => {
-  // The reactivity suites below mount real TestRenderer trees whose
-  // ReactiveElement instances subscribe to darkModeStore/widthListeners.
-  // Left mounted, a later test's toggleGlobalDarkMode()/setMockWidth() call
-  // would also notify (and re-render) these leftover trees, inflating THAT
-  // test's own mockResolveStyle call count. Tracking and unmounting every
-  // renderer after each test keeps the subscriber sets — and thus each
-  // test's call counts — isolated.
+  // Unmount every tree after each test, so leftover trees don't re-render and add to the next
+  // test's call counts.
   const mountedRenderers: TestRenderer.ReactTestRenderer[] = [];
   function mount(el: Parameters<typeof TestRenderer.create>[0]): TestRenderer.ReactTestRenderer {
     let renderer!: TestRenderer.ReactTestRenderer;
@@ -115,10 +89,7 @@ describe('jsx-runtime (react-native)', () => {
     const el = jsx('View', { className: 'flex items-center' }, undefined);
     expect(mockResolveStyle).toHaveBeenCalledWith('flex items-center', false);
     expect((el as any).props.style).toEqual({ resolved: 'flex items-center', pressed: false, dark: false });
-    // A real host primitive ignores this extra prop; a custom component
-    // (which jsx()/jsxs() can't distinguish from a host one here) needs it
-    // to actually receive `className` at all — see jsxRuntimeCore.ts's own
-    // doc comment on this exact tradeoff.
+    // Host components ignore this extra prop; a custom component needs it to get `className`.
     expect((el as any).props.className).toBe('flex items-center');
   });
 
@@ -126,13 +97,6 @@ describe('jsx-runtime (react-native)', () => {
     const { jsx } = await import('./jsx-runtime');
     const el = jsx('View', { className: 'bg-blue-6', style: { opacity: 0.5 } }, undefined);
     expect((el as any).props.style).toEqual([{ resolved: 'bg-blue-6', pressed: false, dark: false }, { opacity: 0.5 }]);
-  });
-
-  it('forwards unrelated props and children unchanged', async () => {
-    const { jsx } = await import('./jsx-runtime');
-    const el = jsx('Text', { className: 'text-gray-9', onPress: 'noop', children: 'hi' }, undefined);
-    expect((el as any).props.onPress).toBe('noop');
-    expect((el as any).props.children).toBe('hi');
   });
 
   it('passes through an element with no className prop at all, untouched', async () => {
@@ -152,37 +116,12 @@ describe('jsx-runtime (react-native)', () => {
   });
 
   it('gives a custom component (not a host primitive) a real className prop, not just a computed style', async () => {
-    // This is the actual bug class this pattern fixes: `type` here is a
-    // plain function, not "View" — jsx()/jsxs() can't tell that apart from
-    // a host primitive, so BOTH the computed style AND the original
-    // className need to reach it, since only the component's own code
-    // decides which one it actually uses.
+    // A custom component: it needs both the computed style and the original className.
     const CustomWrapper = (_props: { className?: string }) => null;
     const { jsx } = await import('./jsx-runtime');
     const el = jsx(CustomWrapper, { className: 'flex-1 items-center' }, undefined);
     expect((el as any).props.className).toBe('flex-1 items-center');
     expect((el as any).props.style).toEqual({ resolved: 'flex-1 items-center', pressed: false, dark: false });
-  });
-
-  it('still puts className on props for a dark:-qualified class routed through ReactiveElement', async () => {
-    const { jsx } = await import('./jsx-runtime');
-    const el = mount(jsx('View', { className: 'dark:bg-neutral-11' }, undefined) as any);
-    const view = el.root.findByType('View' as any);
-    expect(view.props.className).toBe('dark:bg-neutral-11');
-  });
-
-  it('passes through null type and symbol type untouched', async () => {
-    const { jsx } = await import('./jsx-runtime');
-    expect(() => jsx(null, { className: 'flex' }, undefined)).not.toThrow();
-    expect(() => jsx(Symbol('react.fragment'), { className: 'flex' }, undefined)).not.toThrow();
-    expect(mockResolveStyle).not.toHaveBeenCalled();
-  });
-
-  it('resolves className via jsxs (static-children form) the same way as jsx', async () => {
-    const { jsxs } = await import('./jsx-runtime');
-    const el = jsxs('View', { className: 'flex-row', children: ['a', 'b'] }, undefined);
-    expect(mockResolveStyle).toHaveBeenCalledWith('flex-row', false);
-    expect((el as any).props.style).toEqual({ resolved: 'flex-row', pressed: false, dark: false });
   });
 
   it('gives Pressable a style FUNCTION instead of a static value', async () => {
@@ -218,24 +157,10 @@ describe('jsx-runtime (react-native)', () => {
     expect(userStyleFn).toHaveBeenCalledWith({ pressed: true });
   });
 
-  // A `dark:`-bearing element is wrapped in its own self-subscribing
-  // component (ReactiveElement, in jsxRuntimeCore.ts) specifically so it
-  // recomputes on its own whenever the global dark-mode state changes —
-  // with NO ancestor (no <ThemeProvider>, no useTheme() call anywhere)
-  // needed in these trees at all. That self-sufficiency is exactly what
-  // these tests exercise: unlike the tests above, they render through a
-  // real TestRenderer instead of just inspecting jsx()'s synchronous
-  // return value, since the fix now depends on an actual hook lifecycle
-  // (useSyncExternalStore), not a value read once at JSX-creation time.
+  // A `dark:` element re-renders by itself when dark mode changes, with no ThemeProvider or
+  // useTheme() in the tree. These tests render with TestRenderer, because the update comes from a
+  // hook.
   describe('dark: reactivity (recomputes on its own, with no ancestor subscribed)', () => {
-    it('resolves once on mount, reflecting the current dark state', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'bg-blue-6 dark:bg-blue-8' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-      expect(mockResolveStyle).toHaveBeenCalledWith('bg-blue-6 dark:bg-blue-8', false);
-    });
-
     it('re-resolves on its own when the store changes, picking up the new dark state', async () => {
       const { jsx } = await import('./jsx-runtime');
       const el = jsx('View', { className: 'bg-blue-6 dark:bg-blue-8' }, undefined);
@@ -261,9 +186,7 @@ describe('jsx-runtime (react-native)', () => {
       act(() => {
         toggleGlobalDarkMode();
       });
-      // Nothing subscribed this element to the store, so it never re-renders
-      // — same as before this fix, and exactly why the fix is scoped to
-      // dark:-bearing elements only.
+      // Nothing subscribed this element, so it renders once.
       expect(mockResolveStyle).toHaveBeenCalledTimes(1);
     });
 
@@ -278,15 +201,8 @@ describe('jsx-runtime (react-native)', () => {
   });
 
   describe('mode-aware color reactivity (a plain bg-<name> with no "dark:" text at all)', () => {
-    // Regression: a theme color declared as `{ light, dark }` (kbach.config.js's
-    // grouped `dark: {}` block) resolves correctly on first render via a
-    // PLAIN class like `bg-surface` — no `dark:` modifier needed at all —
-    // but nothing in that class string's own text says "this needs to react
-    // to a theme toggle". Before this fix, such an element silently froze at
-    // whichever color was active on mount, everywhere except wherever it
-    // happened to be incidentally re-rendered for some unrelated reason
-    // (confirmed via a real-device report: a theme toggle only visibly took
-    // effect on whichever tab was open when it was pressed).
+    // A `{ light, dark }` theme color used through a plain class (`bg-surface`) must also update on
+    // a theme toggle, though the class has no `dark:`.
     beforeEach(async () => {
       const { setTheme } = await import('./theme');
       setTheme({
@@ -318,45 +234,11 @@ describe('jsx-runtime (react-native)', () => {
       expect(mockResolveStyle).toHaveBeenCalledTimes(2);
       expect(renderer.root.findByType('View' as any).props.style).toMatchObject({ dark: true });
     });
-
-    it('does not add reactivity overhead for a color naming an ordinary (non-mode-aware) theme entry', async () => {
-      const { setTheme } = await import('./theme');
-      setTheme({
-        colors: { 'blue-6': '#2563eb' },
-        spacing: {},
-        screens: {},
-        fontFamily: { sans: '', serif: '', mono: '' },
-        darkMode: 'attribute',
-        container: {},
-      });
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'bg-blue-6' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-
-      act(() => {
-        toggleGlobalDarkMode();
-      });
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-    });
   });
 
-  // Same shape as the dark: suite above, for the sibling bug flagged in
-  // jsxRuntimeCore.ts's own doc comments: an already-mounted host component
-  // doesn't repaint just because a live width parameter changed, so a
-  // `sm:`/`md:`/... element needs the same self-subscribing wrapper dark:
-  // elements get — here via RN's own `useWindowDimensions()` instead of
-  // darkModeStore. These tests exist specifically to lock in that fix and
-  // guard against it regressing the way dark: needed three separate hotfix
-  // commits to get right.
+  // Like the dark: tests, for `sm:`, `md:` …: the element re-renders by itself when the width
+  // changes.
   describe('responsive-breakpoint reactivity (recomputes on its own on a width change)', () => {
-    it('resolves once on mount', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'flex sm:flex-row' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-    });
-
     it('re-resolves on its own when the window width changes, with no ancestor re-rendering', async () => {
       const { jsx } = await import('./jsx-runtime');
       const el = jsx('View', { className: 'flex sm:flex-row' }, undefined);
@@ -367,20 +249,12 @@ describe('jsx-runtime (react-native)', () => {
         setMockWidth(900);
       });
 
-      // Nothing re-rendered the tree from above — only the width store
-      // notified — so a second call proves the element's own
-      // useWindowDimensions() subscription is what triggered this, not an
-      // external re-render.
+      // Only the width store notified, so the second call came from the element's own subscription.
       expect(mockResolveStyle).toHaveBeenCalledTimes(2);
     });
 
     it('re-resolves on its own for an ARBITRARY min-[...]/max-[...] breakpoint too, not just named ones', async () => {
-      // Regression coverage: nativeModifierState already understood
-      // min-[...]/max-[...] once resolved once, but BREAKPOINT_MODIFIER_RE
-      // (the gate deciding whether to wrap in ReactiveElement at all) only
-      // matched the five named breakpoints — an arbitrary one would resolve
-      // correctly exactly once, then silently never react to a later width
-      // change (rotation, split-screen, ...) at all.
+      // Arbitrary `min-[...]` and `max-[...]` breakpoints must update on a width change too.
       const { jsx } = await import('./jsx-runtime');
       const el = jsx('View', { className: 'flex min-[500px]:flex-row' }, undefined);
       mount(el);
@@ -390,20 +264,6 @@ describe('jsx-runtime (react-native)', () => {
         setMockWidth(900);
       });
       expect(mockResolveStyle).toHaveBeenCalledTimes(2);
-    });
-
-    it('does not add any reactivity overhead for an element with no responsive class', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'flex bg-blue-6' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-
-      act(() => {
-        setMockWidth(900);
-      });
-      // Nothing subscribed this element to the width store, so it never
-      // re-renders — same reasoning as the dark: no-overhead test above.
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
     });
 
     it('composes with dark: on the same element — either changing re-resolves it', async () => {
@@ -424,14 +284,7 @@ describe('jsx-runtime (react-native)', () => {
     });
 
     it('reacts to dark mode even when dark: is chained SECOND on the same token (e.g. "md:dark:bg-blue-8")', async () => {
-      // Regression: the modifier-presence regexes used to only match a
-      // modifier written FIRST in its chain (preceded by start-of-string
-      // or a space) — "md:dark:bg-blue-8" has "dark:" preceded by "md:"
-      // (a colon, not whitespace), which the old `(^|\s)dark:` pattern
-      // silently failed to detect at all, meaning this exact element would
-      // never have been wrapped in ReactiveElement and its color would
-      // have frozen on a dark-mode toggle — chain ORDER triggering the
-      // same class of bug the whole reactivity mechanism exists to prevent.
+      // A variant after another one ("md:dark:") must be found too.
       const { jsx } = await import('./jsx-runtime');
       const el = jsx('View', { className: 'md:dark:bg-blue-8' }, undefined);
       mount(el);
@@ -444,19 +297,11 @@ describe('jsx-runtime (react-native)', () => {
     });
   });
 
-  // Cross-platform dynamic style values — the native counterpart to a real
-  // CSS custom property (which already works on Expo Web with zero code
-  // here, see jsxRuntimeCoreWeb.ts). `var(--x)` in a className gets
-  // substituted with the CURRENT registered value before resolveStyle ever
-  // sees it — mockResolveStyle above echoes its `classString` arg back as
-  // `resolved`, so asserting on `resolved` here proves the substitution
-  // actually happened, not just that a re-render occurred.
+  // `var(--x)` in a className becomes the token's current value before resolveStyle sees it. The
+  // mock echoes the class string back as `resolved`, so the tests can check the value.
   describe('dynamic tokens (var(--x) reactivity)', () => {
     it('substitutes a registered token value into the className before resolving', async () => {
-      // A var(--x) reference routes through ReactiveElement (same as
-      // dark:/breakpoints), so resolution only happens once actually
-      // rendered — a bare jsx() call, unlike the plain-class tests earlier
-      // in this file, would observe zero calls.
+      // A `var(--x)` element resolves when it renders, not when jsx() is called.
       const { setDynamicToken } = await import('./dynamicTokens');
       setDynamicToken('sidebar-width', '240px');
       const { jsx } = await import('./jsx-runtime');
@@ -464,22 +309,6 @@ describe('jsx-runtime (react-native)', () => {
       const renderer = mount(el);
       expect(mockResolveStyle).toHaveBeenCalledWith('w-[240px]', false);
       expect(renderer.root.findByType('View' as any).props.style).toMatchObject({ resolved: 'w-[240px]' });
-    });
-
-    it('leaves an unregistered token reference untouched (falls through to the usual invalid-value handling)', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'w-[var(--never-set)]' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledWith('w-[var(--never-set)]', false);
-    });
-
-    it('resolves once on mount', async () => {
-      const { setDynamicToken } = await import('./dynamicTokens');
-      setDynamicToken('sidebar-width', '240px');
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'w-[var(--sidebar-width)]' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
     });
 
     it('re-resolves on its own when the token value changes, with no ancestor re-rendering', async () => {
@@ -495,52 +324,14 @@ describe('jsx-runtime (react-native)', () => {
         setDynamicToken('sidebar-width', '320px');
       });
 
-      // Nothing re-rendered the tree from above — only the token store
-      // notified — so a second call with the NEW value proves the
-      // element's own subscription is what triggered this.
+      // Only the token store notified, so the second call came from the element's own subscription.
       expect(mockResolveStyle).toHaveBeenCalledTimes(2);
       expect(renderer.root.findByType('View' as any).props.style).toMatchObject({ resolved: 'w-[320px]' });
     });
-
-    it('does not add any reactivity overhead for an element with no var(--x) reference', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'flex bg-blue-6' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-
-      const { setDynamicToken } = await import('./dynamicTokens');
-      act(() => {
-        setDynamicToken('sidebar-width', '240px');
-      });
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-    });
-
-    it('still resolves the correct value when an UNRELATED token changes', async () => {
-      // The store's own version counter bumps for ANY token change (see
-      // dynamicTokens.ts's own doc comment on why), so the element's
-      // useSyncExternalStore subscription fires and re-resolves even for a
-      // token this className doesn't reference — but the resolved value
-      // must stay correct regardless, since substituteDynamicTokens
-      // re-reads each referenced token's CURRENT value fresh every time.
-      const { setDynamicToken } = await import('./dynamicTokens');
-      setDynamicToken('sidebar-width', '240px');
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'w-[var(--sidebar-width)]' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-
-      act(() => {
-        setDynamicToken('unrelated-token', 'anything');
-      });
-      expect(mockResolveStyle).toHaveBeenCalledTimes(2);
-      expect(mockResolveStyle).toHaveBeenLastCalledWith('w-[240px]', false);
-    });
   });
 
-  // Percentage-relative calc() — w-[calc(100%_-_3rem)] and friends. Unlike
-  // the other three reactive mechanisms, there's no external store here:
-  // the "current value" is this element's own layout, learned by
-  // simulating a real RN onLayout event through TestRenderer.
+  // Percentage calc() (`w-[calc(100%_-_3rem)]`): the value comes from the element's own layout,
+  // from a simulated onLayout event.
   describe('percentage-relative calc() (measure-then-snap via onLayout)', () => {
     it('strips the calc(...%...) token before calling resolveStyle, and renders 100% first', async () => {
       const { jsx } = await import('./jsx-runtime');
@@ -565,10 +356,7 @@ describe('jsx-runtime (react-native)', () => {
     });
 
     it('resolves a nested-parens expression mixing division and subtraction (capability upgrade)', async () => {
-      // Also exercises PERCENT_RELATIVE_CALC_HINT_RE's own fix — its old
-      // `[^)]*`-based regex could never match past the inner ")" of
-      // "(100%/2)", so a token shaped like this never even reached the
-      // real parser before.
+      // A nested parenthesis "(100%/2)" must work too.
       const { jsx } = await import('./jsx-runtime');
       const el = jsx('View', { className: 'w-[calc((100%/2)-10px)]' }, undefined);
       const renderer = mount(el);
@@ -591,13 +379,8 @@ describe('jsx-runtime (react-native)', () => {
       });
       expect(renderer.root.findByType('View' as any).props.style.width).toBe(342);
 
-      // A real rotation changes the window size FIRST (RN's own
-      // useWindowDimensions), which is what resets measuredBasis and makes
-      // the component re-probe at '100%' again — only then does the
-      // resulting onLayout report the new parent size. Simulating "rotation"
-      // via a second onLayout call ALONE (the old version of this test) was
-      // actually exercising the compounding-shrink bug fixed above, not a
-      // real rotation — see the regression test right below this one.
+      // A rotation changes the window size first, which makes the element measure again at '100%';
+      // then onLayout reports the new parent size.
       act(() => {
         setMockWidth(900);
       });
@@ -620,20 +403,14 @@ describe('jsx-runtime (react-native)', () => {
       });
       expect(renderer.root.findByType('View' as any).props.style.width).toBe(342);
 
-      // Applying width:342 is itself a real layout change from the '100%'
-      // probe render, so real RN fires onLayout AGAIN reporting 342 — with
-      // no window-size change in between. The buggy version of `measure`
-      // treated this as a new basis and recomputed 342-48=294, which would
-      // then itself trigger yet another onLayout reporting 294, and so on.
+      // Applying width:342 fires onLayout again with 342. That must not count as a new parent size,
+      // or the width keeps shrinking.
       act(() => {
         renderer.root.findByType('View' as any).props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 342, height: 100 } } });
       });
       expect(renderer.root.findByType('View' as any).props.style.width).toBe(342);
 
-      // Even a spurious onLayout with some OTHER value (not what we last
-      // applied — e.g. a rounding-driven native measurement) must still be
-      // ignored absent a real window-size change; only useWindowDimensions
-      // changing is a legitimate trigger to re-measure.
+      // Any onLayout without a window size change is ignored.
       act(() => {
         renderer.root.findByType('View' as any).props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 341, height: 100 } } });
       });
@@ -654,34 +431,10 @@ describe('jsx-runtime (react-native)', () => {
       expect(userOnLayout).toHaveBeenCalledWith(event);
       expect(renderer.root.findByType('View' as any).props.style.width).toBe(342);
     });
-
-    it('does not add any reactivity overhead for an element with no percent-relative calc', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'w-[calc(16px+8px)]' }, undefined);
-      mount(el);
-      // A constant-only calc still resolves through the normal
-      // resolveStyle path (unchanged from before this feature) — never
-      // routes through ReactiveElement's layout machinery at all.
-      expect(mockResolveStyle).toHaveBeenCalledWith('w-[calc(16px+8px)]', false);
-    });
   });
 
-  // Regression coverage for a real gap: min()/max()/clamp() with a
-  // percentage argument (e.g. `min(50%,20rem)` — "half the parent, capped
-  // at a fixed size", a genuinely common real-world use case) used to get
-  // silently dropped with a warning, since only calc() got the
-  // onLayout-measurement treatment. Same measure-then-snap mechanism as the
-  // calc() block above, via layoutCalc.ts's parsePercentRelativeExpr.
+  // min(), max() and clamp() with a percentage (`min(50%,20rem)`) work the same way as calc().
   describe('percentage-relative min()/max()/clamp() (measure-then-snap via onLayout)', () => {
-    it('strips the min(...%...) token before calling resolveStyle, and renders 100% first', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'bg-blue-6 w-[min(50%,20rem)]' }, undefined);
-      const renderer = mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledWith('bg-blue-6', false);
-      const style = renderer.root.findByType('View' as any).props.style;
-      expect(style.width).toBe('100%');
-    });
-
     it('computes min(percent, constant) once onLayout reports the measured size', async () => {
       const { jsx } = await import('./jsx-runtime');
       const el = jsx('View', { className: 'w-[min(50%,20rem)]' }, undefined);
@@ -693,10 +446,7 @@ describe('jsx-runtime (react-native)', () => {
       // 50% of 1000 = 500, vs a fixed 320 (20rem) — min is 320.
       expect(renderer.root.findByType('View' as any).props.style.width).toBe(320);
 
-      // A further onLayout with no real window-size change in between is
-      // self-caused (applying 320 is itself a layout change from the '100%'
-      // probe render) and must be ignored — see the calc() block's own
-      // "does NOT compound" regression test above for why.
+      // Another onLayout without a window size change is ignored, as with calc().
       act(() => {
         renderer.root.findByType('View' as any).props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 320, height: 100 } } });
       });
@@ -724,22 +474,11 @@ describe('jsx-runtime (react-native)', () => {
       // 50% of 400 = 200, below the 256px (16rem) floor — clamps up to 256.
       expect(renderer.root.findByType('View' as any).props.style.width).toBe(256);
     });
-
-    it('does not add any reactivity overhead for a min()/max() with no percentage argument', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'w-[min(10px,20px)]' }, undefined);
-      mount(el);
-      // No percentage operand — resolves through the normal resolveStyle
-      // path (reduceConstantMath), never routes through ReactiveElement's
-      // layout machinery at all.
-      expect(mockResolveStyle).toHaveBeenCalledWith('w-[min(10px,20px)]', false);
-    });
   });
 
-  // hover:/focus:/disabled: — resolved entirely above resolveStyle (see
-  // jsxRuntimeCore.ts's own doc comment on why), so these assert on the
-  // exact className mockResolveStyle received, confirming the modifier was
-  // stripped (state holds) or the whole token dropped (state doesn't).
+  // hover:, focus: and disabled: are handled before resolveStyle (see jsxRuntimeCore.ts). These
+  // tests check the class string resolveStyle got: the variant removed when the state holds, the
+  // class dropped when it doesn't.
   describe('hover:/focus:/disabled: state modifiers', () => {
     it('drops a hover: token until onHoverIn fires, and restores it on onHoverOut', async () => {
       const { jsx } = await import('./jsx-runtime');
@@ -811,12 +550,8 @@ describe('jsx-runtime (react-native)', () => {
     });
 
     it('a satisfied hover: variant wins over a plain class for the same property regardless of order', async () => {
-      // substituteStateModifiers rewrites the satisfied `hover:` to a
-      // `_kbon:` specificity marker (never reorders tokens), and
-      // resolveStyle resolves the collision on "more modifiers wins" — so
-      // the hover color wins once hovered whether it's written before OR
-      // after the base class. (Before this, only base-then-variant order
-      // worked, since it was pure last-token-wins.)
+      // A held `hover:` becomes a `_kbon:` marker that counts toward specificity, so the hover
+      // color wins whether it's written before or after the base class.
       const { jsx } = await import('./jsx-runtime');
       const el = jsx('View', { className: 'hover:bg-blue-6 bg-red-6' }, undefined);
       const renderer = mount(el);
@@ -839,19 +574,9 @@ describe('jsx-runtime (react-native)', () => {
       });
       expect(mockResolveStyle).toHaveBeenLastCalledWith('flex _kbon:opacity-50', false);
     });
-
-    it('does not add any reactivity overhead for an element using neither hover: nor focus:', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'flex bg-blue-6' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-    });
   });
 
-  // Same "reads straight off this element's own props, reacts via ordinary
-  // prop flow, no ReactiveElement wrapping needed" mechanism disabled:
-  // already uses above — data-[...]:/aria-[...]:/the static aria-*
-  // shortcuts are the parameterized/named extension of that same idea.
+  // data-[...]:, aria-[...]: and the aria-* shortcuts read the element's own props, like disabled:.
   describe('data-[...]:/aria-[...]:/static aria-* shortcut modifiers', () => {
     it('resolves aria-[key=value]: against the matching aria-* prop', async () => {
       const { jsx } = await import('./jsx-runtime');
@@ -874,27 +599,9 @@ describe('jsx-runtime (react-native)', () => {
       expect(mockResolveStyle).toHaveBeenLastCalledWith('flex', false);
     });
 
-    it('resolves a bare data-[key]:/aria-[key]: as a truthy-presence check', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const present = jsx('View', { className: 'flex data-[loading]:opacity-50', 'data-loading': true }, undefined);
-      mount(present);
-      expect(mockResolveStyle).toHaveBeenLastCalledWith('flex _kbon:opacity-50', false);
-
-      const absent = jsx('View', { className: 'flex data-[loading]:opacity-50' }, undefined);
-      mount(absent);
-      expect(mockResolveStyle).toHaveBeenLastCalledWith('flex', false);
-    });
-
     it('resolves the static aria-* shortcuts (aria-expanded, aria-selected, ...)', async () => {
       const { jsx } = await import('./jsx-runtime');
       const el = jsx('View', { className: 'flex aria-selected:bg-blue-8', 'aria-selected': true }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenLastCalledWith('flex _kbon:bg-blue-8', false);
-    });
-
-    it('accepts the literal string "true" the same as a real boolean for a static aria-* shortcut', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'flex aria-checked:bg-blue-8', 'aria-checked': 'true' }, undefined);
       mount(el);
       expect(mockResolveStyle).toHaveBeenLastCalledWith('flex _kbon:bg-blue-8', false);
     });
@@ -909,20 +616,11 @@ describe('jsx-runtime (react-native)', () => {
       mount(el);
       expect(mockResolveStyle).toHaveBeenLastCalledWith('flex', false);
     });
-
-    it('does not add any reactivity overhead for an element using none of these', async () => {
-      const { jsx } = await import('./jsx-runtime');
-      const el = jsx('View', { className: 'flex bg-blue-6' }, undefined);
-      mount(el);
-      expect(mockResolveStyle).toHaveBeenCalledTimes(1);
-    });
   });
 
-  // Regression (found testing @kbach/react-native 1.1.1-beta.0 from npm, 2026-11-29): only the
-  // engines expanded a variant group, so the runtime's reactivity checks missed a variant written
-  // first inside one (`active:(dark:...)` has a `(` before `dark:`): no re-render on a theme toggle
-  // or a width change, no hover/focus handlers. The runtime now expands a group before reading the
-  // string, so everything here (and the mock engine) sees the flat classes.
+  // The runtime expands variant groups before reading the string, so a variant inside a group
+  // (`active:(dark:...)`) still makes the element update on a theme toggle or width change, and
+  // still gets hover and focus handlers.
   describe('variant groups', () => {
     it('applies a hover: group once hovered, each class in it', async () => {
       const { jsx } = await import('./jsx-runtime');

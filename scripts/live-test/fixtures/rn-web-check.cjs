@@ -1,6 +1,5 @@
-// The published @kbach/react-native on the web (Expo Web), in jsdom with the react-native stub: each
-// web entry, as CommonJS and as ESM, loads the engine embedded in the package and writes a class's
-// CSS into the page. (The CommonJS ones share one file for it, dist/wasmBinary.generated.js.)
+// The published @kbach/react-native on the web, in jsdom: each web entry, CommonJS and ESM, loads
+// its engine and writes a class's CSS into the page.
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { JSDOM } = require('jsdom');

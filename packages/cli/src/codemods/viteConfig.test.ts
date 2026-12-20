@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { patchViteConfig, isViteConfigWired } from './viteConfig';
+import { patchViteConfig } from './viteConfig';
 
 const UNWIRED = `import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -70,17 +70,5 @@ export default defineConfig(opts);
 `;
     const result = patchViteConfig(source);
     expect(result.ok).toBe(false);
-  });
-});
-
-describe('isViteConfigWired', () => {
-  it('is false for an unwired config', () => {
-    expect(isViteConfigWired(UNWIRED)).toEqual({ ok: true, wired: false });
-  });
-
-  it('is true after patching', () => {
-    const patched = patchViteConfig(UNWIRED);
-    if (!patched.ok) throw new Error('expected ok');
-    expect(isViteConfigWired(patched.code)).toEqual({ ok: true, wired: true });
   });
 });

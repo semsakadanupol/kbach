@@ -1,17 +1,14 @@
-// The environment every engine build runs cargo with (wasm-pack's two
-// builds, the Android .so files, and verify-generated's .so drift check).
+// The environment every engine build runs cargo with (wasm-pack's two builds, the Android .so
+// files, and verify-generated's .so check).
 //
-// Rust writes source file paths into the binary for panic messages: the
-// crate's own files, every dependency under CARGO_HOME, and the standard
-// library under RUSTUP_HOME. Built as-is on a maintainer's machine, the
-// published .wasm and .so files carried that machine's home folder (and so
-// its user name) through core-engine 1.0.0-beta.23. --remap-path-prefix
-// rewrites those prefixes to neutral ones. The paths come from this machine
-// at build time, so no one's home folder is written into the repo, and the
-// output is the same on every machine (verify-generated compares bytes).
+// Rust writes source paths into the binary for panic messages: the crate's own files, dependencies
+// under CARGO_HOME, and the standard library under RUSTUP_HOME. Without this, the published .wasm
+// and .so files would carry the build machine's home folder (and its user name).
+// --remap-path-prefix rewrites those prefixes to neutral ones, so the output is the same on every
+// machine (verify-generated compares bytes).
 //
-// CARGO_ENCODED_RUSTFLAGS (flags separated by 0x1f), not RUSTFLAGS, so a
-// path with a space in it stays one flag. Any RUSTFLAGS already set are kept.
+// CARGO_ENCODED_RUSTFLAGS (flags separated by 0x1f), not RUSTFLAGS, so a path with a space stays
+// one flag. Any RUSTFLAGS already set are kept.
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

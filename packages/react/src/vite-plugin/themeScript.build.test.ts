@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,9 +13,8 @@ const { JSDOM } = createRequire(import.meta.url)('jsdom') as {
 };
 
 /**
- * The no-flash theme script through a real Vite build (2026-11-29): the plugin puts it first in
- * index.html's <head>, and opening the built page with a saved "dark" choice has <html> dark
- * before any of the app's own JavaScript (a module script, which jsdom doesn't even run) could.
+ * The no-flash theme script in a real Vite build: first in <head>, and a saved "dark" choice makes
+ * <html> dark before any app code (a module script, which jsdom doesn't even run).
  */
 async function buildApp(config: string, pluginOptions: Parameters<typeof kbach>[0] = {}) {
   const root = mkdtempSync(join(tmpdir(), 'kbach-theme-script-'));

@@ -1,5 +1,4 @@
-// The published @kbach/browser, loaded from jsDelivr into jsdom with the real network: a page
-// with variant groups and compose names (window.kbachConfig).
+// The published @kbach/browser from jsDelivr, in jsdom, on a page with groups and compose names.
 //   node cdn-check.mjs <@kbach/browser version>
 import { JSDOM } from 'jsdom';
 

@@ -1,34 +1,14 @@
 /**
- * A tiny class-name composer — combine strings, arrays, and objects (with
- * boolean values) into one space-separated className, skipping anything
- * falsy. Matches the widely-used `clsx` npm package's public API and
- * behavior exactly (a from-scratch reimplementation, not a fork or a thin
- * wrapper around it) — this package ships its own copy so using it adds
- * zero runtime dependencies, and so it works identically whether or not
- * `clsx`/`classnames` happens to already be installed.
- *
- * Kbach class strings never NEED this — a Kbach `className` is just a
- * plain string, composable with plain JS (`"bg-" + color + "-6"`,
- * `[base, active && "opacity-100"].join(" ")`, see this package's own
- * README) with no special API required. This exists purely as an
- * ergonomic convenience for the common "several conditional classes on one
- * element" shape, for anyone who'd rather write it declaratively:
+ * Joins strings, arrays and objects (with boolean values) into one className, skipping anything
+ * falsy. The same API as the `clsx` package, with no dependency:
  *
  * ```ts
  * clsx("px-4 py-2", isActive && "bg-blue-6", { "opacity-50": disabled });
  * // "px-4 py-2 bg-blue-6" (when isActive is true and disabled is false)
  * ```
  *
- * The static build-time scanner (vite-plugin/postcss-plugin) already
- * recognizes `clsx(...)` call sites (alongside `cn`/`classnames`/`cx`/
- * `kb`) and extracts every string literal inside them on its own — using
- * this function needs no extra plugin configuration to keep working with
- * the static CSS build.
- *
- * Identical to `@kbach/react-native`'s own `clsx.ts` — deliberately
- * duplicated rather than factored into a shared package, since this is
- * genuinely all there is to it and a whole extra published package for one
- * ~20-line function would be more ceremony than the thing itself.
+ * The build's scanner reads the strings in `clsx(...)` calls. The same code as
+ * @kbach/react-native's clsx.ts.
  */
 
 /** Anything `clsx` accepts as one argument — recursively, for arrays. */
@@ -42,10 +22,7 @@ export interface ClassDictionary {
 export type ClassArray = ClassValue[];
 
 /**
- * Joins every truthy piece across all arguments with a single space,
- * skipping falsy values (`false`, `null`, `undefined`, `0`, `""`, `NaN`)
- * entirely — they contribute nothing, not even an extra space. Arrays are
- * flattened (recursively, to any depth); a plain object keeps only the
+ * Joins every truthy piece with one space. Arrays are flattened to any depth; an object keeps the
  * keys whose value is truthy.
  */
 export function clsx(...inputs: ClassValue[]): string {
@@ -58,10 +35,7 @@ export function clsx(...inputs: ClassValue[]): string {
 }
 
 function resolveClassValue(value: ClassValue): string {
-  // Covers false/null/undefined/0/""/NaN in one check — none of these ever
-  // contribute a class, regardless of which of those exact falsy values it
-  // is. A non-empty string is always truthy here (even the literal text
-  // "0"), so this can't misfire on a real class name.
+  // `false`, `null`, `undefined`, `0`, `""` and `NaN` add nothing. A string like "0" is truthy.
   if (!value) return '';
 
   const type = typeof value;

@@ -1,321 +1,140 @@
-# `@kbach/cli` — reference for AI assistants
+# `@kbach/cli`: reference for contributors and AI assistants
 
-The setup-automation CLI for [Kbach](https://github.com/semsakadanupol/kbach)
-— `npx @kbach/cli init` wires up `@kbach/react` or `@kbach/react-native` in
-an existing project (framework detection, config-file codemods, install),
-and `npx @kbach/cli doctor` runs read-only diagnostics against an already-
-set-up project, with a real exit code for CI. This file covers
-`@kbach/cli` only; for the cross-package overview, `kbach.config.js`
-reference, the color palette, and how the underlying engine is built, see
-the repo root's
-[AGENTS.md](https://github.com/semsakadanupol/kbach/blob/main/AGENTS.md).
+Sets Kbach up in a project and checks it. The config file, colors and the engine
+are in the
+[main reference](https://github.com/semsakadanupol/kbach/blob/main/AGENTS.md).
 
----
+| Command | What it does |
+| :-- | :-- |
+| `npx @kbach/cli init [folder]` | Installs the right package and edits the config files. Safe to run again |
+| `npx @kbach/cli doctor [folder]` | Checks a project and changes nothing. Exits with 1 if a check fails, so it works in CI |
+| `npx @kbach/cli ai [folder]` | Writes Kbach's rules for AI assistants into the project. `init` offers it too |
+| `npx @kbach/cli help [command]` | Help for one command. `<command> --help` does the same |
 
-## 1. `init` vs `doctor`
+With no command, in a terminal, it asks which one, and starts on `doctor` if Kbach is
+installed, else `init`. Without a terminal it prints the help. After
+`npm i -g @kbach/cli`, the command is just `kbach`.
 
-- **`init`** — one-time wiring for a project that hasn't been set up yet
-  (or was only partially set up). Installs the right package, patches the
-  right config file(s), asks the one theming question that has no safe
-  default (dark-mode strategy). Idempotent — see §4.
-- **`doctor`** — never edits anything. Diagnoses a project that's
-  supposedly already set up: is the package actually installed, is the
-  build-tool plugin actually wired, is the native module actually in the
-  last build, does `kbach.config.js` actually parse. Exit code 0/1 (§7),
-  so it doubles as a CI gate.
+| Option | |
+| :-- | :-- |
+| `--dry-run` | Show what would change, and write nothing |
+| `-y`, `--yes` | Take the default answer to every question. Without a terminal this is on anyway |
+| `--pm <npm\|pnpm\|yarn\|bun>` | Otherwise it looks for a lockfile here and in the folders above |
+| `--cwd <folder>` | Work in another folder. A folder after the command does the same |
+| `--json` | `doctor` only: print `{ ok, framework, packageManager, checks }` and nothing else |
+| `-h`, `--help`; `-v`, `--version` | |
 
-Both commands share the same detection step (§2).
+A wrong command or option exits with 2 and suggests the closest one ("Did you mean
+init?"). `src/args.ts` parses; `src/help.ts` has the help pages.
 
-- **`ai`** (and the last step of every `init` flow, as a yes-by-default
-  question) — writes Kbach's rules for AI assistants into the project's
-  instruction files: `AGENTS.md` always (created if missing), and
-  `CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md` only if they
-  exist. The section sits between `<!-- kbach:ai-rules:start -->` /
-  `<!-- kbach:ai-rules:end -->` markers: added once, replaced in place when
-  the rules change, a no-op when current; the file's line endings are kept
-  (`src/aiRules.ts`, tests in `src/aiRules.test.ts`). Added 2026-11-17 after
-  an AI assistant asked for a Kbach page wrote Tailwind shades and put
-  `window.kbachConfig` after the CDN script.
-- **`AI_RULES` in `src/aiRules.ts` is the one source of those rules.** Exact
-  copies live in `packages/{react,react-native,browser}/llms.txt` and README
-  sections. After changing the rules run `node scripts/sync-ai-rules.mjs`
-  from the repository root; `npm run verify:generated` fails until you do.
-  The docs (their own repository, kbach-docs) keep a copy in
-  `content/ai-assistants.md`, checked against the published `@kbach/react`'s
-  `llms.txt`: update it there after the release that carries the change.
+## Which framework
 
----
+`src/detect.ts` reads `package.json`:
 
-## 2. Detection logic
-
-`detectCandidates()` (`src/detect.ts`) reads the project's own
-`package.json` (`dependencies` + `devDependencies` merged) and returns
-**every** matching framework, not just the first — this is deliberate: the
-priority order below is a tie-break for the interactive prompt, never a
-silent "first match wins" rule, since a monorepo root with more than one
-real signal present must never be guessed at.
-
-| Check | Framework | Extra confirmation (shown in the "Detecting…" line, not required to match) |
+| Found | Framework | Installs |
 | :-- | :-- | :-- |
-| `expo` in deps | Expo | `app.json` / `app.config.js` / `app.config.ts` present |
-| `react-native` in deps, no `expo` | React Native CLI | `android/` or `ios/` dir present |
-| `vite` + `react` in deps, no `react-native`, AND a `vite.config.{ts,js,mts,mjs}` exists | Vite | — (the config file itself is required, not just optional confirmation) |
-| `next` in deps | Next.js | — |
+| `expo` | Expo | `@kbach/react-native` |
+| `react-native`, no `expo` | React Native CLI | `@kbach/react-native` |
+| `vite`, `react` and a `vite.config.*` file, no `react-native` | Vite | `@kbach/react` |
+| `next` | Next.js | `@kbach/react` |
 
-`FRAMEWORK_PACKAGE` (same file) maps each framework to the package `init`
-installs: `@kbach/react` for Vite/Next.js, `@kbach/react-native` for
-Expo/React Native CLI.
+If it finds more than one, `init` asks. If it finds none, it looks for a monorepo's
+apps (`src/monorepo.ts`: the `workspaces` in `package.json`, else
+`pnpm-workspace.yaml`, else `apps/*` and `packages/*`) and asks which one. Without a
+terminal it stops instead and lists the commands to run, because a wrong guess would
+edit the wrong files. `doctor` uses the first match, since it changes nothing; at a
+monorepo root it lists the apps.
 
-**Ambiguous or empty detection** (`pickFramework()`,
-`src/init/index.ts`) — `init` warns, then:
-- Interactive terminal: `@clack/prompts`' `select()` asks which framework
-  it actually is.
-- Non-interactive (§5): hard error, exit 1. Unlike the dark-mode prompt,
-  there's no safe default to fall back to here — guessing wrong would
-  silently patch the wrong config file.
+## What `init` changes
 
-`doctor` (`src/doctor/index.ts`) is simpler by design: it just takes
-`candidates[0]` and runs that framework's checks, without prompting on
-ambiguity — a read-only diagnosis picking "whichever detected framework's
-checks happen to run first" carries none of `init`'s file-mutation risk.
+It runs in this order, so a cancel at a question leaves the project as it was:
 
----
+1. Finds the framework and the package manager, and prints them.
+2. Shows the plan: what it will install and which files it will edit.
+3. Asks its questions: dark mode (web only), and the AI rules.
+4. Installs, unless the package is already installed and in `package.json`. If the
+   install fails, it stops there, shows the last lines of the error, and changes
+   nothing else.
+5. Edits the files, one line each: updated, created, or already set up.
+6. Prints a summary and what to do next.
 
-## 3. `init` per framework
-
-| Framework | Installs | Patches | Prints as next step |
-| :-- | :-- | :-- | :-- |
-| Vite | `@kbach/react` | `vite.config.{ts,js,mts,mjs}` (adds `kbach()`); entry file (`import './kbach.css'`) | — |
-| Expo | `@kbach/react-native` | `babel.config.js` (function-export form) | `npx expo start --clear` |
-| React Native CLI | `@kbach/react-native` | `babel.config.js` (object-export form) | `npx react-native start --reset-cache` |
-| Next.js | `@kbach/react` | `postcss.config.{js,mjs,cjs}`; `globals.css` marker pair | — |
-
-Every flow ends with the shared dark-mode-strategy step (§6 of the root
-AGENTS.md's config reference) via `resolveDarkModeStrategy()` +
-`writeKbachConfigIfNeeded()` (`src/configFile.ts`) — `kbach.config.js` is
-only ever created if a non-default strategy is chosen, and only if the
-file doesn't already exist.
-
-### Vite (`src/init/vite.ts`)
-
-`patchViteConfig()` (`src/codemods/viteConfig.ts`) only handles `export
-default defineConfig({ plugins: [...] })` with a literal object argument
-— the exact shape `packages/react/AGENTS.md` §1 documents. It adds the
-`import { kbach } from '@kbach/react/vite';` import (respecting an
-existing import under a different local alias) and inserts `kbach()`
-immediately before a `react()` call in the `plugins` array, or at the
-front if no `react()` call is found. Anything else (a callback form, a
-config built from a variable) is reported unpatchable rather than
-guessed at.
-
-`findEntryFile()` (`src/codemods/entryImport.ts`) looks for
-`src/main.{tsx,ts,jsx,js}` or `app/root.{tsx,ts}` (React Router framework
-mode), then inserts `import './kbach.css';` right after the last existing
-import — unless a `kbach.css`-named import already exists anywhere in the
-file, at any relative path.
-
-### Expo (`src/init/expo.ts`)
-
-If `babel.config.js` doesn't exist yet, creates it from the documented
-function-export template (`packages/react-native/AGENTS.md` §1) with the
-plugin already included. If it does exist, patches it (see §6's codemod
-notes — shared with React Native CLI).
-
-**Self-heals a real, confirmed npm-hoisting gap**: after creating a new
-`babel.config.js`, `babelPresetExpoResolves()` checks (via
-`createRequire(...).resolve('babel-preset-expo')`) whether that preset is
-actually reachable from the project root. On a real, fresh
-`create-expo-app` (SDK 57) install, it wasn't — npm left it nested under
-`node_modules/expo/node_modules/` rather than hoisted, not because of a
-version conflict (confirmed only one version existed anywhere in the
-tree), just how that particular install happened to shake out. A plain
-`npx expo export` reproduces the resulting build failure independent of
-this CLI, since it's the exact documented snippet failing, not a codemod
-bug. When this happens, `init` installs `babel-preset-expo` directly as a
-devDependency via `installDevPackage()` (`src/pm.ts`) so the newly
-created config actually works.
-
-### React Native CLI (`src/init/reactNativeCli.ts`)
-
-Same babel-patch-or-create step, using the object-export template
-instead (`presets: ['module:@react-native/babel-preset']`). After the
-config step, asks (via `confirmOrDefault()`, §5) "This app needs a native
-rebuild to link the module. Run `npx react-native run-android` now?" —
-default **decline**; if confirmed, runs it directly via `runCommand()`
-(`src/runCommand.ts`, `stdio: 'inherit'` so Gradle/Metro output streams
-live). `npx react-native start --reset-cache` is always printed as the
-next-time reminder, whether or not the rebuild ran now.
-
-### Next.js (`src/init/next.ts`)
-
-`patchPostcssConfig()` (`src/codemods/postcssConfig.ts`) handles three
-export shapes: `module.exports = {...}`, `export default {...}`, and —
-confirmed as the actual current `create-next-app` default output, not a
-hypothetical — `const config = {...}; export default config;`. Adds
-`'@kbach/react/postcss': {}` to whichever shape `plugins` already uses
-(an object, per the docs, or an array — some hand-written/Tailwind-CLI-
-style configs use that instead).
-
-`findGlobalsCssFile()` (`src/findGlobalsCss.ts`) checks, in order:
-`app/globals.css`, `src/app/globals.css`, `styles/globals.css`,
-`src/styles/globals.css` — the last one covers a real Pages Router layout
-(global styles kept under `src/` but separate from `src/pages/`) that was
-missing from the first three paths until this was reported live.
-`ensureKbachCssMarkers()` (`src/codemods/globalsCssMarkers.ts`) appends
-the `/* kbach:start */` / `/* kbach:end */` pair at the end of the file
-if neither marker is present; if both already are, it's a no-op — never
-touches whatever's already between them, this run or any later one.
-
----
-
-## 4. Idempotency
-
-Every codemod checks whether it's already applied *before* writing
-anything. Re-running `init` on an already-configured project reports
-"already wired up" / "already has the kbach plugin" / "already imports
-kbach.css" / "already has the kbach marker pair" per file, and writes
-nothing — never a duplicate `kbach()` entry, a second `@kbach/react-
-native/babel-plugin` string, or a second marker pair. This is a real,
-load-bearing property, not an incidental side effect: it's what makes
-`init` safe to re-run any time, including after a partial or interrupted
-setup, rather than something to run exactly once and never again.
-
----
-
-## 5. Non-interactive behavior & flags
-
-Every interactive prompt goes through a wrapper that checks
-`isInteractive()` (`src/isInteractive.ts`: `process.stdin.isTTY &&
-process.stdout.isTTY`) before ever calling `@clack/prompts`' `select()` /
-`confirm()` — calling either directly on a non-TTY stdin throws a raw,
-uncaught `SystemError [ERR_TTY_INIT_FAILED]`, confirmed live (any CI
-runner, any agent shell, `node ... </dev/null`). Instead:
-
-- **Dark-mode strategy** (`resolveDarkModeStrategy()`,
-  `src/configFile.ts`) — non-interactive: prints a warning and takes the
-  system-default fallback (no config file). `-y`/`--yes`: same fallback,
-  silently.
-- **Native-rebuild confirm** (`confirmOrDefault()`,
-  `src/confirmPrompt.ts`) — same pattern, default is decline (print the
-  command instead of running it) either way.
-
-This is what makes `init`/`doctor` safe to run from CI or an agent shell,
-not just an interactive terminal — a hard requirement, not a nice-to-
-have, since `doctor` is explicitly CI-gateable (§7) and a `init` that can
-crash in the same class of environment would be an inconsistency.
-
-Flags (`src/cli.ts`):
-
-```
-kbach <init|doctor> [--dry-run] [-y|--yes] [--pm <npm|pnpm|yarn|bun>] [--cwd <path>]
-```
-
-- `--dry-run` — every codemod still runs and reports what it *would* do;
-  `writeFileAtomic()` calls are skipped, so nothing on disk changes.
-- `-y` / `--yes` — every prompt takes its documented default, same as the
-  non-interactive fallback but without the warning.
-- `--pm` — overrides `detectPackageManager()` (`src/pm.ts`), which
-  otherwise walks `root` and its ancestor directories for a lockfile —
-  same up-to-filesystem-root algorithm `checkPackageInstalled()`'s own
-  `findInstalledPackageJson` already uses for `node_modules` (§7's
-  table), for the identical monorepo reason: the lockfile conventionally
-  lives at the WORKSPACE root, not inside the individual app directory
-  you actually run this from. Defaults to npm only once the walk finds
-  none anywhere up the tree.
-- `--cwd <path>` — run against a directory other than wherever the
-  command was invoked from (relative paths resolve against the real
-  `process.cwd()`). Threaded through to every detection/codemod/doctor
-  check — nothing in this package otherwise reads `process.cwd()`
-  directly. Useful for a monorepo (`kbach init --cwd apps/mobile` from
-  the workspace root) or a script/CI step that already knows the target
-  path.
-
----
-
-## 6. Codemod approach
-
-`recast`, `@babel/parser` and `@clack/prompts` are devDependencies, bundled
-into `dist/cli.js`: `npx` fetches one package. (Until 1.0.0 they were
-`dependencies` too, downloaded and never used.)
-`scripts/bundle-licenses.mjs` writes their licenses, and those of what they
-bring, to `dist/THIRD_PARTY_LICENSES.txt` from what esbuild bundled.
-
-Every config-file edit is a codemod via `recast` (parser:
-`recast/parsers/babel-ts`, i.e. `@babel/parser` with TS+JSX enabled), not
-string templating — existing formatting and comments outside the nodes
-actually touched are preserved, so a re-run is a true no-op (§4) and a
-hand-edited file comes back out looking hand-edited, not regenerated.
-
-Each codemod (`viteConfig.ts`, `babelConfig.ts`, `postcssConfig.ts`)
-returns `{ ok: false, reason }` rather than guessing when it can't
-confidently locate an insertion point — an unrecognized `vite.config.ts`
-export shape, a `babel.config.js` that isn't a plain object or a
-function/arrow returning one, a `postcss.config.js` wrapped in a function
-call. The caller then prints the exact manual snippet from the relevant
-package's own README/AGENTS.md instead of writing anything.
-
-Every actual write goes through `writeFileAtomic()` (`src/fsAtomic.ts`)
-— temp file + rename — so a crash mid-write can't leave a config file
-half-written.
-
-`globalsCssMarkers.ts`'s marker-insertion and `entryImport.ts`'s import-
-insertion are plain line/string-based, not AST-based — inserting one
-standalone line carries none of the "which array/property" ambiguity the
-`vite.config.ts`/`babel.config.js`/`postcss.config.js` codemods have to
-resolve.
-
----
-
-## 7. `doctor` checks
-
-| Check | Frameworks | What it verifies |
+| Framework | Edits | Then |
 | :-- | :-- | :-- |
-| `checkPackageInstalled()` | all | The right package is actually on disk — walks `node_modules` up through parent directories the way Node's own resolver does, so a workspace-hoisted install (the dependency living in a parent directory's `node_modules`, not the project's own) is found correctly, not false-failed. |
-| `checkViteConfigWiring()` | Vite | `kbach()` is in the `vite.config.ts` plugins array (read-only reuse of `patchViteConfig()`'s own detection). |
-| `checkKbachCssGenerated()` | Vite | `kbach.css` exists, is non-empty, and is imported from the entry file. |
-| `checkBabelPluginWiring()` | Expo, RN CLI | `@kbach/react-native/babel-plugin` is in `babel.config.js`'s plugins. |
-| `checkNativeModuleInApk()` | RN CLI only | Opens the most recently modified of `android/app/build/outputs/apk/{debug,release}/*.apk` as a zip (`src/zipEntries.ts` — a from-scratch central-directory parser, no zip dependency needed since only entry NAMES are ever checked, never decompressed) and looks for `lib/<abi>/libkbach_core_engine.so`. Also cross-checks the APK's own mtime against `node_modules/@kbach/react-native/package.json`'s — catches "installed/updated kbach after your last native build" even when a *stale* `.so` from the previous build is technically still present, which `checkPackageInstalled()` alone can't tell apart from a fresh one. |
-| `checkDuplicateInstances()` | Expo, RN CLI | Walks `node_modules` for a second, nested copy of `react-native`/`react` under some other package's own `node_modules` — the exact shape `packages/react-native/AGENTS.md` §11 documents (Metro ending up with two physical module instances). A plain non-monorepo install never triggers this. |
-| `checkPostcssConfigWiring()` | Next.js | `'@kbach/react/postcss'` is in `postcss.config.js`'s plugins (read-only reuse of `patchPostcssConfig()`). |
-| `checkGlobalsCssMarkers()` | Next.js | The marker pair exists in whichever `globals.css` path `findGlobalsCssFile()` finds (§3). |
-| `checkConfigSyntax()` | all | `kbach.config.js` parses via `@babel/parser` — never `require()`s it, so a syntax error can't execute arbitrary code either. On failure, hints at the unquoted-hyphenated-key trap (root AGENTS.md §6) when the source contains a hyphen. `null` (not a failure) if there's no `kbach.config.js` at all — a valid, common state. |
+| Vite | `kbach()` in `vite.config.*`, before `react()`; `import './kbach.css'` in the entry file | `npm run dev` |
+| Next.js | The plugin in `postcss.config.*`; the two markers at the end of `globals.css` | `npm run dev` |
+| Expo | The plugin in `babel.config.js` (created if missing) | `npx expo start --clear` |
+| React Native CLI | The plugin in `babel.config.js` (created if missing) | Offers to rebuild the Android app; the default is no |
 
-Exit code: **0** if every check passes, **1** if any fails
-(`runDoctor()`'s return value, propagated to `process.exitCode` in
-`cli.ts`) — usable as a CI gate, not just an interactive tool.
+- Dark mode is asked only for Vite and Next.js; on a phone it follows the device.
+  `kbach.config.js` is created only for an answer other than "follow the system",
+  and only if there isn't one.
+- For Expo it also installs `babel-preset-expo` when the project can't reach it. npm
+  sometimes hides it inside `expo`'s own folder.
+- Entry files: `src/main.*`, or `app/root.*` (React Router).
+- Stylesheets: `globals.css` in `app/`, `src/app/`, `styles/` or `src/styles/`.
+- Each flow has a `…Plan()` for step 2 and a `run…Init()` for steps 4 to 6. The
+  shared steps are in `src/init/steps.ts`; `Changes` in `src/ui.ts` prints each file
+  and counts them for the summary.
 
----
+## Rules for AI assistants
 
-## 8. Package name / bin
+`AI_RULES` in `src/aiRules.ts` is the only source. `kbach ai` writes it between two
+markers in `AGENTS.md` (created if missing), and in `CLAUDE.md`, `GEMINI.md` and
+`.github/copilot-instructions.md` if they exist.
 
-Published as **`@kbach/cli`** (the bare name `kbach` is blocked by npm's
-anti-typosquat filter — too similar to an existing unrelated package,
-`batch`). The `bin` field maps the command name `kbach` to `dist/cli.js`
-regardless of the package's own scoped name, so:
+After changing the rules, run `node scripts/sync-ai-rules.mjs` at the repository
+root. It updates every `llms.txt`; `npm run verify:generated` fails until you do. The docs site has its own copy to update after the release.
 
-```sh
-npx @kbach/cli init      # or doctor
-npm i -g @kbach/cli && kbach init   # bare `kbach` command after a global install
-```
+## Rules for the code
 
----
+- **Every edit checks first whether it's already done.** Running `init` twice must
+  change nothing the second time.
+- **Edit code with `recast`, never by joining strings,** so the user's formatting and
+  comments stay. Two edits only add a line and are plain text: the CSS markers and
+  the entry import.
+- **When unsure, don't edit.** Return `{ ok: false, reason }`; the user then gets the
+  snippet to paste.
+- **Write files with `writeFileAtomic()`,** so a crash can't leave half a file.
+- **Ask every question before the first write.** Then Ctrl+C really changes nothing.
+- **Every question goes through a wrapper that checks `isInteractive()`.** Asking
+  without a terminal crashes. The wrappers take the safe default instead.
+- **Without a terminal, no spinners.** Output goes to a log there; `progress()` prints
+  one line instead.
+- **Only `cli.ts` reads `process.cwd()`.** Everything else gets the folder passed in,
+  or `--cwd` breaks.
+- **Show paths relative to the project**, with `rel()`, and say how to fix a problem
+  in one sentence.
+- **Run package managers with `spawnTool()`.** On Windows they need a shell, which gets
+  one string; only fixed names go in it.
+- **Libraries are dev dependencies, bundled into `dist/cli.js`,** so `npx` downloads
+  one package. `bundle-licenses.mjs` collects their licenses.
 
-## 9. Common failure modes
+Config shapes it can edit:
 
-- **"No app/globals.css, src/app/globals.css, styles/globals.css, or
-  src/styles/globals.css found"** — your global stylesheet is at a path
-  outside all four conventions this checks. Add the marker pair to it
-  yourself (`packages/react/AGENTS.md` §1's snippet), then import it once
-  from your entry point.
-- **`doctor`'s native-module-in-APK check fails** — always means
-  *rebuild*, never *reinstall*. `checkPackageInstalled()` runs first and
-  would already have failed if the package itself were missing; a
-  present-but-failing APK check means the JS side is fine and Android
-  just hasn't picked up the change yet: `npx react-native run-android`.
-- **A codemod reports "couldn't safely patch" and prints a manual
-  snippet** — the config file's export shape isn't one of the ones §3
-  lists for that framework. This is the CLI's own documented failure
-  mode, not a bug: paste the printed snippet in by hand.
-- **`init` exits 1 immediately after "Detecting…" with no framework
-  chosen** — either the terminal wasn't interactive and detection was
-  ambiguous or empty (§2, §5), or you cancelled the interactive select.
+| File | Shapes |
+| :-- | :-- |
+| `vite.config` | `export default defineConfig({ plugins: […] })` |
+| `babel.config.js` | A plain object, or a function that returns one |
+| `postcss.config` | `module.exports = {}`, `export default {}`, or `const config = {}` then `export default config` |
+
+## What `doctor` checks
+
+| Check | For |
+| :-- | :-- |
+| The package is installed (looks in parent folders too) | All |
+| `kbach.config.js` can be read. It's only parsed, never run | All |
+| `kbach()` is in `vite.config` | Vite |
+| `kbach.css` exists, isn't empty and is imported | Vite |
+| The PostCSS plugin and the CSS markers are there | Next.js |
+| The babel plugin is there | Expo, React Native CLI |
+| There's only one `react` and one `react-native` | Expo, React Native CLI |
+| The newest APK has Kbach's library, and was built after Kbach was installed | React Native CLI |
+
+## Problems
+
+| You see | Why, and what to do |
+| :-- | :-- |
+| No `globals.css` found | It's in another folder. Add the markers yourself and import it |
+| "Couldn't safely edit" and a snippet | The config has an unusual shape. Paste the snippet in |
+| The APK check fails | Rebuild the app; reinstalling won't help |
+| `init` stops and lists `init <folder>` commands | No terminal, and a monorepo root or more than one framework. Run the one for your app |

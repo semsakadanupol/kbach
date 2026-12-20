@@ -1,12 +1,10 @@
 /**
- * Every class in a class string, with its variant groups applied, and where its own text is
- * (2026-11-28): for editors, which underline or explain a class at the spot it's written. In
- * `p-4 hover:(bg-blue-7 shadow-lg)`, `bg-blue-7` is the class `hover:bg-blue-7`, written at the
- * offsets of `bg-blue-7`. kbach-vscode's warnings and hovers use it, and the docs playground.
+ * Every class in a class string, with its variant groups applied, and where its own text is, for
+ * editors that underline or explain a class where it's written. In `p-4 hover:(bg-blue-7
+ * shadow-lg)`, `bg-blue-7` is the class `hover:bg-blue-7`, at the offsets of `bg-blue-7`.
  *
- * The same rules as the engine's expander (core-engine/src/groups.rs), which turns a string into
- * the flat classes without offsets; tools/groups.test.ts holds this one to the cases the engine
- * and its Expo Go port share (core-engine/tests/variant-groups.json).
+ * The same rules as the engine's expander (groups.rs); tools/groups.test.ts checks it against the
+ * shared cases in core-engine/tests/variant-groups.json.
  */
 export interface ClassAt {
   /** the class, its group's variants (and `!`) applied: `hover:bg-blue-7` */

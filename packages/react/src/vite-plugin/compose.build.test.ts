@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,10 +6,8 @@ import { build } from 'vite';
 import { kbach } from './index';
 
 /**
- * `compose` through a real Vite build (2026-11-29): a project whose kbach.config.mjs names some
- * class bundles, using them as classes. The names reach the bundle as written (they're never
- * rewritten in source), and kbach.css gives each name the CSS of its classes, under its own
- * selector, variants included.
+ * `compose` in a real Vite build: the names reach the bundle as written, and kbach.css gives each
+ * the CSS of its classes, variants included.
  */
 describe('compose in a real Vite build', () => {
   it('keeps the names in the bundle and writes their CSS under them', async () => {

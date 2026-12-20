@@ -4,17 +4,8 @@ import { findProjectRoot } from './projectRoot';
 import { splitRespectingBrackets } from './scanTokens';
 
 /**
- * Same signal `@kbach/cli`'s own `detect.ts` already uses to tell Expo/
- * React Native CLI apart from a web project — a plain dependency check,
- * not a full framework detection (this only needs a yes/no).
- *
- * `findProjectRoot` (shared with `kbach.config.js` discovery) does the
- * actual walk-up from `startDir` — the first version of this function
- * checked only `startDir` itself, which silently returned `false` for
- * every file in a monorepo (e.g. a file under `packages/react-native/
- * src/` needs THAT package's package.json, not the VS Code workspace
- * folder's — usually the repo root, which has no `react-native`/`expo`
- * dependency at all), defeating the whole feature.
+ * Whether the nearest package.json depends on `react-native` or `expo`. The nearest, since in a
+ * monorepo the workspace folder is the root.
  */
 export function isReactNativeProject(startDir: string): boolean {
   const root = findProjectRoot(startDir);
@@ -34,19 +25,9 @@ const UNSUPPORTED_PSEUDO_MODIFIERS = new Set(['before', 'after', 'first-letter',
 const GRID_BASE_RE = /^(grid\b|grid-|col-|row-|auto-cols-|auto-rows-)/;
 
 /**
- * The exact list root AGENTS.md's own "read this first" callout and
- * react-native/AGENTS.md §4's "Not supported" list name: `group-*`,
- * `peer-*`, `has-[…]`, container queries, grid, `before:`/`after:` and
- * other pseudo-elements. These all PARSE without error on native and
- * apply ZERO style, with no runtime warning at all — confirmed in that
- * same doc as the single most dangerous silent-failure class in this
- * project, which is exactly why this exists: surfacing it at edit time,
- * in a React Native project specifically (these all work completely
- * normally on web — this check only ever fires when `isReactNativeProject`
- * is true).
- *
- * Returns a human-readable reason naming which unsupported feature was
- * found, or `null` if `token` doesn't use any of them.
+ * Why `token` does nothing on React Native, or null: `group-*`, `peer-*`, `has-[…]`, container
+ * queries, grid, and pseudo-elements like `before:`. They parse, apply nothing, and give no warning
+ * there.
  */
 export function nativeUnsupportedReason(token: string): string | null {
   const segments = splitRespectingBrackets(token);

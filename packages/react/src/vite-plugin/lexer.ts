@@ -1,10 +1,7 @@
 /**
- * Where the strings, comments and regex literals of a JS/TSX file end, for the two passes that
- * walk source text without a real parser: scan.ts's `stripComments` and groups.ts's
- * `rewriteVariantGroups`. Both used to take any quote for the start of a string that runs to the
- * next one like it, lines away or not. A quote in a regex (`/["'`]/`) or an apostrophe in JSX text
- * (`Don't`) turned strings and code inside out from there on: comments were read as code (a JSDoc's
- * `className="…"` warned as `Unknown class …`, 2026-12-18) and real classes were taken for comments.
+ * Where a JS/TSX file's strings, comments and regex literals end, for the two passes that read
+ * source text without a parser (scan.ts's `stripComments`, groups.ts's `rewriteVariantGroups`). A
+ * quote in a regex (`/["'`]/`) or an apostrophe in JSX text (`Don't`) mustn't start a string.
  */
 
 /** A word after which a `/` starts a regex, not a division. */
@@ -18,10 +15,9 @@ function lastCodeIndex(code: string, i: number): number {
 }
 
 /**
- * The index just after the regex literal that starts at `i` (a `/`), flags not included, or -1
- * when that `/` isn't one: a division, or JSX's `</p>` and `<br />`. Decided by what comes before
- * it, and only for one closed on its own line. After `)` or `}` it's taken for a division, the
- * far more common case.
+ * The index just after the regex literal starting at `i` (a `/`), without its flags, or -1 when
+ * it's not one: a division, or `</p>`, `<br />`. Decided by what comes before it, and only for a
+ * regex closed on its own line. After `)` or `}` it's a division, the common case.
  */
 export function regexEnd(code: string, i: number): number {
   const p = lastCodeIndex(code, i);
@@ -42,9 +38,8 @@ export function regexEnd(code: string, i: number): number {
 }
 
 /**
- * The index of the quote that closes the string starting at `i` (a `'` or `"`), or -1 when that
- * quote opens no string: an apostrophe in JSX text. Only a JSX attribute's value (after a `=`) may
- * run over several lines.
+ * The index of the quote closing the string at `i`, or -1 when that quote opens no string (an
+ * apostrophe in JSX text). Only a JSX attribute value may span lines.
  */
 export function stringEnd(code: string, i: number): number {
   const quote = code[i];

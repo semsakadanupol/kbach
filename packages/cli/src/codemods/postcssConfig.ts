@@ -8,15 +8,9 @@ export type PatchResult =
 const PLUGIN_ENTRY = '@kbach/react/postcss';
 
 /**
- * Finds the plain object literal exported via `module.exports = {...}`
- * (postcss.config.js/.cjs), `export default {...}` (postcss.config.mjs),
- * or — confirmed as the actual current `create-next-app` default output,
- * not a hypothetical edge case — `const config = {...}; export default
- * config;`. Unlike babelConfig.ts's target, postcss.config never wraps its
- * export in a function, so there's no function-body case to unwrap here.
- * Anything else (a call-wrapped export like `module.exports =
- * withSomething({...})`) returns null so the caller falls back to the
- * manual snippet rather than guessing.
+ * The object a PostCSS config exports: `module.exports = {…}`, `export default {…}`, or `const
+ * config = {…}; export default config;` (create-next-app's). Anything else is null, so the caller
+ * prints the snippet instead of guessing.
  */
 function findExportedConfigObject(ast: any): any {
   const n = recast.types.namedTypes;
@@ -62,12 +56,8 @@ function findExportedConfigObject(ast: any): any {
 }
 
 /**
- * Adds the `'@kbach/react/postcss': {}` plugin entry (packages/react/AGENTS.md
- * §1) to whichever shape the config's `plugins` already uses — the object
- * form the docs show, or a plugins ARRAY (some hand-written/Tailwind-CLI-
- * style configs use that instead; both are real PostCSS-supported shapes,
- * so supporting both isn't a guess). Creates `plugins` as an object if the
- * config has none yet. Idempotent either way.
+ * Adds `'@kbach/react/postcss': {}` to `plugins`, as an object or an array, whichever the config
+ * uses (an object when there's none). Running it again changes nothing.
  */
 export function patchPostcssConfig(source: string): PatchResult {
   let ast: any;

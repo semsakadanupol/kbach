@@ -1,12 +1,5 @@
-// Bundler-agnostic core of Kbach's static CSS generation — scans source
-// files for class strings, resolves them through the Rust engine (Node
-// target), and produces the final kbach.css text. Extracted out of
-// vite-plugin/index.ts so postcss-plugin/index.ts (Next.js/webpack/
-// Turbopack — no Vite involved at all) can reuse the EXACT same scanning/
-// resolution/generation logic instead of re-deriving it — every function
-// here already only touches `fs`/regex/the WASM engine, never a Vite API,
-// so this was always bundler-agnostic in practice, just not factored out
-// as its own module until Next.js support needed a second caller.
+// The core of Kbach's static CSS, shared by the Vite and PostCSS plugins: scan the sources for
+// class strings, resolve them with the engine (Node build), and write kbach.css.
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { generateCssForToken, suggestClassForToken, type RuleEntry } from '../vite-plugin/wasmNode';
@@ -40,33 +33,21 @@ export interface KbachStaticCssEngine {
   scanProjectCssSelectorsOnce(): void;
 }
 
-// Normalizes a file path to forward slashes (and lowercase on Windows,
-// whose filesystem is case-insensitive) so the internal per-file Maps' keys
-// are consistent regardless of which of two different path styles produced
-// them — Node's `path.join` (OS-native separators) vs. a bundler's own
-// watcher event convention (forward-slash, on every OS, e.g. Vite's).
-// Without this, a re-scanned file gets a SECOND, different Map entry
-// instead of replacing its original one, so its old tokens are never
-// pruned and silently keep reappearing in the generated CSS forever.
+// Forward slashes, and lower case on Windows, so a file seen by `path.join` and by a bundler's
+// watcher is one entry, and its old classes are removed when it changes.
 function normPath(p: string): string {
   const fwd = p.replace(/\\/g, '/');
   return process.platform === 'win32' ? fwd.toLowerCase() : fwd;
 }
 
-// Safelist entries live under a key no real file path can ever normalize to
-// (a NUL-prefixed string), so they participate in the "active = union of
-// every fileTokens entry" logic automatically, with zero special-casing
-// elsewhere — same permanence as a file that's always present, never
-// edited/deleted, so `removeFile` (which only ever touches keys derived
-// from real file paths) can never prune it.
+// The safelist sits under a key no file path can have, so it counts like a file that's never
+// removed.
 const SAFELIST_KEY = '\0kbach-safelist';
 
 export function createKbachStaticCssEngine(options: KbachStaticCssEngineOptions): KbachStaticCssEngine {
   const { root, theme, includeDirs, safelist } = options;
-  // Class names in source stay as written, so mode-aware colors must
-  // resolve to their --kb-color-<name> variable rather than being expanded
-  // into per-mode classes nothing on the page uses (see withColorVariables).
-  // formatKbachCSS writes the variables themselves.
+  // Classes in source stay as written, so light/dark colors resolve to their variable
+  // (withColorVariables); formatKbachCSS defines the variables.
   const themeJson = JSON.stringify(withColorVariables(theme));
 
   // fileTokens: file path (or SAFELIST_KEY) -> tokens that entry contributes.
@@ -134,9 +115,7 @@ export function createKbachStaticCssEngine(options: KbachStaticCssEngineOptions)
       const rules = tokenRules.get(tok);
       if (rules) view.set(tok, rules);
     }
-    // Prune tokens no longer referenced by any active file — keeps
-    // tokenRules from growing unboundedly across a long dev session, and
-    // matches vite-plugin's own pre-generate prune (see its own doc note).
+    // Drops classes no file uses any more, so a long dev session doesn't keep them.
     for (const tok of tokenRules.keys()) {
       if (!active.has(tok)) tokenRules.delete(tok);
     }

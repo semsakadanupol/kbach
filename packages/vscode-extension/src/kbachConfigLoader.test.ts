@@ -78,11 +78,9 @@ describe('loadConfigFile', () => {
     expect(config?.extend?.colors).toEqual({ brand: '#abcdef' });
   });
 
-  // Regression (2026-11-29): Node 22+ require()s an `export default` config into the ESM cache,
-  // which evicting require.cache never reaches, so a saved edit kept the first version until VS
-  // Code restarted. Both with "type": "module" and (create-next-app's default) without one.
-  // Real Node, not vitest: vitest's module runner ignores import()'s `?t=` cache-buster, which a
-  // real Node (VS Code's) honors, so the loader is bundled as the extension is and run in a child.
+  // Node 22+ can require() an `export default` config, but into the ESM cache, which clearing
+  // require.cache doesn't reach. A saved edit must still be read. Run in real Node: vitest ignores
+  // import()'s `?t=` cache-buster, which Node honors.
   it.each([
     ['without a "type"', { name: 'app' }],
     ['with "type": "module"', { name: 'app', type: 'module' }],

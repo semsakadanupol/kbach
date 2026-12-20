@@ -19,11 +19,9 @@
 
 
 /**
- * `class_string` with its variant groups expanded (`hover:(a b)` →
- * `hover:a hover:b`, groups.rs), nothing resolved: for the tools that put
- * the flat classes into source or the page itself (the Vite plugin's
- * transform, the Next.js loader, the CDN script). Unchanged when it has no
- * group.
+ * `class_string` with its variant groups expanded (`hover:(a b)` → `hover:a hover:b`, groups.rs),
+ * nothing resolved: for the tools that put the flat classes into source or the page (the Vite
+ * plugin's transform, the Next.js loader, the CDN script). Unchanged when it has no group.
  * @param {string} class_string
  * @returns {string}
  */
@@ -66,17 +64,8 @@ export function generate_css_attr(class_string, theme_json) {
 }
 
 /**
- * WASM counterpart to the Android JNI bridge's `resolveStyle` — resolves
- * `class_string` to a flat, RN-`StyleSheet`-shaped JSON style object
- * instead of CSS rule text, for @kbach/react-native's Expo Web /
- * react-native-web fallback path (see packages/react-native/src/webBridge.ts).
- * react-native-web's `View`/`Text` accept an RN-style `style` OBJECT (which
- * react-native-web itself converts to real DOM CSS internally) — the same
- * shape the JNI bridge already produces for real native, NOT the CSS-text
- * shape `generate_css` above produces for plain DOM `@kbach/react`.
- * Delegates to the exact same `resolve_style::resolve_style_json` the JNI
- * bridge calls — zero duplicated resolution logic between the two
- * style-object FFI entry points, only the argument marshaling differs.
+ * Resolves `class_string` to a flat React Native style object as JSON, like the Android JNI
+ * bridge's `resolveStyle`. Both call the same `resolve_style::resolve_style_json`.
  * @param {string} class_string
  * @param {string} theme_json
  * @param {string} color_scheme

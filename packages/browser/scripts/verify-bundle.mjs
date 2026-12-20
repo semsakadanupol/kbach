@@ -1,23 +1,9 @@
 #!/usr/bin/env node
-// Smoke-tests the BUILT bundle (dist/kbach.js + its .wasm), not the source:
-// loads it into jsdom through a real <script src> tag, so
-// document.currentScript and the .wasm URL lookup run exactly as in a
-// browser. Runs the real WASM engine and checks that existing, added and
-// changed classes all get styled.
+// Tests the built bundle, not the source: dist/kbach.js loads in jsdom through a real <script src>,
+// so the .wasm lookup runs as in a browser, and the real engine styles classes on the page.
 //
-// Runs twice: once from the README's short CDN URL
-// (https://cdn.jsdelivr.net/npm/@kbach/browser), minified as jsDelivr serves
-// it, and once as built, self-hosted
-// (/vendor/kbach.js). The fake fetch() serves the .wasm ONLY at the exact
-// URL each case should request, so a wrong lookup fails here instead of in
-// a user's browser. 1.0.0-beta.0 shipped with exactly that bug, because an
-// earlier version of this script used window.eval (no currentScript) and
-// never exercised the lookup.
-//
-// The unit tests (src/*.test.ts) cover the logic; this catches what only
-// the bundle can break: IIFE wrapping, the bundled wasm-bindgen glue, the
-// build-time version define, and the script-tag integration. Last step of
-// the "build" script, so a broken bundle fails the build.
+// It runs twice: from the short CDN URL, minified as jsDelivr serves it, and self-hosted. The fake
+// fetch() serves the .wasm only at the URL each case should ask for, so a wrong lookup fails here.
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -123,7 +109,7 @@ async function run({ name, script, scriptSrc, expectedWasm }) {
   check(/\.dark\s*\{[^}]*--kb-color-panel:\s*0,\s*0,\s*0/.test(css()), 'dark value of --kb-color-panel missing for darkMode: class');
   check(window.document.getElementById('a').getAttribute('class') === 'bg-panel', "the page's class attribute was rewritten");
 
-  // a variant group (2026-11-28): the attribute becomes the flat classes, which get styled
+  // a variant group: the attribute becomes the flat classes, which get styled
   const grouped = window.document.createElement('p');
   grouped.className = 'hover:(bg-blue-6 mt-2)';
   window.document.body.appendChild(grouped);

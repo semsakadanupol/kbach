@@ -6,17 +6,11 @@ export type PatchResult =
   | { ok: false; reason: string };
 
 /**
- * A codemod, not a template stomp: parses with recast (which preserves
- * existing formatting/comments outside the nodes it touches) so re-running
- * `init` on an already-patched file is a true no-op, and a hand-edited
- * `vite.config.ts` comes back out looking hand-edited, not regenerated.
+ * Adds `kbach()` to `vite.config`, before `react()`. recast keeps the rest of the file as it was
+ * written, and running it again changes nothing.
  *
- * Only handles the one shape the docs themselves show — `export default
- * defineConfig({ plugins: [...] })` with a literal object argument. Per
- * the CLI's own failure-mode rule, anything else (a callback form, a
- * spread, a config built from a variable) is reported as unpatchable
- * rather than guessed at — the caller falls back to printing the same
- * snippet the README shows for pasting in by hand.
+ * Only the shape the docs show is handled: `export default defineConfig({ plugins: [...] })`.
+ * Anything else is reported as not patchable, and the caller prints the snippet to paste.
  */
 export function patchViteConfig(source: string): PatchResult {
   let ast: any;
@@ -112,14 +106,7 @@ export function patchViteConfig(source: string): PatchResult {
   return { ok: true, changed: true, code: recast.print(ast, { quote: 'single' }).code };
 }
 
-/**
- * Read-only variant for `doctor`: `patchViteConfig` already tells us
- * whether the file needs changes (`ok: true, changed: false` means
- * "already fully wired up") without ever writing anything back, so this
- * just re-exposes that same check under a name that makes the read-only
- * intent obvious at the call site instead of a `doctor` check discarding
- * a `code` string it never uses.
- */
+/** For `doctor`: whether `vite.config` already has `kbach()`, without writing anything. */
 export function isViteConfigWired(source: string): { ok: true; wired: boolean } | { ok: false; reason: string } {
   const result = patchViteConfig(source);
   if (!result.ok) return result;

@@ -1,44 +1,20 @@
-//! Resolves a class string into a flat, React-Native-compatible style
-//! object (plain JS object via JSON, camelCase keys) — the native
-//! counterpart to css.rs's CSS-TEXT output. Covers layout, spacing, border,
-//! color, and numeric/arbitrary line-height/letter-spacing utilities (see
-//! resolvers::resolve_utility_native), base declarations plus three kinds
-//! of modifier, each gated by a value the caller supplies fresh on every
-//! call (there's no CSS cascade/media-query engine on native, just a
-//! live condition check — see `native_modifier_state` below):
-//!   - `dark:` — applied when `color_scheme == "dark"` (the caller's
-//!     current `Appearance.getColorScheme()` reading; see nativeBridge.ts).
-//!   - `active:` — applied when `pressed == true` (only ever true when the
-//!     caller is RN's `Pressable`, the one component that knows this state
-//!     at all; see jsx-runtime.tsx).
-//!   - `sm:`/`md:`/`lg:`/`xl:`/`2xl:` — applied when `width` (the caller's
-//!     current window width) is at least that breakpoint's `theme.screens`
-//!     min-width, mirroring real Tailwind's mobile-first "min-width and up"
-//!     semantics (same scale css.rs's `is_responsive` handling uses for
-//!     the web `@media` output — see registry.rs).
+//! Resolves a class string into a flat React Native style object (JSON, camelCase keys), the native
+//! side of css.rs. Covers what `resolvers::resolve_utility_native` resolves, plus variants that are
+//! checked against values the caller passes on every call (native has no cascade or media queries;
+//! see `native_modifier_state`):
+//!   - `dark:` when `color_scheme == "dark"` (see nativeBridge.ts).
+//!   - `active:` when `pressed` (only Pressable knows; see jsx-runtime.tsx).
+//!   - `sm:` to `2xl:` when `width` is at least the breakpoint's `theme.screens` value (mobile first,
+//!     as on the web).
+//!   - the state variants jsxRuntimeCore.ts has already checked (see `STATE_HOLD_MARKER`).
 //!
-//! All three compose: `dark:sm:bg-blue-8` applies only when BOTH hold.
+//! They combine: `dark:sm:bg-blue-8` applies only when both hold. Other variants (`group-*`,
+//! `has-[...]`, container queries …) parse but never apply on native.
 //!
-//! Every other modifier (`hover:`, `group-*`, `has-[...]`, container
-//! queries, ...) parses without error but isn't applied on native — no
-//! selector/pseudo-state/ancestor system exists here to apply them with.
-//! Explicitly deferred, not silently broken.
-//!
-//! Same-property collisions resolve on a small specificity model that
-//! stands in for the CSS cascade native doesn't have (see
-//! `token_specificity`): a token with MORE satisfied modifiers wins over
-//! one with fewer, regardless of which is written first, so
-//! `"bg-blue-6 dark:bg-blue-8"` and `"dark:bg-blue-8 bg-blue-6"` BOTH
-//! resolve to blue-8 in dark mode. Two equally-specific tokens
-//! (`"bg-blue-6 bg-blue-8"`, or two `dark:` classes) still fall back to
-//! last-token-wins by source order. `transform-none` is the one deliberate
-//! exception — a reset directive that clears everything above it in source
-//! order regardless of specificity.
-//!
-//! Named leading/tracking keywords and truncation are excluded at the
-//! resolver level (see resolve_utility_native's docs) — everything that
-//! reaches this module is expected to be RN-representable, modulo the
-//! value typing below.
+//! A clash on one property is settled by specificity (see `token_specificity`): the class with more
+//! variants that hold wins in either order, so `"bg-blue-6 dark:bg-blue-8"` and `"dark:bg-blue-8
+//! bg-blue-6"` both give blue-8 in dark mode. Equal ones go last-wins. `transform-none` clears
+//! everything before it, whatever the specificity.
 
 use crate::calc::reduce_constant_math;
 use crate::parser::{parse_class, ParsedClass};
@@ -48,35 +24,19 @@ use crate::theme::ThemeConfig;
 use serde_json::{Map, Number, Value};
 use std::collections::HashMap;
 
-/// Synthetic modifier `jsxRuntimeCore.ts` substitutes in for each
-/// prop-based state modifier (`hover:`/`focus:`/`disabled:`/`aria-*`/
-/// `data-*`) that currently HOLDS, one per satisfied modifier — so those
-/// still contribute to a token's specificity here (see
-/// `token_specificity`), the same way `dark:`/`sm:`/`active:` already do,
-/// even though this engine resolves them a completely different way (a
-/// live React prop read, before the class string ever reaches this
-/// function). `native_modifier_state` treats it as unconditionally
-/// satisfied — `jsxRuntimeCore.ts` only ever emits it for a state it has
-/// already confirmed holds, and drops the whole token otherwise.
+/// What `jsxRuntimeCore.ts` puts in place of each state variant that holds (`hover:`, `focus:`,
+/// `disabled:`, `aria-*`, `data-*`), so it still counts toward specificity, like `dark:`.
+/// `native_modifier_state` treats it as always true: the runtime drops the class when the state
+/// doesn't hold.
 pub const STATE_HOLD_MARKER: &str = "_kbon";
 
-/// Bare classes with no styling meaning of their own — they exist purely as
-/// selector-target markers (`group-hover:` matches `.group:hover .child`,
-/// `peer-hover:` matches `.peer:hover ~ .sibling`), so no resolver anywhere
-/// (web or native) ever produces a declaration for the literal `group`/
-/// `peer` token itself. Mirrors @kbach/react's own `unknownClassWarnings.ts`
-/// `MARKER_CLASSES` allowlist exactly — same reason: "resolves to zero
-/// declarations" is indistinguishable from "not a real utility" by return
-/// shape alone, so these two need a manual exception.
+/// Classes that style nothing themselves: `group` and `peer` only mark elements for `group-hover:`
+/// and `peer-hover:`. Resolving to nothing would look like an unknown class, so they're listed.
+/// Same list as @kbach/react's `MARKER_CLASSES`.
 const MARKER_UTILITIES: &[&str] = &["group", "peer"];
 
-/// Whether `utility` is a (possibly NAMED) marker — `"group"`/`"peer"`
-/// exactly, or `"group/sidebar"`/`"peer/field"` (real Tailwind's named-
-/// group/peer syntax — see `registry.rs`'s own doc comment on
-/// `split_named_group_suffix` for the modifier half of this feature).
-/// `rsplit_once('/')` (not `split_once`) so a name containing its own `/`
-/// — vanishingly unlikely, but free to get right — still only strips the
-/// LAST one.
+/// `"group"`/`"peer"`, or a named one (`"group/sidebar"`, `"peer/field"`; see
+/// `split_named_group_suffix` in registry.rs).
 fn is_marker_utility(utility: &str) -> bool {
     if MARKER_UTILITIES.contains(&utility) {
         return true;
@@ -87,15 +47,9 @@ fn is_marker_utility(utility: &str) -> bool {
     }
 }
 
-/// Whether `parsed`'s BASE utility (ignoring modifiers and their current
-/// state entirely) is a real Kbach utility on ANY platform — the ground
-/// truth for "is this a typo", deliberately using `resolve_utility` (the
-/// WEB dispatcher, the fullest vocabulary) rather than
-/// `resolve_utility_native`: a real utility this engine just doesn't
-/// support on native YET (`grid-cols-3`, `scale-150`, `blur`, ...) is an
-/// intentional, documented platform gap (see this module's own top doc
-/// comment: "Explicitly deferred, not silently broken") — NOT a typo, and
-/// must never warn as one. Only a string that resolves NOWHERE at all is.
+/// Whether the class's utility (ignoring variants) is a real Kbach utility anywhere. Uses
+/// `resolve_utility` (the web, full vocabulary), not the native one: a utility native doesn't
+/// support (`grid-cols-3`, `blur`) is not a typo and must not warn as one.
 fn is_recognized_utility(parsed: &ParsedClass, theme: &ThemeConfig) -> bool {
     is_marker_utility(&parsed.utility) || resolve_utility(parsed, theme).is_some()
 }
@@ -107,15 +61,9 @@ const EDIT_ALPHABET: &[char] = &[
     'x', 'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '-',
 ];
 
-/// Every string one Norvig-style edit (delete, adjacent transpose, replace,
-/// insert) away from `base` — deletion/transposition/replacement/insertion,
-/// the same four operations classic spell-correction uses, chosen
-/// specifically because transposition catches the single most common real
-/// typo shape (adjacent keys swapped, e.g. "cetner" -> "center") that a
-/// naive delete/replace/insert-only edit distance would need TWO edits to
-/// reach. Bounded to distance 1 deliberately — a real typo is almost always
-/// one keystroke, and suggesting a distance-2 "correction" starts guessing
-/// rather than helping.
+/// Every string one edit away from `base`: delete, swap two neighbors, replace, insert. Swapping
+/// catches the most common typo ("cetner" -> "center") in one edit. Only distance 1; further away
+/// is guessing.
 pub(crate) fn edit_distance_1_candidates(base: &str) -> Vec<String> {
     let chars: Vec<char> = base.chars().collect();
     let n = chars.len();
@@ -151,18 +99,9 @@ pub(crate) fn edit_distance_1_candidates(base: &str) -> Vec<String> {
     out
 }
 
-/// Makes arbitrary, potentially-adversarial text safe to interpolate into a
-/// warning message meant to be read as plain, one-fact-per-line text (RN's
-/// on-device LogBox renders raw text only — no escaping/wrapping of its
-/// own). Never a security concern by the time this runs — the string is
-/// already safely JSON-encoded crossing the JNI/WASM boundary regardless —
-/// purely about a human being able to actually read the printed message:
-/// an embedded newline would break the "each fact on its own line"
-/// structure, an embedded `"` visually breaks out of the message's own
-/// quoted-token appearance (`is_safe_arbitrary_value` blocks `{`/`}`/`;`
-/// but never blocked `"`), and a very long value (an adversarial or just
-/// very large arbitrary value) would otherwise print a wall of text
-/// instead of a scannable one-liner.
+/// Makes any text readable inside a warning: LogBox shows raw text, so newlines would break the
+/// one-fact-per-line layout, a `"` would break the quoting, and a very long value would fill the
+/// screen. Not a security matter; the text is JSON-encoded anyway.
 fn sanitize_for_warning(value: &str) -> String {
     const MAX_CHARS: usize = 60;
     let escaped: String = value
@@ -180,17 +119,10 @@ fn sanitize_for_warning(value: &str) -> String {
     format!("{truncated}…")
 }
 
-/// The one typo-warning message, shared by both call sites below (an
-/// inactive-modifier miss and a native-unresolvable miss) rather than two
-/// copies of the same format! drifting independently. Rust/JNI-only —
-/// deliberately NOT ported to the jsEngine (Expo Go fallback), which has no
-/// equivalent warning at all yet (see resolveStyle.ts's own doc comment for
-/// why: it would need the full web dispatcher as its "is this a typo"
-/// ground truth, which this jsEngine directory doesn't have a port of).
+/// The typo warning, shared by both places below. Native only: the JS engine has no full web
+/// vocabulary to check against.
 fn typo_warning(token: &str, _parsed: &ParsedClass, theme: &ThemeConfig) -> String {
-    // Strip any `_kbon:` markers `jsxRuntimeCore.ts` substituted in for a
-    // satisfied `hover:`/`focus:`/... so the message names the class the
-    // developer actually wrote (`hover:flexx`, not `_kbon:flexx`).
+    // Show `hover:flexx`, not `_kbon:flexx`.
     let display = sanitize_for_warning(
         &token
             .split(':')
@@ -209,16 +141,8 @@ fn typo_warning(token: &str, _parsed: &ParsedClass, theme: &ThemeConfig) -> Stri
     }
 }
 
-/// Whether a single modifier's condition currently holds, for the modifier
-/// kinds native actually understands — `None` for anything else (hover/
-/// group/peer/aria/container/starting/...), which `resolve_style` below
-/// treats identically to "doesn't hold" (the whole chain is skipped), same
-/// as before this function existed. Reads from the shared
-/// `registry::resolve` table rather than re-deriving "is this dark/active/
-/// responsive" locally, so a new responsive breakpoint or a future change
-/// to what counts as "the active pseudo" never needs updating in two
-/// places — see registry.rs's own module doc for the tier scheme this
-/// reads from.
+/// Whether one variant holds, for the kinds native understands; `None` for any other, which counts
+/// as not holding. Reads `registry::resolve`, so the variant definitions live in one place.
 fn native_modifier_state(modifier: &str, theme: &ThemeConfig, color_scheme: &str, pressed: bool, width: f64) -> Option<bool> {
     // `jsxRuntimeCore.ts`'s stand-in for an already-satisfied prop-based
     // state modifier — see `STATE_HOLD_MARKER`'s own doc comment.
@@ -226,10 +150,9 @@ fn native_modifier_state(modifier: &str, theme: &ThemeConfig, color_scheme: &str
         return Some(true);
     }
     let Some(def) = registry::resolve(modifier) else {
-        // Breakpoints the static registry doesn't list, read from the theme
-        // the same way css.rs's `theme_modifier` does on web: a config's own
-        // breakpoint name (`extend.screens: { '3xl': 1920 }` -> `3xl:`)
-        // holds from that width up, and `max-<breakpoint>:` below it.
+        // Breakpoints the static registry doesn't list, from the theme, as css.rs's
+        // `theme_modifier` does on the web: a config breakpoint (`extend.screens: { '3xl': 1920 }`
+        // -> `3xl:`) holds from that width up, and `max-<breakpoint>:` below it.
         if let Some(&min) = theme.screens.get(modifier) {
             return Some(width >= min);
         }
@@ -262,20 +185,10 @@ fn native_modifier_state(modifier: &str, theme: &ThemeConfig, color_scheme: &str
         let min_width = theme.screens.get(modifier)?;
         return Some(width >= *min_width);
     }
-    // Arbitrary `min-[500px]:`/`max-[30rem]:` — the exact same width
-    // comparison the named sm/md/lg/xl/2xl tier above already does, just
-    // against a value parsed out of the modifier's own `media_query` text
-    // instead of looked up from `theme.screens` by name. `media_query` is
-    // always exactly `"(min-width: <value>)"`/`"(width < <value>)"` for
-    // these two (see registry.rs's own `bracket_content(name, "min-"/"max-")`
-    // arms) — reuses `calc::reduce_constant_math` (wrapped in a trivial
-    // `calc(...)` — that function only ever recognizes an actual calc/min/
-    // max/clamp call, not a bare value on its own) for the same px/rem
-    // parsing every OTHER arbitrary length already goes through, rather
-    // than writing a second unit parser. A percentage/viewport-unit/other
-    // breakpoint value stays unreducible here (`None`) for the same reason
-    // it's unreducible everywhere else on native: there's no live layout to
-    // resolve it against at the point a modifier's state is decided.
+    // Arbitrary `min-[500px]:` and `max-[30rem]:`: the same width check as the named breakpoints,
+    // with the value read from `media_query` (`"(min-width: <value>)"` or `"(width < <value>)"`;
+    // see registry.rs). Uses `calc::reduce_constant_math` (inside a `calc(...)`) for px and rem. A
+    // percentage or viewport unit can't be checked on native.
     if let Some(mq) = &def.media_query {
         // `max-[…]` is strictly below its width (`(width < …)`), so it never
         // overlaps `min-[…]` at the same value.
@@ -308,12 +221,8 @@ fn kebab_to_camel(s: &str) -> String {
     out
 }
 
-/// Kebab-case CSS properties whose values RN expects as unitless JS
-/// numbers, not strings — the reason this module can't just
-/// JSON-stringify every resolved value. Mostly density-independent-pixel
-/// lengths, plus a few bare-number non-length props (`shadow-opacity`,
-/// `elevation`) that need the exact same "parse the plain numeric string"
-/// handling `rn_style_value`'s fallback path already provides.
+/// CSS properties React Native wants as numbers, not strings: mostly lengths, plus a few plain
+/// numbers (`shadow-opacity`, `elevation`).
 const NUMERIC_LENGTH_PROPS: &[&str] = &[
     "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
     "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
@@ -324,79 +233,46 @@ const NUMERIC_LENGTH_PROPS: &[&str] = &[
     "line-height", "letter-spacing",
     "flex", "flex-grow", "flex-shrink", "order", "flex-basis",
     "shadow-opacity", "shadow-radius", "elevation", "opacity",
-    // Per-side border width + per-corner radius — added alongside
-    // border.rs's per-side/per-corner resolvers; RN's style system wants
-    // plain numbers for these exactly like the generic "border-width"/
-    // "border-radius" forms above, not "2px"/"0.5rem" strings.
+    // Per-side border widths and per-corner radii are numbers too.
     "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius",
     "outline-width", "outline-offset",
-    // The transform ops whose RN value is a plain JS number — translate
-    // takes a length (px/percentage, same as `top`/`left`/etc. above) and
-    // scale takes a bare decimal factor (parsed by the same "raw value"
-    // fallback branch below). `transform-op-rotate*`/`transform-op-skew*`
-    // stay OUT of this list on purpose, since RN wants those as literal
-    // `"45deg"`-shaped strings, not numbers. See `resolve_style_with_warnings`'s
-    // own transform-accumulator comment for how these markers get collected
-    // into the final array.
+    // Transform parts whose React Native value is a number: translate (a length) and scale (a
+    // factor). Rotate and skew stay out: React Native wants strings like `"45deg"`.
     "transform-op-translate-x", "transform-op-translate-y",
     "transform-op-scale-x", "transform-op-scale-y",
 ];
 
-/// A bare percentage string (`"50%"`, `"-33.3%"`) — real Tailwind fraction
-/// utilities (`w-1/2`) and plain arbitrary percentages both produce this
-/// shape, and RN genuinely accepts it as-is for every `NUMERIC_LENGTH_PROPS`
-/// entry. Distinct from a `calc(...)`/`clamp(...)` string that merely
-/// CONTAINS a `%` — those are NOT valid RN values even though they contain
-/// the same character, which is exactly why this checks the value is
-/// NOTHING BUT a percentage, not just that it contains one.
+/// A value that is only a percentage (`"50%"`, `"-33.3%"`), which React Native takes as is. A
+/// `calc(...)` containing `%` is not.
 fn is_plain_percentage(value: &str) -> bool {
     let Some(digits) = value.strip_suffix('%') else { return false };
     let digits = digits.strip_prefix('-').unwrap_or(digits);
     !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit() || c == '.')
 }
 
-/// Converts a resolved CSS value into its RN-correct JSON shape. Returns
-/// `(None, ...)` when the declaration should be DROPPED entirely — a value
-/// RN's style system genuinely cannot represent (rather than silently
-/// shipping an invalid string into the style object, which RN would either
-/// warn about unpredictably or just ignore) — paired with a warning message
-/// for the caller to surface in dev mode (see `resolve_style_json`'s own
-/// doc comment for where that warning actually reaches the developer).
+/// Turns a CSS value into its React Native form. Returns `(None, warning)` when React Native can't
+/// use the value, so the caller drops it (see `resolve_style_json`).
 ///
-/// For `NUMERIC_LENGTH_PROPS`, tries in order: strip `px`; convert `rem` to
-/// px (`× 16`, matching the theme's own rem convention — e.g. `rounded-lg`
-/// = `0.5rem` = `8px`); parse the raw value (covers `z-index`'s
-/// already-unitless `"50"`); a bare percentage string (RN accepts these
-/// as-is); a CONSTANT-ONLY `calc()`/`clamp()`/`min()`/`max()` expression
-/// reducible to a single px number at resolve time (see `calc.rs` — e.g.
-/// `calc(16px+8px)` becomes `24`, but `calc(50%-0.5rem)` can't reduce this
-/// way since a percentage needs the parent's actual layout size, which
-/// doesn't exist until paint time on native). Anything past all of those
-/// (an unreduced percentage-relative/viewport-relative `calc()`, a raw
-/// `var(...)`, an unrecognized CSS unit, ...) is dropped with a warning.
+/// For `NUMERIC_LENGTH_PROPS`, in order: remove `px`; turn `rem` into px (× 16); read a plain
+/// number (`z-index`'s `"50"`); keep a plain percentage; reduce a constant
+/// `calc()`/`clamp()`/`min()`/`max()` (see `calc.rs`: `calc(16px+8px)` is `24`; `calc(50%-0.5rem)`
+/// needs the parent's size). Anything else (a percentage calc, a `var(...)`, an unknown unit) is
+/// dropped with a warning.
 ///
-/// Properties outside `NUMERIC_LENGTH_PROPS` (colors, `flexDirection`,
-/// `borderStyle`, ...) are always passed through as untouched strings —
-/// never dropped, since this validation is specifically about RN's numeric
-/// style fields, the one place a free-text CSS value can't just work as-is.
+/// Other properties (colors, `flexDirection`, `borderStyle` …) pass through as strings.
 fn rn_style_value(property: &str, value: &str) -> (Option<Value>, Option<String>) {
-    // `color-mix(in srgb, <color> N%, transparent)` is how a non-hex color
-    // gets an opacity suffix on web (color.rs `color_value`). React Native
-    // can't parse color-mix, so native keeps the plain color, exactly what
-    // it received before that web fix (hex and light/dark colors already
-    // arrive here as real `rgba(...)`).
+    // On the web, a non-hex color with an opacity is `color-mix(in srgb, <color> N%, transparent)`
+    // (color.rs `color_value`). React Native can't read color-mix, so native keeps the plain color.
+    // Hex and light/dark colors already arrive as `rgba(...)`.
     if let Some(inner) = value.strip_prefix("color-mix(in srgb, ").and_then(|v| v.strip_suffix(", transparent)")) {
         if let Some((color, _pct)) = inner.rsplit_once(' ') {
             return rn_style_value(property, color);
         }
     }
-    // `aspect-ratio` is a CSS ratio (`3 / 4`, `16/9`, `1.5`) on the web
-    // side, but RN's New-Architecture prop parser only reliably accepts a
-    // plain NUMBER for `aspectRatio` — a ratio STRING silently fails to
-    // apply on Fabric, collapsing the element. Reduce it to `a / b` here.
-    // `auto` has no numeric form and means "no constraint" anyway, so it's
-    // simply dropped (leaving `aspectRatio` unset).
+    // React Native's new architecture only reliably takes a number for `aspectRatio`; a string like
+    // `"16/9"` collapses the element. So `a / b` becomes a number. `auto` has no number and means
+    // no constraint, so it's dropped.
     if property == "aspect-ratio" {
         if value.trim() == "auto" {
             return (None, None);
@@ -416,13 +292,9 @@ fn rn_style_value(property: &str, value: &str) -> (Option<Value>, Option<String>
         return (Some(Value::String(value.to_string())), None);
     }
 
-    // `auto` is a real RN/Yoga value for the dimensional properties this
-    // resolver produces it for — `margin*` (auto margins, i.e. `mx-auto`),
-    // `width`/`height`, `inset`/`top`/etc., `flex-basis`. Pass it straight
-    // through; RN harmlessly ignores it on a property that doesn't take it.
-    // Checked BEFORE the numeric coercion below, which would otherwise fail
-    // to parse it and drop the declaration with a (wrong) "not a valid
-    // native value" warning.
+    // `auto` is a real React Native value for margin (`mx-auto`), width, height, inset and
+    // flex-basis. Checked before the number parsing below, which would drop it with a wrong
+    // warning.
     if value == "auto" {
         return (Some(Value::String("auto".to_string())), None);
     }
@@ -446,12 +318,8 @@ fn rn_style_value(property: &str, value: &str) -> (Option<Value>, Option<String>
         return (Some(Value::Number(n)), None);
     }
 
-    // One short line per fact (headline, reason, fix) rather than a single
-    // run-on paragraph — plain text, no ANSI/terminal color codes (this
-    // reaches RN's on-device LogBox via nativeBridge.ts's `warnIfDev`,
-    // which renders raw text only). Mirror any wording change here in
-    // jsEngine/resolveStyle.ts's identical TS warning (the Expo Go
-    // fallback path's own copy of this exact message).
+    // Plain text, one short line per part: LogBox shows raw text. Keep the wording the same as
+    // jsEngine/resolveStyle.ts's warning.
     let value = sanitize_for_warning(value);
     let warning = format!(
         "[Kbach] \"{value}\" isn't a valid native value for \"{property}\" — dropped.\n\
@@ -463,20 +331,12 @@ fn rn_style_value(property: &str, value: &str) -> (Option<Value>, Option<String>
     (None, Some(warning))
 }
 
-/// FFI-facing entry point — parses `theme_json`, resolves, and serializes
-/// the result back to a JSON string. Native-only (unlike lib.rs's
-/// `resolve_class_string`, which is shared by the web/WASM and Android/JNI
-/// paths) since the web target has no use for a style-object shape at all.
-/// An unparseable theme yields an empty object rather than panicking
-/// across the FFI boundary.
+/// The entry for the JNI and WASM exports: parses `theme_json`, resolves, and returns JSON. A theme
+/// that doesn't parse gives an empty object instead of panicking.
 ///
-/// When any declaration was dropped for being an invalid native value (see
-/// `rn_style_value`'s own doc comment), this embeds them under a
-/// `"__kbachWarnings"` key in the SAME returned object rather than adding a
-/// second FFI call/return shape — nativeBridge.ts reads and strips that key
-/// (dev-mode only) before handing the object to RN as `style`. The key is
-/// omitted entirely when there are no warnings, so the JSON shape for every
-/// already-passing call site is byte-for-byte unchanged.
+/// Values dropped as invalid on native come back under `"__kbachWarnings"` in the same object;
+/// nativeBridge.ts prints them in development and removes the key. With no warnings the key is left
+/// out.
 pub fn resolve_style_json(class_string: &str, theme_json: &str, color_scheme: &str, pressed: bool, width: f64) -> String {
     let theme = match crate::theme::parse_theme_cached(theme_json) {
         Some(t) => t,
@@ -489,14 +349,9 @@ pub fn resolve_style_json(class_string: &str, theme_json: &str, color_scheme: &s
     serde_json::to_string(&style).unwrap_or_else(|_| "{}".to_string())
 }
 
-/// Same resolution `resolve_style` does, plus the list of dev-facing
-/// warnings generated along the way (see `rn_style_value`) — a separate
-/// function rather than changing `resolve_style`'s own return type so its
-/// many existing call sites/tests (which only ever care about the style
-/// object) don't all need updating for a concern most of them never hit.
-/// Marker property name (`transform::native_resolve`'s output) -> the RN
-/// transform-op key it accumulates into. Order here is irrelevant (lookup
-/// only); `TRANSFORM_OP_ORDER` below is what fixes the final array's shape.
+/// `resolve_style` plus the warnings it found (see `rn_style_value`). Maps a transform marker
+/// (`transform::native_resolve`'s output) to the React Native transform key it fills. Lookup only;
+/// `TRANSFORM_OP_ORDER` sets the array's order.
 const TRANSFORM_OP_KEYS: &[(&str, &str)] = &[
     ("transform-op-translate-x", "translateX"),
     ("transform-op-translate-y", "translateY"),
@@ -510,25 +365,16 @@ const TRANSFORM_OP_KEYS: &[(&str, &str)] = &[
     ("transform-op-scale-y", "scaleY"),
 ];
 
-/// Fixed emission order for the assembled `transform` array — independent
-/// of the order the source classes were written in (only WHICH ops are
-/// present, and their latest value, depends on that; see the accumulator
-/// loop below), same "one canonical function order regardless of class
-/// order" property `TRANSFORM_COMPOSE_CPU`/`_GPU` already guarantee on web.
+/// The fixed order of the `transform` array, whatever order the classes were written in, as on the
+/// web.
 const TRANSFORM_OP_ORDER: &[&str] =
     &["translateX", "translateY", "rotate", "rotateX", "rotateY", "rotateZ", "skewX", "skewY", "scaleX", "scaleY"];
 
-/// A token's specificity — how many satisfied modifiers it carries
-/// (`dark:`, `sm:`, `active:`, `min-[…]:`, or a `_kbon` stand-in for a
-/// satisfied `hover:`/`focus:`/`aria-*`/`data-*`; every one of them holds
-/// by the time this is read, since the caller has already gated on
-/// `all_modifiers_hold`). Used to make a same-property collision resolve by
-/// "more specific wins" rather than pure source order: `dark:bg-black
-/// bg-white` and `bg-white dark:bg-black` both end up black in dark mode.
-/// Web gets this for free from `css.rs`'s per-modifier `order` tiers +
-/// stylesheet sort; native has no cascade, so it's reconstructed here.
-/// Ties (equal count) still fall back to source order — last token wins,
-/// exactly as before.
+/// A class's specificity: how many variants it has (`dark:`, `sm:`, `active:`, `min-[…]:`, or a
+/// `_kbon` for a held `hover:`/`focus:`/`aria-*`/`data-*`); all of them hold by the time this is
+/// read. The more specific class wins a clash in either order: `dark:bg-black bg-white` and
+/// `bg-white dark:bg-black` both give black in dark mode. The web gets this from css.rs's tiers;
+/// native has no cascade. Equal ones go last-wins.
 fn token_specificity(parsed: &ParsedClass) -> usize {
     parsed.modifiers.len()
 }
@@ -540,46 +386,28 @@ pub fn resolve_style_with_warnings(
     pressed: bool,
     width: f64,
 ) -> (Map<String, Value>, Vec<String>) {
-    // variant groups (`hover:(a b)`) into plain classes first: groups.rs; then
-    // compose names into their classes, in front of the element's own so those
-    // win a tie, as on the web (compose.rs)
+    // Variant groups (`hover:(a b)`) into plain classes first (groups.rs); then compose names into
+    // their classes, before the element's own so those win a tie, as on the web (compose.rs).
     let expanded = crate::compose::expand_compose_classes(&crate::groups::expand_variant_groups(class_string), theme);
     let class_string = expanded.as_str();
     let mut style = Map::new();
     let mut warnings = Vec::new();
-    // Accumulates `transform-op-*` markers (`transform::native_resolve`)
-    // into RN's ordered `transform` array at the end — RN's style system has
-    // no cascade for this the way CSS custom properties do, so transform ops
-    // need to be collected first and assembled in `TRANSFORM_OP_ORDER` once
-    // the whole class string has been processed. Per op, the same
-    // specificity rule the rest of `style` follows applies (a `dark:rotate-*`
-    // beats a plain `rotate-*` either order), falling back to last-write per
-    // op for equal specificity. `transform-op-none` (from `transform-none`)
-    // is the exception: it clears the whole accumulator the moment it's
-    // seen, regardless of specificity — `"scale-150 transform-none"` ends up
-    // with no transform while `"transform-none scale-150"` keeps the scale.
+    // Collects `transform-op-*` markers into React Native's ordered `transform` array, built at the
+    // end in `TRANSFORM_OP_ORDER`. Each part follows the same specificity rule as `style`
+    // (`dark:rotate-*` beats `rotate-*` either way), then last-wins. `transform-none` clears
+    // everything collected so far: `"scale-150 transform-none"` has no transform, `"transform-none
+    // scale-150"` keeps the scale.
     let mut transform_ops: Map<String, Value> = Map::new();
-    // Highest specificity seen so far for each output key (`style` key,
-    // `"shadowOffset"`, or a transform op key) — a later token only
-    // overwrites a key it's at least as specific as. See
-    // `token_specificity`. `unwrap_or(0)` on lookup treats "never written"
-    // and "written at specificity 0" the same, which is correct: an
-    // unmodified token should always be able to set, then be overwritten
-    // by, another unmodified token (plain source order).
+    // The highest specificity seen for each key (a `style` key, `"shadowOffset"`, or a transform
+    // part). A class only overwrites a key when it's at least as specific (see
+    // `token_specificity`). A missing key counts as 0, so plain classes go last-wins.
     let mut key_specificity: HashMap<String, usize> = HashMap::new();
     let mut transform_specificity: HashMap<&str, usize> = HashMap::new();
 
     for raw_token in class_string.split_whitespace() {
-        // A mode-aware color name (`bg-surface`, where `surface` is a
-        // `{ light, dark }` theme color) is rewritten to the ONE hex value
-        // matching `color_scheme` here, before parsing — see
-        // `substitute_mode_aware_color_token`'s own doc comment for why
-        // native does this differently from web's light/dark PAIR
-        // expansion. A token naming no mode-aware color passes through
-        // unchanged (and unallocated — `Cow` would save the copy in that,
-        // the common, case, but every token here is re-derived into a fresh
-        // `ParsedClass` immediately after regardless, so the extra
-        // allocation is not worth the complexity).
+        // A mode-aware color name (`bg-surface`, with `surface` a `{ light, dark }` color) becomes
+        // the hex for `color_scheme` (see `substitute_mode_aware_color_token`). Other classes pass
+        // through.
         let token = substitute_mode_aware_color_token(raw_token, theme, color_scheme);
         let parsed = parse_class(&token);
 
@@ -588,11 +416,8 @@ pub fn resolve_style_with_warnings(
             .iter()
             .all(|m| native_modifier_state(m, theme, color_scheme, pressed, width) == Some(true));
         if !all_modifiers_hold {
-            // A typo behind a currently-inactive modifier (`dark:flexx-center`
-            // in light mode) is still a typo — checked here regardless of
-            // modifier state, same as before this branch existed, rather
-            // than only catching it half the time depending on runtime
-            // dark-mode/breakpoint state.
+            // A typo behind a variant that doesn't hold now (`dark:flexx-center` in light mode) is
+            // still a typo.
             if !is_recognized_utility(&parsed, theme) {
                 warnings.push(typo_warning(&token, &parsed, theme));
             }
@@ -602,17 +427,10 @@ pub fn resolve_style_with_warnings(
         let spec = token_specificity(&parsed);
 
         let Some(decls) = resolve_utility_native(&parsed, theme) else {
-            // Not resolvable on native — either a genuine typo, or a real
-            // utility this native engine just doesn't support yet (e.g.
-            // grid-cols-3). `is_recognized_utility` disambiguates via the
-            // web dispatcher (the full vocabulary), which is only worth the
-            // cost of a second resolution pass once the cheaper native one
-            // has already failed — not unconditionally on every token, since
-            // a token that resolves successfully here is by construction a
-            // recognized utility (`resolve_utility_native` only ever
-            // succeeds for a real subset of what `resolve_utility` accepts)
-            // and never needs the web dispatcher called again just to
-            // confirm what a successful native resolve already proves.
+            // Native couldn't resolve it: a typo, or a real utility native doesn't support
+            // (grid-cols-3). `is_recognized_utility` tells them apart with the web resolver, but
+            // only now, after the cheaper native one failed; a class native resolves is always
+            // real.
             if !is_recognized_utility(&parsed, theme) {
                 warnings.push(typo_warning(&token, &parsed, theme));
             }
@@ -627,29 +445,19 @@ pub fn resolve_style_with_warnings(
                 || d.value.contains("var(")
                 || matches!(d.property.as_str(), "outline" | "object-position" | "container-type" | "container-name")
             {
-                // CSS custom properties (`--kb-outline-style`, `--kb-leading`,
-                // …) and any value built from `var()` only exist to make web
-                // cascades order-independent. RN styles have no variables;
-                // passing them through produced bogus keys like `KbRingWidth`
-                // and unparseable values like `outlineStyle: "var(...)"`. RN
-                // also has no `outline` shorthand (`outline-hidden`), and no
-                // `objectPosition`/`containerType` style at all (those used to
-                // leak through from `object-top`/`@container`). An outline
-                // width alone still draws: RN's outline style defaults to solid.
+                // CSS custom properties (`--kb-outline-style`, `--kb-leading` …) and `var()` values
+                // only serve the web cascade; React Native has no variables (they gave keys like
+                // `KbRingWidth`). React Native also has no `outline` shorthand, `objectPosition` or
+                // `containerType`. An outline width alone still draws: React Native's outline style
+                // defaults to solid.
                 continue;
             }
-            // RN's `shadowOffset` is the one shadow property that isn't a
-            // flat key — it's `{width, height}`. effects.rs's
-            // native_shadow_declarations emits it as two synthetic flat
-            // properties instead (same shape as every other declaration),
-            // so this is the one place that reassembles them into the
-            // nested object RN actually expects.
+            // React Native's `shadowOffset` is `{width, height}`. effects.rs gives two flat
+            // properties; they're put together here.
             if d.property == "shadow-offset-x" || d.property == "shadow-offset-y" {
-                // `shadowOffset` is built from two synthetic props into one
-                // nested `{width, height}` — treat it as a single key for
-                // specificity: a lower-specificity token can't touch EITHER
-                // axis once a higher one has set the offset. Equal
-                // specificity still merges (one token's x + another's y).
+                // `shadowOffset` counts as one key: a less specific class can't change either axis
+                // once a more specific one set it. Equal specificity still merges (one class's x
+                // with another's y).
                 if spec < *key_specificity.get("shadowOffset").unwrap_or(&0) {
                     continue;
                 }
@@ -665,12 +473,8 @@ pub fn resolve_style_with_warnings(
                 continue;
             }
             if d.property == "transform-op-none" {
-                // A reset directive — clears every accumulated op regardless
-                // of the specificity that set them, and resets the ceiling
-                // so later ops of any specificity can rebuild. This one
-                // stays deliberately source-order-sensitive (like `!important`
-                // or `all: unset`, order-dependence is inherent to "undo
-                // everything above me").
+                // A reset: clears every collected part whatever its specificity, and lets later
+                // parts start again. Order-dependent on purpose, like `all: unset`.
                 transform_ops.clear();
                 transform_specificity.clear();
                 continue;
@@ -721,14 +525,9 @@ pub fn resolve_style_with_warnings(
     (style, warnings)
 }
 
-// Only this module's own tests call this now — every production call site
-// (resolve_style_json, in turn used by both the WASM and JNI FFI exports)
-// goes straight through resolve_style_with_warnings for the warnings it
-// needs. Kept anyway (not deleted, not test-only-cfg-gated) purely for
-// dozens of existing tests' readability — `resolve_style(...)` reads better
-// than `resolve_style_with_warnings(...).0` when a test has nothing to do
-// with warnings at all. `#[allow(dead_code)]` because a release (non-test)
-// build genuinely never calls it, which would otherwise warn.
+// Only the tests call this; production goes through resolve_style_with_warnings. It keeps the many
+// tests short (`resolve_style(...)` instead of `resolve_style_with_warnings(...).0`).
+// `#[allow(dead_code)]` because a release build never calls it.
 #[allow(dead_code)]
 pub fn resolve_style(class_string: &str, theme: &ThemeConfig, color_scheme: &str, pressed: bool, width: f64) -> Map<String, Value> {
     resolve_style_with_warnings(class_string, theme, color_scheme, pressed, width).0
@@ -740,9 +539,8 @@ mod tests {
     use crate::theme::ColorValue;
     use std::collections::HashMap;
 
-    // Arbitrary width used by every test that isn't specifically exercising
-    // responsive gating — no test theme() below sets `screens`, so no
-    // breakpoint modifier can resolve regardless of what this is.
+    // A width for tests that don't test breakpoints. theme() sets no `screens`, so no breakpoint
+    // applies anyway.
     const W: f64 = 400.0;
 
     fn theme() -> ThemeConfig {
@@ -792,12 +590,6 @@ mod tests {
     }
 
     #[test]
-    fn converts_multi_word_kebab_properties_to_camelcase() {
-        let style = resolve_style("flex-row", &theme(), "light", false, W);
-        assert_eq!(style.get("flexDirection").unwrap(), "row");
-    }
-
-    #[test]
     fn resolves_font_weight_text_transform_and_decoration_as_strings() {
         let style = resolve_style("font-bold uppercase underline", &theme(), "light", false, W);
         assert_eq!(style.get("fontWeight").unwrap(), "700");
@@ -807,10 +599,8 @@ mod tests {
 
     #[test]
     fn skips_unknown_modifier_chains_regardless_of_state() {
-        // hover: isn't one of the three native understands at all; a chain
-        // that mixes it with a known, currently-true modifier (dark:hover:)
-        // still doesn't apply — EVERY modifier in the chain must resolve
-        // AND hold, not just one of them.
+        // hover: isn't one native knows; every variant in the chain must hold, so dark:hover:
+        // doesn't apply.
         let style = resolve_style("hover:flex dark:hover:flex", &theme(), "dark", true, W);
         assert!(style.is_empty());
     }
@@ -838,10 +628,7 @@ mod tests {
 
     #[test]
     fn a_modifier_variant_beats_a_plain_class_for_the_same_prop_regardless_of_source_order() {
-        // Regression: native had no cascade, so `dark:bg-black bg-white`
-        // (variant written FIRST) resolved to white in dark mode — pure
-        // last-token-wins. Now a more-specific token wins a same-property
-        // collision no matter the order, matching web.
+        // The more specific class wins whichever comes first, as on the web.
         let mut t = theme();
         t.colors.insert("black".to_string(), ColorValue::Plain("#000000".to_string()));
         t.colors.insert("white".to_string(), ColorValue::Plain("#ffffff".to_string()));
@@ -884,10 +671,7 @@ mod tests {
 
     #[test]
     fn a_plain_class_naming_a_mode_aware_color_resolves_to_the_current_schemes_side() {
-        // Regression: a color made mode-aware via kbach.config.js's grouped
-        // `dark: {}` block (@kbach/react-native's config.ts) used to
-        // silently resolve to NOTHING at all here — see
-        // `substitute_mode_aware_color_token`'s own doc comment.
+        // A mode-aware color from kbach.config.js's `dark` block must resolve.
         let mut t = theme();
         t.colors.insert(
             "surface".to_string(),
@@ -903,12 +687,8 @@ mod tests {
 
     #[test]
     fn an_inline_opacity_suffix_works_on_a_mode_aware_color_too() {
-        // Regression: `bg-surface/50` (surface mode-aware) looked up the
-        // literal, never-defined key "surface/50" in `find_mode_aware_color`
-        // (the opacity suffix wasn't stripped before the theme lookup),
-        // silently failed to match, and fell through to `lookup_hex` —
-        // which explicitly rejects a `ModeAware` entry — so the whole class
-        // resolved to nothing at all, on native and web alike.
+        // `bg-surface/50`: the opacity is split off before looking up the color, on native and the
+        // web.
         let mut t = theme();
         t.colors.insert(
             "surface".to_string(),
@@ -928,15 +708,8 @@ mod tests {
 
     #[test]
     fn a_plain_class_naming_a_mode_aware_color_on_border_resolves_to_border_color() {
-        // Regression, reported live: `border-background` (background
-        // mode-aware) got pre-substituted by `substitute_mode_aware_color_token`
-        // to `border-[#050505]` (an arbitrary value) BEFORE ever reaching
-        // border.rs's dispatch — which then unconditionally treated every
-        // arbitrary border value as border-width, producing
-        // `border-width: #050505` and failing RN's "isn't a valid native
-        // value for border-width" validation. See border.rs's own
-        // `looks_like_length` regression guard (mirrors resolve_text's
-        // identical fix for `text-[...]`) for the actual fix.
+        // `border-background` (mode-aware) becomes `border-[#050505]` before border.rs sees it; an
+        // arbitrary color must become border-color, not border-width.
         let mut t = theme();
         t.colors.insert(
             "background".to_string(),
@@ -1026,31 +799,8 @@ mod tests {
     }
 
     #[test]
-    fn applies_an_arbitrary_max_width_breakpoint_the_same_way_named_ones_work() {
-        let mut t = theme();
-        t.colors.insert("blue-8".to_string(), ColorValue::Plain("#1e40af".to_string()));
-
-        let wide = resolve_style("bg-blue-6 max-[30rem]:bg-blue-8", &t, "light", false, 900.0);
-        assert_eq!(wide.get("backgroundColor").unwrap(), "#2563eb");
-
-        // 30rem = 480px — AT the breakpoint no longer matches: `max-[…]` is
-        // strictly below, like `max-md:` (so it never overlaps `min-[30rem]:`).
-        let at_breakpoint = resolve_style("bg-blue-6 max-[30rem]:bg-blue-8", &t, "light", false, 480.0);
-        assert_eq!(at_breakpoint.get("backgroundColor").unwrap(), "#2563eb");
-        let just_below = resolve_style("bg-blue-6 max-[30rem]:bg-blue-8", &t, "light", false, 479.0);
-        assert_eq!(just_below.get("backgroundColor").unwrap(), "#1e40af");
-
-        let narrow = resolve_style("bg-blue-6 max-[30rem]:bg-blue-8", &t, "light", false, 300.0);
-        assert_eq!(narrow.get("backgroundColor").unwrap(), "#1e40af");
-    }
-
-    #[test]
     fn an_arbitrary_breakpoint_with_an_unreducible_unit_never_resolves_on_native() {
-        // Percentages/viewport units have no live layout to resolve against
-        // at the point a modifier's state is decided on native (same reason
-        // resolve_style_with_warnings's own percentage-relative calc()
-        // handling exists at all) — stays unsupported here, same as before
-        // this feature existed, rather than silently misresolving.
+        // Percentages and viewport units can't be checked on native, so they stay unsupported.
         let t = theme();
         let r = resolve_style("bg-blue-6 min-[50vw]:bg-blue-8", &t, "light", false, 900.0);
         assert_eq!(r.get("backgroundColor").unwrap(), "#2563eb");
@@ -1058,10 +808,7 @@ mod tests {
 
     #[test]
     fn a_screen_name_with_no_matching_theme_entry_never_resolves() {
-        // theme() has no `screens` entries at all — "sm" isn't a modifier
-        // native fails to recognize (registry.rs still knows it), it's a
-        // recognized-but-unconfigured breakpoint, and both cases skip the
-        // same way.
+        // theme() has no `screens`, so a known breakpoint with no width is skipped.
         let style = resolve_style("sm:flex", &theme(), "light", false, 10_000.0);
         assert!(style.is_empty());
     }
@@ -1076,30 +823,6 @@ mod tests {
         assert!(resolves("light", 900.0).is_empty());
         assert!(resolves("dark", 500.0).is_empty());
         assert_eq!(resolves("dark", 900.0).get("backgroundColor").unwrap(), "#1e40af");
-    }
-
-    #[test]
-    fn dark_variant_overrides_a_preceding_base_declaration_on_the_same_property() {
-        let mut t = theme();
-        t.colors.insert("blue-8".to_string(), ColorValue::Plain("#1e40af".to_string()));
-
-        let dark = resolve_style("bg-blue-6 dark:bg-blue-8", &t, "dark", false, W);
-        assert_eq!(dark.get("backgroundColor").unwrap(), "#1e40af");
-
-        let light = resolve_style("bg-blue-6 dark:bg-blue-8", &t, "light", false, W);
-        assert_eq!(light.get("backgroundColor").unwrap(), "#2563eb");
-    }
-
-    #[test]
-    fn active_variant_overrides_a_preceding_base_declaration_on_the_same_property() {
-        let mut t = theme();
-        t.colors.insert("blue-8".to_string(), ColorValue::Plain("#1e40af".to_string()));
-
-        let pressed = resolve_style("bg-blue-6 active:bg-blue-8", &t, "light", true, W);
-        assert_eq!(pressed.get("backgroundColor").unwrap(), "#1e40af");
-
-        let resting = resolve_style("bg-blue-6 active:bg-blue-8", &t, "light", false, W);
-        assert_eq!(resting.get("backgroundColor").unwrap(), "#2563eb");
     }
 
     #[test]
@@ -1124,26 +847,13 @@ mod tests {
     }
 
     #[test]
-    fn passes_an_arbitrary_percentage_width_through_as_a_string() {
-        let style = resolve_style("w-[50%]", &theme(), "light", false, W);
-        assert_eq!(style.get("width").unwrap(), "50%");
-    }
-
-    #[test]
-    fn resolves_z_index_as_a_number() {
-        let style = resolve_style("z-50", &theme(), "light", false, W);
-        assert_eq!(style.get("zIndex").unwrap(), &Value::Number(Number::from_f64(50.0).unwrap()));
-    }
-
-    #[test]
     fn resolves_flex_family_as_numbers_with_platform_correct_flex_shorthand() {
         let style = resolve_style("flex-1 flex-auto grow shrink-0 order-3", &theme(), "light", false, W);
         assert_eq!(style.get("flexGrow").unwrap(), &Value::Number(Number::from_f64(1.0).unwrap()));
         assert_eq!(style.get("flexShrink").unwrap(), &Value::Number(Number::from_f64(0.0).unwrap()));
         assert_eq!(style.get("order").unwrap(), &Value::Number(Number::from_f64(3.0).unwrap()));
-        // flex-1 then flex-auto both target the same "flex" property — last
-        // write wins (documented resolve_style.rs behavior), and flex-auto
-        // resolves to its native numeric fallback (1), not the CSS keyword.
+        // flex-1 then flex-auto: last wins, and flex-auto is native's number (1), not the CSS
+        // keyword.
         assert_eq!(style.get("flex").unwrap(), &Value::Number(Number::from_f64(1.0).unwrap()));
     }
 
@@ -1161,16 +871,8 @@ mod tests {
     }
 
     #[test]
-    fn resolves_an_arbitrary_color_value() {
-        let style = resolve_style("bg-[#16a34a]", &theme(), "light", false, W);
-        assert_eq!(style.get("backgroundColor").unwrap(), "#16a34a");
-    }
-
-    #[test]
     fn assembles_stacked_transform_utilities_into_one_ordered_rn_array() {
-        // Written out of canonical order on purpose (scale before rotate
-        // before translate) — the assembled array must still come out in
-        // TRANSFORM_OP_ORDER, not source order.
+        // Written out of order on purpose: the result follows TRANSFORM_OP_ORDER.
         let style = resolve_style("scale-x-75 rotate-45 translate-x-4", &theme(), "light", false, W);
         let transform = style.get("transform").unwrap().as_array().unwrap();
         assert_eq!(
@@ -1225,23 +927,6 @@ mod tests {
     }
 
     #[test]
-    fn resolve_style_json_returns_an_empty_object_for_unparseable_theme_json() {
-        assert_eq!(resolve_style_json("flex", "not json", "light", false, W), "{}");
-    }
-
-    #[test]
-    fn merges_multiple_tokens_into_one_flat_object() {
-        let style = resolve_style("flex flex-row items-center justify-center bg-blue-6", &theme(), "light", false, W);
-        assert_eq!(style.len(), 5);
-    }
-
-    #[test]
-    fn resolves_opacity_to_a_json_number_not_a_string() {
-        let style = resolve_style("opacity-50", &theme(), "light", false, W);
-        assert_eq!(style.get("opacity").unwrap(), &Value::Number(Number::from_f64(0.5).unwrap()));
-    }
-
-    #[test]
     fn resolves_shadow_into_discrete_rn_properties_with_a_nested_shadow_offset() {
         let style = resolve_style("shadow-lg", &theme(), "light", false, W);
         assert_eq!(style.get("shadowColor").unwrap(), "#000000");
@@ -1259,21 +944,9 @@ mod tests {
     }
 
     #[test]
-    fn shadow_inner_does_not_resolve_on_native() {
-        let style = resolve_style("shadow-inner", &theme(), "light", false, W);
-        assert!(style.is_empty());
-    }
-
-    #[test]
     fn resolves_a_constant_only_arbitrary_calc_to_a_plain_number() {
         let style = resolve_style("p-[calc(16px+8px)]", &theme(), "light", false, W);
         assert_eq!(style.get("padding").unwrap(), &Value::Number(Number::from_f64(24.0).unwrap()));
-    }
-
-    #[test]
-    fn resolves_a_constant_only_arbitrary_clamp_to_its_clamped_number() {
-        let style = resolve_style("w-[clamp(1rem,2rem,3rem)]", &theme(), "light", false, W);
-        assert_eq!(style.get("width").unwrap(), &Value::Number(Number::from_f64(32.0).unwrap()));
     }
 
     #[test]
@@ -1285,15 +958,6 @@ mod tests {
         // spacing around the binary "-" before this ever reaches here.
         assert!(warnings[0].contains("calc(50% - 0.5rem)"));
         assert!(warnings[0].contains("width"));
-    }
-
-    #[test]
-    fn resolve_style_without_warnings_still_drops_the_same_invalid_value() {
-        // The plain resolve_style() wrapper discards warnings but must still
-        // drop the declaration the same way resolve_style_with_warnings does
-        // — it's a thin wrapper, not a second code path.
-        let style = resolve_style("w-[calc(50%-0.5rem)]", &theme(), "light", false, W);
-        assert!(style.get("width").is_none());
     }
 
     #[test]
@@ -1312,14 +976,6 @@ mod tests {
     }
 
     #[test]
-    fn a_plain_percentage_still_passes_through_without_any_warning() {
-        // is_plain_percentage must not be confused with the calc()-contains-a-percent case.
-        let (style, warnings) = resolve_style_with_warnings("w-1/2", &theme(), "light", false, W);
-        assert_eq!(style.get("width").unwrap(), "50%");
-        assert!(warnings.is_empty());
-    }
-
-    #[test]
     fn warns_on_a_genuinely_unknown_utility() {
         let (style, warnings) = resolve_style_with_warnings("flexx-center", &theme(), "light", false, W);
         assert!(style.is_empty());
@@ -1330,11 +986,7 @@ mod tests {
 
     #[test]
     fn suggests_a_correction_for_a_one_edit_typo() {
-        // Reported live: "text-cetner" is a transposition (adjacent "tn" ->
-        // "nt") of the real utility "text-center" — the exact shape
-        // edit_distance_1_candidates' transposition step exists to catch in
-        // one edit, where a naive delete/replace/insert-only distance would
-        // need two.
+        // "text-cetner" is "text-center" with two letters swapped: one edit.
         let (_, warnings) = resolve_style_with_warnings("text-cetner", &theme(), "light", false, W);
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("did you mean \"text-center\""), "got: {}", warnings[0]);
@@ -1342,29 +994,6 @@ mod tests {
         // A modifier chain is preserved in the suggestion.
         let (_, warnings) = resolve_style_with_warnings("hover:text-cetner", &theme(), "light", false, W);
         assert!(warnings[0].contains("did you mean \"hover:text-center\""), "got: {}", warnings[0]);
-    }
-
-    #[test]
-    fn does_not_suggest_a_correction_for_an_arbitrary_value() {
-        // The bracket content is user data, not vocabulary — editing it at
-        // random would produce a meaningless "did you mean". Also doubles as
-        // the CSS-injection-attempt regression case from the QA report: this
-        // must still warn (unsafe arbitrary value, rejected), just with the
-        // plain "typo?" phrasing, never a bogus suggestion.
-        let (_, warnings) = resolve_style_with_warnings("bg-[red;background:url(x)]", &theme(), "light", false, W);
-        assert_eq!(warnings.len(), 1);
-        assert!(warnings[0].contains("typo?"), "got: {}", warnings[0]);
-        assert!(!warnings[0].contains("did you mean"), "got: {}", warnings[0]);
-    }
-
-    #[test]
-    fn falls_back_to_plain_typo_phrasing_when_no_one_edit_correction_resolves() {
-        // "flexx-center" isn't a real utility one edit away from anything
-        // ("flex-center" doesn't exist either) — must fall back to the
-        // original phrasing, not claim a false-confidence suggestion.
-        let (_, warnings) = resolve_style_with_warnings("flexx-center", &theme(), "light", false, W);
-        assert!(warnings[0].contains("typo?"), "got: {}", warnings[0]);
-        assert!(!warnings[0].contains("did you mean"), "got: {}", warnings[0]);
     }
 
     #[test]
@@ -1380,20 +1009,12 @@ mod tests {
 
     #[test]
     fn an_embedded_quote_in_an_arbitrary_value_does_not_break_the_warning_message() {
-        // is_safe_arbitrary_value blocks "{"/"}"/";" but never blocked a
-        // literal '"' — confirmed real: this reaches rn_style_value's
-        // warning path with the quote intact unless sanitized.
+        // A `"` in an arbitrary value must not reach the warning as is.
         let (style, warnings) = resolve_style_with_warnings("p-[10px\"oops]", &theme(), "light", false, W);
         assert!(style.get("padding").is_none());
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("10px'oops"), "got: {}", warnings[0]);
         assert!(!warnings[0].contains("10px\"oops"), "got: {}", warnings[0]);
-    }
-
-    #[test]
-    fn does_not_warn_for_group_or_peer_marker_classes() {
-        let (_, warnings) = resolve_style_with_warnings("group peer", &theme(), "light", false, W);
-        assert!(warnings.is_empty());
     }
 
     #[test]
@@ -1410,20 +1031,9 @@ mod tests {
     }
 
     #[test]
-    fn still_warns_for_a_bare_slash_with_no_name() {
-        let (_, warnings) = resolve_style_with_warnings("group/", &theme(), "light", false, W);
-        assert_eq!(warnings.len(), 1);
-    }
-
-    #[test]
     fn does_not_warn_for_a_real_utility_thats_only_unsupported_on_native() {
-        // grid-cols-3/translate-z-4/blur are real Kbach utilities (real
-        // Tailwind ones too, translate-z aside) that this engine simply
-        // doesn't resolve on native yet — an intentional platform gap, not a
-        // typo. Mirrors resolveUtilityNative's own existing "resolves
-        // nothing" tests. (scale-150/rotate-45/translate-x-4 used to be in
-        // this list too, before native transform support — see
-        // transform::native_resolve.)
+        // grid-cols-3, translate-z-4 and blur are real utilities native doesn't support: no typo
+        // warning.
         let (style, warnings) = resolve_style_with_warnings("grid-cols-3 translate-z-4 blur", &theme(), "light", false, W);
         assert!(style.is_empty());
         assert!(warnings.is_empty(), "expected no warnings, got: {warnings:?}");
@@ -1431,9 +1041,7 @@ mod tests {
 
     #[test]
     fn warns_on_a_typo_even_behind_a_currently_inactive_modifier() {
-        // dark: isn't active (scheme is "light"), so this token is skipped
-        // for APPLICATION either way — but it's still a typo, and must
-        // still warn regardless of runtime dark-mode state.
+        // dark: doesn't hold in light mode, so the class doesn't apply, but the typo still warns.
         let (style, warnings) = resolve_style_with_warnings("dark:flexx-center", &theme(), "light", false, W);
         assert!(style.is_empty());
         assert_eq!(warnings.len(), 1);

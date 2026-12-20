@@ -1,46 +1,21 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { findInstalledPackageJson } from '../../installed';
+import { installCommand, type PackageManager } from '../../pm';
 import type { DoctorCheckResult } from '../types';
 
-/**
- * Walks `root` and its ancestor directories looking for `node_modules/<pkg>/package.json`
- * — the same walk-up-to-filesystem-root algorithm Node's own resolver uses, since a
- * workspace/monorepo install (npm/pnpm/yarn workspaces) hoists a dependency to a parent
- * `node_modules` rather than the project's own. Checking only `<root>/node_modules`
- * would false-fail every hoisted install (confirmed live against this very repo's own
- * apps/web-sandbox, which resolves `@kbach/react` from the monorepo root two levels up).
- */
-function findInstalledPackageJson(root: string, pkg: string): string | null {
-  let dir = root;
-  for (;;) {
-    const candidate = join(dir, 'node_modules', ...pkg.split('/'), 'package.json');
-    if (existsSync(candidate)) return candidate;
-    const parent = dirname(dir);
-    if (parent === dir) return null;
-    dir = parent;
-  }
-}
-
-/** Reads the actually-installed version — not just whatever range `package.json` declares
- * (a stale `node_modules` after a `package.json` bump is exactly the "installed after your
- * last build" class of bug this command exists to catch). */
-export function checkPackageInstalled(root: string, pkg: '@kbach/react' | '@kbach/react-native'): DoctorCheckResult {
+/** Reads the installed version, not the range package.json asks for. */
+export function checkPackageInstalled(
+  root: string,
+  pkg: '@kbach/react' | '@kbach/react-native',
+  pm: PackageManager = 'npm',
+): DoctorCheckResult {
+  const label = `${pkg} installed`;
   const pkgJsonPath = findInstalledPackageJson(root, pkg);
-  if (!pkgJsonPath) {
-    return {
-      label: `${pkg} installed`,
-      status: 'fail',
-      fix: `npm install ${pkg}`,
-    };
-  }
+  if (!pkgJsonPath) return { label, status: 'fail', fix: installCommand(pm, pkg) };
   try {
     const { version } = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'));
-    return { label: `${pkg} installed`, status: 'pass', detail: String(version) };
+    return { label, status: 'pass', detail: String(version) };
   } catch {
-    return {
-      label: `${pkg} installed`,
-      status: 'fail',
-      fix: `${pkgJsonPath} exists but isn't valid JSON — reinstall: npm install ${pkg}`,
-    };
+    return { label, status: 'fail', fix: `${pkgJsonPath} isn't valid JSON. Reinstall: ${installCommand(pm, pkg)}` };
   }
 }

@@ -1,16 +1,8 @@
 import { BASE_UTILITIES } from '@kbach/react/tools';
 
 /**
- * Same Norvig-style edit-distance-1 approach `resolve_style.rs`'s own
- * `suggest_correction` uses on the Rust side (delete / transpose /
- * replace / insert over a fixed alphabet, checking which single-edit
- * variant lands in the dictionary) — just run against this package's
- * scraped vocabulary (`generatedVocabulary.ts`) instead of the engine's
- * real `resolve_utility` dictionary, since that's not exposed over WASM.
- * Catches a real typo (`flexx`, `p-r4`); does NOT catch a wrong-
- * CONVENTION mistake like Tailwind's `bg-blue-500` instead of Kbach's
- * `bg-blue-6` — that's a different edit distance entirely, same
- * limitation the real engine's own corrector has.
+ * One-edit typo fixes (delete, swap, replace, insert), as the engine's `suggest_correction` makes,
+ * against the word list in generatedVocabulary.ts. `flexx` -> `flex`.
  */
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789-_[]().,%/#:';
 
@@ -42,10 +34,7 @@ function editDistance1Candidates(word: string): Set<string> {
 }
 
 /** Returns a single best-guess correction for `token` found in the known vocabulary, or null. */
-/**
- * `extra`: more names to suggest, checked first (a project's `compose` names, 2026-11-29:
- * `btn-primry` -> `btn-primary`). A typo in a variant-prefixed token keeps its variants.
- */
+/** `extra`: more names, checked first (the project's `compose` names). Variants are kept. */
 export function suggestCorrection(token: string, extra: Iterable<string> = []): string | null {
   if (KNOWN.has(token)) return null; // Not actually unknown.
   const own = new Set(extra);

@@ -1,19 +1,8 @@
 import type { ColorEntry, ContainerConfig, EngineTheme } from './defaultTheme';
 
 /**
- * A `kbach.config.js`-style theme customization — a LOCAL copy of
- * `@kbach/react`'s own `KbachConfig` type (packages/react/src/config.ts),
- * not an import: that package's compiled entry point bundles its React-
- * dependent code (hooks, `ThemeProvider`) into the same chunk as
- * `resolveKbachConfig`, with no standalone subpath export that avoids
- * pulling in a real `react` resolution — wrong for a package that, like
- * every other dependency this extension touches, deliberately stays
- * self-contained (see AGENTS.md's WASM-vendoring section for the same
- * reasoning applied to `@kbach/core-engine`). The type is duplicated
- * (zero runtime cost); the MERGE ALGORITHM below is a faithful port of
- * that package's own `resolveKbachConfig`/`resolveColors`/
- * `resolveColorEntry`/`applyOpacityToHex` — same behavior, kept in sync
- * deliberately, not reinvented.
+ * A `kbach.config.js`: a copy of @kbach/react's `KbachConfig`. Importing it would pull in React.
+ * The merge below is a copy of @kbach/react's `resolveKbachConfig`; keep them the same.
  */
 export interface KbachConfig {
   darkMode?: 'attribute' | 'class' | 'media';
@@ -80,9 +69,7 @@ function applyOpacityToHex(hex: string, opacityText: string): string {
 
 function resolveColorEntry(value: ColorEntry | string, lookup: (name: string) => ColorEntry | undefined): ColorEntry {
   if (typeof value !== 'string') {
-    // Each side of a { light, dark } pair is itself a color or a reference
-    // (`{ light: 'gray-2', dark: 'gray-11' }`), resolved like a plain entry.
-    // A side that resolves to a pair takes that pair's own side.
+    // Each side of a `{ light, dark }` pair is a color or a reference, resolved like any entry.
     const side = (v: string, mode: 'light' | 'dark'): string => {
       const r = resolveColorEntry(v, lookup);
       return typeof r === 'string' ? r : r[mode];
@@ -133,12 +120,7 @@ function resolveColors(
   return resolved;
 }
 
-/**
- * Merges a `KbachConfig` into `base` (this extension's `DEFAULT_THEME`) —
- * a pure function, no side effects. Faithful port of `@kbach/react`'s own
- * `resolveKbachConfig` — see this file's own top comment for why it's a
- * port rather than an import.
- */
+/** Merges a config into `base`. A copy of @kbach/react's `resolveKbachConfig`. */
 export function resolveKbachConfig(config: KbachConfig, base: EngineTheme): EngineTheme {
   let theme: EngineTheme = { ...base, ...config.theme };
 

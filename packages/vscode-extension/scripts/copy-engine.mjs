@@ -1,11 +1,6 @@
-// Copies the Node-target WASM build's actual output files directly into
-// this package's own dist/, alongside the bundled extension.js — see
-// src/engine.ts's own doc comment for why: requiring `@kbach/core-engine`
-// by package name resolves, inside this monorepo, via an npm workspace
-// SYMLINK to the sibling packages/core-engine source directory, which
-// doesn't exist once this extension is packaged into a standalone .vsix.
-// Confirmed live: a real packaged + installed extension produced zero
-// completions/hover/diagnostics before this existed.
+// Copies the engine's Node build into dist/, next to extension.js. In this monorepo
+// `@kbach/core-engine` is a workspace link, which an installed .vsix doesn't have (see
+// src/engine.ts).
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -36,10 +36,15 @@ const packages = JSON.parse(cargo('metadata', '--locked', '--format-version', '1
 /** license text -> the libraries that have exactly that text */
 const byText = new Map();
 for (const p of packages) {
-  const dir = dirname(p.manifest_path);
+  // A library published without its license file (jni 0.22) has a copy from its repository
+  // in licenses/<name>/.
+  const own = dirname(p.manifest_path);
+  const kept = join(repoRoot, 'packages', 'core-engine', 'licenses', p.name);
+  const files = ['LICENSE-MIT', 'LICENSE', 'COPYRIGHT-RUST.txt'];
+  const dir = files.some((f) => existsSync(join(own, f))) ? own : kept;
   // the MIT text where there's a choice, and any text that applies on top of it
-  const main = ['LICENSE-MIT', 'LICENSE', 'COPYRIGHT-RUST.txt'].find((f) => existsSync(join(dir, f)));
-  if (!main) throw new Error(`${p.name} ${p.version}: no license file found in ${dir}`);
+  const main = files.find((f) => existsSync(join(dir, f)));
+  if (!main) throw new Error(`${p.name} ${p.version}: no license file in ${own} or ${kept}`);
   const text = [main, ...['LICENSE-UNICODE'].filter((f) => existsSync(join(dir, f)))].map((f) => read(join(dir, f))).join('\n\n');
   byText.set(text, [...(byText.get(text) ?? []), `${p.name} ${p.version} (${p.license}), ${p.repository}`]);
 }

@@ -1,45 +1,23 @@
 # @kbach/core-engine
 
-The Rust/WASM utility-resolution engine that powers
-[`@kbach/react`](https://www.npmjs.com/package/@kbach/react).
+The Rust engine behind [Kbach](https://kbach.vercel.app). It turns class names into
+CSS.
 
-> This package is an internal dependency of `@kbach/react` (the
-> web package — this build is the browser/Node WASM target). If you're
-> building a React web app, install `@kbach/react` instead — it re-exports
-> everything you need and pulls this package in automatically.
-> `@kbach/react-native` does NOT depend on this package directly, on
-> either of the two platforms it supports: on Android the same Rust source
-> (`src/jni_bridge.rs`) is instead cross-compiled ahead of time to a native
-> `.so` (JNI, not WASM) and shipped prebuilt inside `@kbach/react-native`'s
-> own `android/` folder — see `scripts/build-android.mjs` in this package
-> for how that binary gets (re)generated. On Expo Web / react-native-web,
-> `@kbach/react-native` vendors a trimmed copy of this package's own
-> web-target WASM glue directly into its own source (generated via
-> `scripts/generate-web-glue.mjs` and `scripts/generate-wasm-base64.mjs`)
-> rather than importing this package at runtime — see that script's own
-> doc comment for why (short version: this package's unused async `init()`
-> export references `import.meta.url`, which breaks under some bundler
-> targets even when never called).
+> **Building an app? You don't need this package.** Install
+> [`@kbach/react`](https://www.npmjs.com/package/@kbach/react) or
+> [`@kbach/react-native`](https://www.npmjs.com/package/@kbach/react-native).
 
-## What this is
+| Import | For |
+| :-- | :-- |
+| `@kbach/core-engine` | The browser. Call `await init()` once first |
+| `@kbach/core-engine/node` | Node.js tools. Ready at once |
 
-Given a class string (e.g. `"flex items-center bg-blue-6"`) and a theme
-definition, this package resolves it to real CSS rules — the same logic runs
-both at build time (Node target, used by the Vite plugin to generate a
-static `kbach.css`) and at runtime in the browser (web target, used for
-dynamic/runtime class resolution), so the two can never disagree about what
-a class name means.
-
-Two builds are published:
-
-- `@kbach/core-engine` — the browser (`--target web`) build, async `init()`.
-- `@kbach/core-engine/node` — the Node.js (`--target nodejs`) build, used by
-  build tooling; synchronous, no `init()` required.
+Both are the same Rust code, so a class means the same thing in a build and in the
+browser.
 
 ## Usage
 
-Most projects never import this package: `@kbach/react` does. For a tool of
-your own, in Node.js:
+For a tool of your own, in Node.js:
 
 ```js
 import { default_colors_json, expand_groups, generate_css, suggest_class } from '@kbach/core-engine/node';

@@ -7,12 +7,8 @@ def getExtOrDefault(name) {
 }
 
 android {
-    // NOT "com.kbachnative" — that's the app module's own namespace (Phase 5
-    // deliberately made the app's package match KbachModule's Kotlin package
-    // for simpler JNI symbol names), and AGP requires unique namespaces per
-    // module. This is purely a Gradle build-identity value, separate from
-    // the actual `package com.kbachnative` declared in the .kt files below —
-    // JNI symbol resolution depends on that Kotlin package, not this.
+    // Not "com.kbachnative": the app uses that, and AGP needs a unique namespace per module.
+    // The JNI symbols follow the Kotlin `package com.kbachnative`, not this.
     namespace "com.kbachnative.nativemodule"
     compileSdkVersion getExtOrDefault("compileSdkVersion")
 

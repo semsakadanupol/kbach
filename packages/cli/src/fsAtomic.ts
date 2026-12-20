@@ -1,10 +1,8 @@
 import { writeFileSync, renameSync, unlinkSync } from 'node:fs';
 
 /**
- * Writes `content` to `path` via a temp-file-then-rename so a crash or
- * interrupt mid-write can never leave `path` half-written — `rename` on
- * the same filesystem is atomic on every platform this CLI runs on
- * (POSIX and NTFS both guarantee it for a same-volume rename).
+ * Writes to a temp file, then renames it over `path`, so an interrupted write never leaves half a
+ * file.
  */
 export function writeFileAtomic(path: string, content: string): void {
   const tmp = `${path}.kbach-tmp-${process.pid}-${Date.now()}`;

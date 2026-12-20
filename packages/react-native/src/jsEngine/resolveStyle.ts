@@ -1,29 +1,13 @@
 /**
- * Port of `resolve_style.rs` — resolves a class string into a flat,
- * React-Native-compatible style object. This is the pure-JS engine's public
- * entry point, used as a fallback when no native TurboModule/WASM path is
- * available (Expo Go) — see nativeBridge.js.ts's own doc comment for when
- * that fallback kicks in.
+ * A copy of `resolve_style.rs`: turns a class string into a flat React Native style object. The
+ * public entry of the JS engine, used where no native module or WASM is available (Expo Go; see
+ * nativeBridge.js.ts).
  *
- * Modifier gating mirrors `native_modifier_state` in resolve_style.rs, but
- * inlined rather than going through a full port of registry.rs: native
- * only ever understands three modifier kinds (dark/active/responsive), so
- * the three checks below ARE registry.rs's entire native-relevant surface
- * — every other modifier (hover, group-*, has-[...], ...) parses without
- * error but never applies here, same as the Rust engine.
+ * On native only three variant kinds apply: dark, active and screen sizes. Every other variant
+ * parses but never applies, as in the Rust engine.
  *
- * Deliberately does NOT port resolve_style.rs's typo/unknown-utility
- * warning (`is_recognized_utility`, in resolve_style.rs): that check's
- * ground truth is `resolve_utility` — the WEB dispatcher, the FULL Kbach
- * vocabulary — used specifically so a real utility this engine just
- * doesn't support yet (grid-cols-3, scale-150, blur, ...) is never
- * mistaken for a typo. This jsEngine directory has no web-shaped resolver
- * at all (it only ports the NATIVE subset — see resolveUtilityNative.ts's
- * own doc comment), so there's no equivalent full-vocabulary ground truth
- * to check against here without porting the entire web resolver just for
- * this. Expo Go therefore doesn't get typo warnings today — a real,
- * intentionally scoped gap (same category as the jsEngine's existing
- * documented parity subset), not an oversight.
+ * No unknown-class warnings here: they need the full web vocabulary, and this engine only has the
+ * native part.
  */
 import { parseClass } from './parser';
 import { expandVariantGroups } from './groups';
@@ -37,12 +21,9 @@ import type { StyleObject } from '../nativeBridge';
 const RESPONSIVE_BREAKPOINTS = new Set(['sm', 'md', 'lg', 'xl', '2xl']);
 
 /**
- * `jsxRuntimeCore.ts`'s stand-in for an already-satisfied prop-based state
- * modifier (`hover:`/`focus:`/`disabled:`/`aria-*`/`data-*`), one per
- * satisfied modifier — mirrors `resolve_style.rs`'s `STATE_HOLD_MARKER`
- * exactly. Counts toward a token's specificity here (see `tokenSpecificity`)
- * so a satisfied `hover:bg-x` beats a plain `bg-y` regardless of source
- * order, the same as `dark:` does.
+ * What jsxRuntimeCore.ts puts in place of a state variant that holds (`hover:`, `focus:`,
+ * `disabled:`, `aria-*`, `data-*`). Same as `STATE_HOLD_MARKER` in resolve_style.rs. Each one
+ * counts toward specificity, so a held `hover:bg-x` beats a plain `bg-y`, like `dark:` does.
  */
 const STATE_HOLD_MARKER = '_kbon';
 
@@ -55,16 +36,8 @@ function nativeModifierState(modifier: string, theme: ThemeConfig, colorScheme: 
     if (minWidth === undefined) return null;
     return width >= minWidth;
   }
-  // Arbitrary min-[500px]:/max-[30rem]: — the exact same width comparison
-  // the named breakpoints above already do, parsed out of the modifier's
-  // own bracket content instead of looked up from theme.screens by name.
-  // Mirrors resolve_style.rs's identical native_modifier_state extension —
-  // reuses reduceConstantMath (wrapped in a trivial calc(...), since that
-  // function only recognizes an actual calc/min/max/clamp call, not a bare
-  // value on its own) for the same px/rem parsing every other arbitrary
-  // length already goes through. A percentage/viewport-unit value stays
-  // unreducible (null) — no live layout to resolve it against at the point
-  // a modifier's state is decided, same as everywhere else on native.
+  // `min-[500px]:` and `max-[30rem]:`: the same width check as the named breakpoints. Uses
+  // reduceConstantMath for px and rem. A percentage or viewport unit can't be checked here.
   if (modifier.startsWith('min-[') && modifier.endsWith(']')) {
     const px = reduceConstantMath(`calc(${modifier.slice(5, -1).trim()})`);
     return px === null ? null : width >= px;
@@ -74,11 +47,8 @@ function nativeModifierState(modifier: string, theme: ThemeConfig, colorScheme: 
     const px = reduceConstantMath(`calc(${modifier.slice(5, -1).trim()})`);
     return px === null ? null : width < px;
   }
-  // Breakpoints the static list above doesn't have, read from the theme —
-  // mirrors resolve_style.rs: a config's own breakpoint name
-  // (extend.screens: { '3xl': 1920 } -> 3xl:) holds from that width up, and
-  // max-<breakpoint>: below it. Own properties only, so an inherited Object
-  // property name ("constructor") is never mistaken for a breakpoint.
+  // Breakpoints from the theme that aren't in the list above (`extend.screens: { '3xl': 1920 }`
+  // gives `3xl:` and `max-3xl:`). Own properties only, so "constructor" is never a breakpoint.
   const screen = (name: string) => (Object.prototype.hasOwnProperty.call(theme.screens, name) ? theme.screens[name] : undefined);
   const custom = screen(modifier);
   if (typeof custom === 'number') return width >= custom;
@@ -120,20 +90,12 @@ const NUMERIC_LENGTH_PROPS = new Set([
   'line-height', 'letter-spacing',
   'flex', 'flex-grow', 'flex-shrink', 'order', 'flex-basis',
   'shadow-opacity', 'shadow-radius', 'elevation', 'opacity',
-  // Per-side border width + per-corner radius — see resolvers/border.ts's
-  // new borderSideValue/borderAxisValue/resolveRadiusSide additions; RN's
-  // style system wants plain numbers for these exactly like the generic
-  // "border-width"/"border-radius" forms above.
+  // Per-side border widths and per-corner radii take plain numbers too.
   'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
   'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius',
   'outline-width', 'outline-offset',
-  // The transform ops whose RN value is a plain JS number — translate takes
-  // a length (px/percentage, same as top/left/etc. above) and scale takes a
-  // bare decimal factor (parsed by the same "raw value" fallback branch
-  // below). transform-op-rotate*/transform-op-skew* stay OUT of this set on
-  // purpose, since RN wants those as literal "45deg"-shaped strings, not
-  // numbers. See the transform-ops accumulator below for how these markers
-  // get collected into the final array.
+  // Transform parts whose React Native value is a number: translate (a length) and scale (a
+  // factor). Rotate and skew stay out: React Native wants strings like "45deg".
   'transform-op-translate-x', 'transform-op-translate-y',
   'transform-op-scale-x', 'transform-op-scale-y',
 ]);
@@ -165,23 +127,12 @@ function isPlainPercentage(value: string): boolean {
 }
 
 /**
- * Converts a resolved CSS value into its RN-correct JSON shape, mirroring
- * resolve_style.rs's `rn_style_value` exactly (see that function's own doc
- * comment for the full reasoning): strips `px`; converts `rem` × 16; parses
- * a bare numeric string; passes a plain percentage through as-is; reduces a
- * CONSTANT-ONLY `calc()`/`clamp()`/`min()`/`max()` to a single px number
- * (see `./calc.ts`); anything past all of that (an unreduced
- * percentage/viewport-relative calc(), a raw `var(...)`, ...) returns `null`
- * for the value alongside a warning message, meaning the caller must DROP
- * that declaration entirely rather than shipping an invalid string into
- * RN's style object.
+ * Turns a CSS value into its React Native form, like resolve_style.rs's `rn_style_value`: removes
+ * `px`, turns `rem` into × 16, reads plain numbers, keeps percentages, and reduces a constant
+ * `calc()`/`clamp()`/`min()`/`max()` (see `./calc.ts`). For anything else (a `var(...)`, a calc
+ * with a percentage) it returns `null` and a warning, and the caller drops the declaration.
  */
-// Mirrors resolve_style.rs's identical `sanitize_for_warning` — see its own
-// doc comment for why: never a security concern (this string is already
-// safely JSON/JS-encoded regardless), purely so a human can actually read
-// the printed message. `isSafeArbitraryValue` (parser.ts) blocks "{"/"}"/
-// ";" but never blocked a literal '"', and an adversarial or just very
-// large arbitrary value would otherwise print a wall of text.
+// Shortens the value for the warning so it stays readable. Same as resolve_style.rs.
 function sanitizeForWarning(value: string): string {
   const MAX_CHARS = 60;
   const escaped = value.replace(/"/g, "'").replace(/[\n\r]/g, ' ');
@@ -218,10 +169,7 @@ function rnStyleValue(property: string, value: string): { value: string | number
     return { value, warning: null };
   }
 
-  // `auto` is a real RN/Yoga value for margin (auto margins — `mx-auto`),
-  // width/height, inset, and flex-basis — pass it through rather than
-  // failing the numeric coercion below and dropping it. Mirrors
-  // resolve_style.rs.
+  // `auto` is a real React Native value for margin, width, height, inset and flex-basis.
   if (value === 'auto') {
     return { value: 'auto', warning: null };
   }
@@ -248,13 +196,8 @@ function rnStyleValue(property: string, value: string): { value: string | number
     return { value: reduced, warning: null };
   }
 
-  // One short line per fact (headline, reason, fix) rather than a single
-  // run-on paragraph — plain text, no ANSI/`%c` (this reaches RN's
-  // on-device LogBox, which renders raw text only — see nativeBridge.ts's
-  // own doc comment on `warnIfDev` for where this ends up printed, and
-  // @kbach/react-native's ThemeProvider.tsx for the same constraint).
-  // Mirror any wording change here in resolve_style.rs's identical Rust
-  // warning (the native/JNI path's own copy of this exact message).
+  // Plain text, one short line per part: the on-device LogBox shows raw text only. Keep the wording
+  // the same as resolve_style.rs's warning.
   const sanitizedValue = sanitizeForWarning(value);
   const warning =
     `[Kbach] "${sanitizedValue}" isn't a valid native value for "${property}" — dropped.\n` +
@@ -265,14 +208,7 @@ function rnStyleValue(property: string, value: string): { value: string | number
   return { value: null, warning };
 }
 
-/**
- * Same resolution `resolveStyleJs` does, plus the list of dev-facing
- * warnings generated along the way (see `rnStyleValue`) — a separate
- * function rather than changing `resolveStyleJs`'s own return type so its
- * many existing call sites (which only ever care about the style object)
- * don't all need updating for a concern most of them never hit. Mirrors
- * resolve_style.rs's own `resolve_style_with_warnings`/`resolve_style` split.
- */
+/** `resolveStyleJs` plus the warnings it found (see `rnStyleValue`). */
 export function resolveStyleJsWithWarnings(
   classString: string,
   theme: ThemeConfig,
@@ -286,29 +222,19 @@ export function resolveStyleJsWithWarnings(
   const style: StyleObject = {};
   const warnings: string[] = [];
   let shadowOffset: { width?: number; height?: number } | null = null;
-  // Accumulates transform-op-* markers into RN's ordered `transform` array
-  // at the end — assembled in TRANSFORM_OP_ORDER once the whole class
-  // string has been processed. Per op, the same specificity rule the rest
-  // of `style` follows applies (a dark:rotate-* beats a plain rotate-*
-  // either order), last-write per op for equal specificity.
-  // transform-op-none (from transform-none) is the exception: it clears the
-  // whole accumulator the moment it's seen, regardless of specificity.
+  // Collects transform parts into React Native's ordered `transform` array, built at the end in
+  // TRANSFORM_OP_ORDER. The same specificity rule as `style` applies per part. `transform-none`
+  // clears everything collected so far.
   const transformOps = new Map<string, string | number>();
-  // Highest specificity (satisfied-modifier count) seen so far for each
-  // output key — a later token only overwrites a key it's at least as
-  // specific as, so `dark:bg-black bg-white` and `bg-white dark:bg-black`
-  // both end up black in dark mode. Ties fall back to source order. Mirrors
-  // resolve_style.rs's `key_specificity`/`transform_specificity`; missing
-  // === 0, so plain (unmodified) tokens keep pure last-wins among
-  // themselves.
+  // The highest specificity seen for each key. A class only overwrites a key when it's at least as
+  // specific, so `dark:bg-black bg-white` and `bg-white dark:bg-black` both give black in dark
+  // mode. Same specificity: the last one wins.
   const keySpecificity = new Map<string, number>();
   const transformSpecificity = new Map<string, number>();
 
   for (const rawToken of classString.split(/\s+/).filter(Boolean)) {
-    // A mode-aware color name (`bg-surface`) is rewritten to the ONE hex
-    // value matching `colorScheme` here, before parsing — see
-    // `substituteModeAwareColorToken`'s own doc comment. A token naming no
-    // mode-aware color passes through unchanged.
+    // A mode-aware color name (`bg-surface`) becomes the hex for `colorScheme`. Other classes pass
+    // through.
     const token = substituteModeAwareColorToken(rawToken, theme, colorScheme);
     const parsed = parseClass(token);
     const allModifiersHold = parsed.modifiers.every(
@@ -319,9 +245,7 @@ export function resolveStyleJsWithWarnings(
     const decls = resolveUtilityNative(parsed, theme);
     if (decls === null) continue;
 
-    // Every modifier here is satisfied (checked just above) — its count is
-    // the token's specificity, same metric as resolve_style.rs's
-    // `token_specificity`.
+    // Every variant here holds, so their count is the specificity.
     const spec = parsed.modifiers.length;
 
     for (const d of decls) {
@@ -337,9 +261,7 @@ export function resolveStyleJsWithWarnings(
         d.property === 'container-type' ||
         d.property === 'container-name'
       ) {
-        // Same filter as resolve_style.rs: CSS variables and var()-built
-        // values are web-cascade machinery RN can't parse, and RN has no
-        // `outline` shorthand.
+        // React Native can't read CSS variables or `var()`, and has no `outline` shorthand.
         continue;
       }
       if (d.property === 'shadow-offset-x' || d.property === 'shadow-offset-y') {

@@ -1,16 +1,6 @@
 /**
- * @kbach/react/jsx-runtime
- *
- * Drop-in replacement for react/jsx-runtime. Intercepts the `className` prop
- * on EVERY JSX element and resolves it through `kb()` — same resolve+inject
- * logic `kb()` already uses when called explicitly, just applied
- * automatically per element instead of per call site.
- *
- * No InteractiveWrapper/DarkWrapper equivalent (unlike old-kbach's version)
- * — this engine is web-only, and packages/core-engine's css.rs already
- * emits real :hover/@media/[data-theme] CSS the browser handles natively
- * once the rule is injected. Nothing here needs to re-render on hover,
- * focus, dark-mode, or viewport changes.
+ * @kbach/react/jsx-runtime: React's JSX runtime, with every element's `className` resolved through
+ * `kb()`. Nothing re-renders on hover, dark mode or width: the CSS does that.
  */
 
 import { jsx as _jsx, jsxs as _jsxs } from 'react/jsx-runtime';
@@ -43,10 +33,8 @@ function processElement(
 
   const { className: classStrRaw, ...rest } = rawProps;
 
-  // className isn't always a plain string — third-party components can
-  // declare their own contract for it (e.g. react-router's <NavLink
-  // className={({isActive}) => '...'}>). Only a literal string is ours to
-  // resolve; anything else (undefined, a function, ...) is forwarded as-is.
+  // Only a string className is resolved; others pass through (react-router's NavLink takes a
+  // function).
   if (typeof classStrRaw !== 'string') {
     return makeElement(isStaticChildren, type, rawProps, key);
   }

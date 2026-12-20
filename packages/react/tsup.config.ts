@@ -1,10 +1,8 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  // Named-entry form so the output filename matches each package.json
-  // export subpath exactly (src/vite-plugin/index.ts would otherwise
-  // produce dist/index.js by tsup's default basename convention, colliding
-  // with the main entry's own index.js).
+  // Named entries, so each file matches its package.json export (vite-plugin/index.ts would
+  // otherwise become a second dist/index.js).
   entry: {
     index: 'src/index.ts',
     'jsx-runtime': 'src/jsx-runtime.tsx',
@@ -18,11 +16,7 @@ export default defineConfig({
   format: ['esm', 'cjs'],
   dts: true,
   clean: true,
-  // @kbach/core-engine's WASM glue (both the browser and Node-target
-  // builds) resolves its .wasm file relative to its own import.meta.url /
-  // __dirname — bundling it in would break that relative lookup. Left as a
-  // real dependency both consumers (this build and downstream apps)
-  // resolve through node_modules. "vite"/"postcss" are peer deps only the
-  // vite-plugin/postcss-plugin entries actually import.
+  // The engine's glue finds its .wasm next to itself, so it stays a dependency, not bundled. "vite"
+  // and "postcss" are only used by the plugin entries.
   external: ['@kbach/core-engine', '@kbach/core-engine/node', 'vite', 'postcss'],
 });

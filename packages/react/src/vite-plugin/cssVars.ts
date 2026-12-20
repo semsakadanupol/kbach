@@ -1,9 +1,5 @@
-// Ported from old-kbach/src/vite-plugin.ts's buildColorVarMap/buildSpacingVarMap
-// — extracts repeated hex/px values in the assembled CSS text into :root
-// custom properties. Only plain (string) theme colors are handled here.
-// Mode-aware colors never reach this as hex: the static engine hands the
-// engine rgb(var(--kb-color-<name>)) for them (colorVariables.ts's
-// withColorVariables), and format.ts writes those variables itself.
+// Moves repeated plain colors and spacing values in kbach.css into :root variables. Light/dark
+// colors arrive as variables already (withColorVariables).
 import type { ThemeConfig } from '../theme';
 
 export interface VarMap {
@@ -24,9 +20,8 @@ function hexToRgbTriplet(hex: string): string | null {
 }
 
 /**
- * Finds theme colors (plain hex only) actually used in `cssText`, either as
- * a literal declaration value (border-color: #hex) or as the rgba() triplet
- * css.rs's opacity-composition pattern emits (rgba(r,g,b,var(--bg-opacity, 1))).
+ * The plain hex theme colors `cssText` uses, as a value (`border-color: #hex`) or as the rgba() the
+ * engine writes for opacity.
  */
 export function buildColorVarMap(theme: ThemeConfig, cssText: string): VarMap {
   const replacements = new Map<string, string>();
@@ -54,10 +49,7 @@ export function buildColorVarMap(theme: ThemeConfig, cssText: string): VarMap {
   return { replacements, declarations };
 }
 
-// Only substitute a spacing-scale px value when it's on a property that
-// actually draws from the spacing scale — otherwise a coincidentally
-// same-pixel-value on an unrelated property (e.g. a font-size landing on
-// the same number as a spacing key) would get wrongly relabeled.
+// Only on properties that use the spacing scale, so a font size with the same number is left alone.
 const SPACING_PROPS = new Set([
   'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
   'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
@@ -92,32 +84,10 @@ export function buildSpacingVarMap(theme: ThemeConfig, cssText: string): VarMap 
 }
 
 /**
- * Applies one or more var maps to `cssText`. Longest patterns first (cheap
- * insurance against partial-match overlap). Substitution is scoped to each
- * rule's DECLARATION block only — the innermost `{ ... }` span (containing
- * no further nested braces) — never to a selector or an `@media` prefix.
- *
- * A naive whole-text replace corrupts a selector whenever a theme color's
- * value collides with literal text the selector already contains. The
- * original (old-kbach) case was a hex value: `bg-[#6366f1]` escapes to
- * `.bg-\[\#6366f1\]`, which contains the substring "#6366f1" right after
- * its escaping backslash — that was fixed with a negative lookbehind for
- * "\". But a theme color whose VALUE is a bare CSS keyword rather than a
- * hex code (e.g. `--color-transparent: transparent`) needs no escaping in
- * a selector at all, so it appears with no backslash directly before it
- * either: `text-[transparent]` escapes to `.text-\[transparent\]`, and the
- * lookbehind fix doesn't catch it — a flat replace corrupted the selector
- * into `.text-\[var(--color-transparent)\]`, a class name that no longer
- * matches the element's actual `className`, silently making the whole rule
- * inert (confirmed by hand: a `bg-clip-text` + `text-[transparent]`
- * gradient-text demo rendered with the wrong text color because of this).
- *
- * Restricting substitution to declaration blocks subsumes the old
- * lookbehind fix entirely (selectors are categorically excluded now, hex
- * or not) and is safe unconditionally: `parser.rs::is_safe_arbitrary_value`
- * already rejects any arbitrary value containing "{", "}", or ";" before it
- * can reach a resolver, so a declaration value can never itself contain a
- * brace that would confuse the innermost-`{...}` match.
+ * Applies the var maps to `cssText`, longest first, only inside each rule's innermost `{ … }`,
+ * never in a selector or an `@media`. A theme value can appear in a selector
+ * (`.text-\[transparent\]`), and replacing it there would break the class. An arbitrary value can't
+ * hold a brace, so the innermost block is always the declarations.
  */
 export function applyVarMap(cssText: string, ...maps: VarMap[]): { text: string; declarations: Map<string, string> } {
   const replacements = new Map<string, string>();

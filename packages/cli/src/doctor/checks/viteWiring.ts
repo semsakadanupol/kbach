@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isViteConfigWired } from '../../codemods/viteConfig';
 import { findFirstExisting } from '../../fsFind';
+import { rel } from '../../ui';
 import type { DoctorCheckResult } from '../types';
 
 const VITE_CONFIG_NAMES = ['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs'];
@@ -11,7 +12,7 @@ export function checkViteConfigWiring(root: string): DoctorCheckResult {
     return {
       label: 'vite.config has the kbach() plugin',
       status: 'fail',
-      fix: 'No vite.config.{ts,js,mts,mjs} found at the project root.',
+      fix: 'There is no vite.config in the project folder.',
     };
   }
   const result = isViteConfigWired(readFileSync(path, 'utf-8'));
@@ -19,7 +20,7 @@ export function checkViteConfigWiring(root: string): DoctorCheckResult {
     return {
       label: 'vite.config has the kbach() plugin',
       status: 'fail',
-      fix: `Couldn't verify automatically (${result.reason}) — confirm \`kbach()\` appears in the plugins array in ${path}, before react().`,
+      fix: `Couldn't read it (${result.reason}). Check that ${rel(root, path)} has kbach() in plugins, before react().`,
     };
   }
   return result.wired
@@ -27,6 +28,6 @@ export function checkViteConfigWiring(root: string): DoctorCheckResult {
     : {
         label: 'vite.config has the kbach() plugin',
         status: 'fail',
-        fix: `Run \`npx @kbach/cli init\` or add \`kbach()\` (before react()) to the plugins array in ${path}.`,
+        fix: `Add kbach() to plugins in ${rel(root, path)}, before react().`,
       };
 }

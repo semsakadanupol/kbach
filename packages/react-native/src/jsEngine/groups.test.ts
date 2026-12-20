@@ -5,10 +5,7 @@ import { expandVariantGroups } from './groups';
 import { resolveStyleJs } from './resolveStyle';
 import { defaultTheme } from '../theme';
 
-/**
- * The Expo Go / iOS engine's variant groups match the Rust engine's: both read the same cases
- * (core-engine/tests/variant-groups.json; groups.rs's own test reads it too).
- */
+/** Same cases as the Rust engine: core-engine/tests/variant-groups.json. */
 const shared = JSON.parse(readFileSync(join(__dirname, '../../../core-engine/tests/variant-groups.json'), 'utf-8')) as { cases: [string, string][] };
 
 describe('expandVariantGroups', () => {

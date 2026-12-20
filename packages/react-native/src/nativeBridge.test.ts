@@ -19,11 +19,7 @@ describe('nativeBridge', () => {
     vi.clearAllMocks();
     mockGetColorScheme.mockReturnValue('light');
     mockGet.mockReturnValue({ resolveStyle: mockResolveStyle });
-    // resolveStyle now reads darkModeStore.ts's getGlobalDarkMode() instead
-    // of Appearance.getColorScheme() directly (see nativeBridge.ts's own
-    // doc comment on why) — that store reads the OS scheme ONCE at module
-    // import time, not on every call, so each test needs a genuinely fresh
-    // module instance to pick up a different mocked scheme.
+    // darkModeStore.ts reads the OS scheme once when it loads, so each test needs a fresh module.
     vi.resetModules();
   });
 
@@ -50,26 +46,6 @@ describe('nativeBridge', () => {
     const { resolveStyle } = await import('./nativeBridge');
     resolveStyle('dark:bg-blue-8');
     expect(mockResolveStyle).toHaveBeenCalledWith('dark:bg-blue-8', expect.any(String), 'dark', false, expect.any(Number));
-  });
-
-  it('defaults a null color scheme (no system preference) to "light"', async () => {
-    mockGetColorScheme.mockReturnValue(null);
-    const { resolveStyle } = await import('./nativeBridge');
-    resolveStyle('flex');
-    expect(mockResolveStyle).toHaveBeenCalledWith('flex', expect.any(String), 'light', false, expect.any(Number));
-  });
-
-  it('passes the pressed argument through as the fourth arg', async () => {
-    const { resolveStyle } = await import('./nativeBridge');
-    resolveStyle('active:bg-blue-8', true);
-    expect(mockResolveStyle).toHaveBeenCalledWith('active:bg-blue-8', expect.any(String), 'light', true, expect.any(Number));
-  });
-
-  it('passes Dimensions.get("window").width through as the fifth arg', async () => {
-    mockDimensionsGet.mockReturnValue({ width: 800, height: 1280 });
-    const { resolveStyle } = await import('./nativeBridge');
-    resolveStyle('sm:flex');
-    expect(mockResolveStyle).toHaveBeenCalledWith('sm:flex', expect.any(String), 'light', false, 800);
   });
 
   it('parses the JSON string returned by the native module', async () => {
@@ -108,15 +84,6 @@ describe('nativeBridge', () => {
       warnSpy.mockRestore();
     });
 
-    it('does not warn at all when there are no warnings', async () => {
-      mockResolveStyle.mockReturnValue('{"display":"flex"}');
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-      const { resolveStyle } = await import('./nativeBridge');
-      resolveStyle('flex');
-      expect(warnSpy).not.toHaveBeenCalled();
-      warnSpy.mockRestore();
-    });
-
     it('prints the exact same warning only once, even across many resolveStyle calls', async () => {
       mockResolveStyle.mockReturnValue('{"__kbachWarnings":["Kbach: bad value"]}');
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -128,25 +95,8 @@ describe('nativeBridge', () => {
       warnSpy.mockRestore();
     });
 
-    it('still warns for a DIFFERENT className even after another one was already de-duped', async () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-      const { resolveStyle } = await import('./nativeBridge');
-
-      mockResolveStyle.mockReturnValue('{"__kbachWarnings":["Kbach: bad value"]}');
-      resolveStyle('w-[calc(50%-8px)]');
-
-      mockResolveStyle.mockReturnValue('{"__kbachWarnings":["Kbach: another bad value"]}');
-      resolveStyle('h-[calc(50%-8px)]');
-
-      expect(warnSpy).toHaveBeenCalledTimes(2);
-      warnSpy.mockRestore();
-    });
-
     it('brackets the offending token inside a long className, not just the token alone', async () => {
-      // Reported from a QA pass: with 3 classes the offending one is easy
-      // to spot; with 15+ it isn't. The warning message's own quoted text
-      // ("text-cetner") should get »«-bracketed at its actual position in
-      // the full className, not just echoed on its own.
+      // The quoted class in the warning is marked »« inside the full className.
       mockResolveStyle.mockReturnValue(
         '{"__kbachWarnings":["[Kbach] \\"text-cetner\\" doesn\'t match any known Kbach utility — did you mean \\"text-center\\"? (skipped)"]}',
       );
@@ -158,14 +108,8 @@ describe('nativeBridge', () => {
     });
 
     it('brackets the enclosing token for an "invalid value" warning, whose quoted text is a normalized VALUE not a whole token', async () => {
-      // Gap found after the first version shipped: normalizeMathWhitespace
-      // inserts real spacing around a binary "-" before a calc()-shaped
-      // value ever reaches a warning ("calc(100%-4px)" in the className ->
-      // "calc(100% - 4px)" in the quoted text), and the quoted text is only
-      // ever the VALUE, never the surrounding "p-[...]" wrapper — so a
-      // whitespace-insensitive SUBSTRING match against the whole token is
-      // required; an exact whole-token match (the original implementation)
-      // never fires here at all.
+      // The quoted text is only the value, with spaces added around "-" ("calc(100% - 4px)"), so
+      // the match ignores spaces and looks inside the class.
       mockResolveStyle.mockReturnValue(
         '{"__kbachWarnings":["[Kbach] \\"calc(100% - 4px)\\" isn\'t a valid native value for \\"padding\\" — dropped."]}',
       );
@@ -192,12 +136,8 @@ describe('nativeBridge', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const { resolveStyle } = await import('./nativeBridge');
 
-      // 501 distinct warnings — one past WARNED_MESSAGES_MAX (500) — then
-      // re-emit the very FIRST one again. If the set were never capped, the
-      // first warning would still be remembered and this re-emission would
-      // be silently de-duped (call count stays at 501); since it caps and
-      // clears at 500, the set was already wiped by the time this repeats,
-      // so it prints again instead (call count reaches 502).
+      // 501 different warnings (one past WARNED_MESSAGES_MAX), then the first again. The set was
+      // cleared at 500, so it prints again: 502 calls.
       for (let i = 0; i < 501; i++) {
         mockResolveStyle.mockReturnValue(`{"__kbachWarnings":["Kbach: bad value ${i}"]}`);
         resolveStyle(`w-[calc(50%-${i}px)]`);

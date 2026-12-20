@@ -1,12 +1,11 @@
 /**
- * Variant groups (2026-11-28): `hover:(bg-blue-7 shadow-lg)` → `hover:bg-blue-7 hover:shadow-lg`.
- * A port of core-engine/src/groups.rs for the Expo Go / iOS JS fallback: same rules, kept
- * identical by the cases both read (core-engine/tests/variant-groups.json, groups.test.ts here).
+ * Variant groups: `hover:(bg-blue-7 shadow-lg)` → `hover:bg-blue-7 hover:shadow-lg`. A copy of
+ * core-engine/src/groups.rs; both run the cases in core-engine/tests/variant-groups.json.
  *
- * A group is a `(` right after a variant's `:`, outside any `[…]`, closed by its matching `)`;
- * groups nest (`md:(p-8 hover:(bg-sky-7))`) and a `!` after one makes each of its classes
- * important. Anything else is left exactly as written: `p-(--x)`, `bg-[url(a.png)]`,
- * `[&:hover]:`, and an unbalanced group (so it shows up as an unknown class).
+ * A group is a `(` right after a variant's `:`, outside any `[…]`, closed by its matching `)`.
+ * Groups nest (`md:(p-8 hover:(bg-sky-7))`), and a `!` after one makes each of its classes
+ * important. Anything else stays as written: `p-(--x)`, `bg-[url(a.png)]`, `[&:hover]:`, and an
+ * unbalanced group (so it shows up as an unknown class).
  */
 export function expandVariantGroups(input: string): string {
   if (!input.includes(':(')) return input;

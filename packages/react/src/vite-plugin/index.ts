@@ -20,71 +20,40 @@ export interface KbachPluginOptions {
   /** Defaults to the same defaultTheme the runtime uses — pass your own to keep both in sync. */
   theme?: ThemeConfig;
   /**
-   * A `kbach.config.js`-style config object, resolved the same way
-   * `applyKbachConfig()` resolves it for the runtime — import the SAME
-   * config file here and in your app's own `applyKbachConfig()` call, and
-   * build-time CSS generation and runtime resolution always agree, with no
-   * synchronization step needed (`resolveKbachConfig` is a pure function:
-   * same input, same output, in Node.js here and in the browser there).
-   * Ignored if `theme` is also supplied. Only needed for an explicit
-   * override, though — if BOTH this and `theme` are omitted, `kbach()`
-   * auto-discovers a `kbach.config.js` at the project root on its own (see
-   * `loadConfigFile`'s own doc comment), the same zero-config convenience
-   * `tailwind.config.js` gets from Tailwind's own PostCSS plugin.
+   * A `kbach.config.js` object, resolved as `applyKbachConfig()` does at run time, so the build and
+   * the app agree. Ignored when `theme` is given. With neither, `kbach()` finds `kbach.config.*` at
+   * the project root itself.
    */
   config?: KbachConfig;
   /** Directories to scan for class strings (relative to Vite root). */
   include?: string[];
   /**
-   * Class names to always include in the generated kbach.css, even if no
-   * scan finds them literally in your source — for dynamically-built class
-   * strings static extraction can't see (e.g. `` `bg-${color}-6` ``). Same
-   * purpose as Tailwind's `safelist`.
+   * Classes to always include, even when no source file has them as written: for class names built
+   * at run time (`` `bg-${color}-6` ``). Like Tailwind's `safelist`.
    */
   safelist?: string[];
   /**
-   * Path to the `kbach:start`/`kbach:end` marker file, relative to Vite's
-   * resolved root. Not needed for the common case — `kbach()` auto-detects
-   * it (see `findMainCSSFile`'s own doc comment) by finding wherever you
-   * actually put the two marker comments, regardless of whether your
-   * project's source root is `src/`, `app/` (React Router v7's framework
-   * mode), or anything else in `include`. Set this explicitly only to
-   * disambiguate a genuinely unusual layout (a marker file outside every
-   * `include` directory, or more than one candidate present at once).
+   * The file with the `kbach:start`/`kbach:end` markers, relative to Vite's root. Usually not
+   * needed: `kbach()` finds the marked file in `src/`, `app/` or any `include` folder
+   * (`findMainCSSFile`).
    */
   cssFile?: string;
   /**
-   * The no-flash theme script (2026-11-29): with `darkMode: 'class'` or `'attribute'`, the plugin
-   * puts a small script at the top of index.html's `<head>` that applies the saved light/dark
-   * choice before the first paint (themeScript.ts). `{ defaultMode }` sets the mode for a visitor
-   * with no saved choice, as your `<ThemeProvider defaultMode>` does ('system' by default); `false`
-   * leaves index.html alone. Server-rendered apps have no index.html: they render
-   * `<KbachThemeScript />` in `<head>` instead.
+   * The no-flash theme script: with `darkMode: 'class'` or `'attribute'`, the plugin puts a small
+   * script first in index.html's `<head>`, which applies the saved light/dark choice before the
+   * first paint. `{ defaultMode }` is the mode for a visitor with no saved choice, as your
+   * `<ThemeProvider defaultMode>` ('system' by default); `false` leaves index.html alone.
+   * Server-rendered apps render `<KbachThemeScript />` in `<head>` instead.
    */
   themeScript?: false | { defaultMode?: ThemeMode };
 }
 
 /**
- * Finds where to read/write the `kbach:start`/`kbach:end` marker file,
- * with no configuration required for the common case:
- *
- * 1. An explicit `cssFile` always wins (the one supported escape hatch).
- * 2. Otherwise, look for a `kbach.css` already containing BOTH markers in
- *    each `include` directory (in order) and the project root itself —
- *    wherever you actually created it is where this plugin keeps using it,
- *    regardless of which framework convention (`src/`, `app/`, ...) that
- *    is. This is what makes React Router v7's framework mode (`app/
- *    kbach.css`) and a plain Vite app (`src/kbach.css`) both "just work"
- *    with the exact same `kbach()` call — no per-framework option needed.
- * 3. No marked file exists yet (first run in a fresh project) — pick the
- *    first `include` directory that already exists as a real directory on
- *    disk, so the file this plugin is about to CREATE lands somewhere that
- *    won't need its own parent directory made up out of nothing.
- * 4. Nothing in `include` exists yet either (a genuinely empty project,
- *    scaffolded before its first source file) — fall back to the first
- *    configured `include` entry regardless; `writeMainCSSFile` (below)
- *    creates its parent directory unconditionally, so this never crashes
- *    even here.
+ * Where the marked CSS file is, with no config:
+ * 1. `cssFile`, when given.
+ * 2. A `kbach.css` with both markers, in each `include` folder in order, then the root.
+ * 3. Otherwise the first `include` folder that exists, for a new file.
+ * 4. Otherwise the first `include` entry; the folder is created when the file is written.
  */
 export function findMainCSSFile(root: string, includeDirs: string[], explicitCssFile?: string): string {
   if (explicitCssFile) return join(root, explicitCssFile);
@@ -115,13 +84,8 @@ export function findMainCSSFile(root: string, includeDirs: string[], explicitCss
 
 export const DEFAULT_SCAN_DIRS = ['src', 'app', 'pages', 'components'];
 
-// A bulk change (git checkout/branch switch/rebase touching many files)
-// fires one add/unlink/handleHotUpdate event per file in quick succession —
-// without batching, each one independently re-walks every active token
-// (generateCSS) and does a full kbach.css read+diff+write (writeKbachToFile),
-// so N changed files means N full recomputations instead of one. Exported so
-// tests can advance fake timers by exactly this amount rather than
-// duplicating the constant.
+// Many files changing at once (a branch switch) write kbach.css once, after this quiet time.
+// Exported for tests.
 export const CSS_SYNC_DEBOUNCE_MS = 50;
 
 function writeFileEnsuringDir(path: string, content: string): void {
@@ -131,21 +95,12 @@ function writeFileEnsuringDir(path: string, content: string): void {
 
 function isEsmRequireFailure(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
-  // `ERR_REQUIRE_ESM` — older Node's classic "require() can't load a real
-  // ESM module" error. The `ReferenceError`/"ES module scope" message
-  // shape is newer Node's `require(esm)` support: it DOES attempt to run
-  // the file as ESM (since the nearest package.json says "type": "module"),
-  // which then throws on the file's own CJS-only `module`/`exports`
-  // globals not existing there — a different failure shape, same root
-  // cause (a `.js` file whose actual syntax doesn't match how this
-  // project's package.json says `.js` files should be interpreted).
+  // `ERR_REQUIRE_ESM` from older Node, or the ReferenceError newer Node throws when it runs a
+  // CommonJS `.js` as ESM: either way, the file's syntax doesn't match its package.json "type".
   return (err as NodeJS.ErrnoException).code === 'ERR_REQUIRE_ESM' || /is not defined in ES module scope/.test(err.message);
 }
 
-// Both loaders read the file fresh every time: the dev server is one
-// long-lived process, and Node caches require() and import() by path, so
-// a reload after an edit (see the plugin's config watcher) would
-// otherwise get the old contents back.
+// Both loaders read the file fresh: Node caches modules by path, and the dev server runs for hours.
 async function importConfigModule(path: string): Promise<KbachConfig | undefined> {
   // The `?t=` query only busts Node's ESM cache. The comments keep a bundler
   // that takes this file in from turning the import into one of its own.
@@ -168,38 +123,13 @@ export function isConfigFile(root: string, file: string): boolean {
 }
 
 /**
- * Auto-discovers a `kbach.config.*` file at the project root — `undefined`
- * if none exists (the common case: most projects have no customization at
- * all, so this is a silent, expected no-op, not a warning).
+ * Finds and loads `kbach.config.*` at the project root; undefined when there's none (the usual
+ * case). `.cjs` and `.mjs` load their one way. A bare `.js` depends on package.json's "type": it
+ * tries `require()`, and falls back to `import()` only for an ESM/CJS mismatch. A syntax error is
+ * thrown, as a real build error.
  *
- * Checks three filenames, in order, mirroring Node's own module-format
- * conventions rather than assuming one: `kbach.config.cjs` (always
- * CommonJS, `module.exports = {...}` — the one unambiguous choice
- * regardless of the project's package.json) and `kbach.config.mjs`
- * (always real ESM, `export default {...}`) are tried first, each loaded
- * the one way that's guaranteed correct for that extension. Only the bare
- * `kbach.config.js` — whose actual meaning depends on the nearest
- * package.json's `"type"` field, exactly like every other `.js` file in
- * the project — needs the fallback below: try `require()` first (correct
- * for `"type": "commonjs"`/no `"type"` field, the more common case), and
- * only on a failure that specifically indicates an ESM/CJS mismatch (see
- * `isEsmRequireFailure`), retry via a real dynamic `import()` instead. A
- * genuine syntax error in an otherwise-correctly-formatted config file is
- * NOT caught here — it propagates as a real, actionable build failure,
- * rather than being silently swallowed into a confusing second attempt.
- *
- * `require()` is built via `createRequire(root)` rather than
- * `createRequire(import.meta.url)` — this file is written as ESM source,
- * but tsup's CJS build output has no real `import.meta.url` (esbuild
- * leaves it `undefined` there), which would make `createRequire` throw for
- * anyone consuming this package's `require('@kbach/react/vite')` entry.
- * `root` works as `createRequire`'s base in either build: it's always an
- * absolute, already-`existsSync`-validated directory, and `require()`
- * given an already-absolute `path` doesn't consult the base for
- * resolution anyway — the base only matters for a relative specifier,
- * which this never passes it. `import()` needs a real `file://` URL, not
- * a bare Windows path (`C:\...` isn't a valid ESM specifier) — hence
- * `pathToFileURL`.
+ * `createRequire(root)`, not `import.meta.url`: the CommonJS build has no `import.meta.url`.
+ * `import()` takes a `file://` URL, not a Windows path.
  */
 export async function loadConfigFile(root: string): Promise<KbachConfig | undefined> {
   const cjsPath = join(root, 'kbach.config.cjs');
@@ -210,12 +140,10 @@ export async function loadConfigFile(root: string): Promise<KbachConfig | undefi
 
   const jsPath = join(root, 'kbach.config.js');
   if (!existsSync(jsPath)) return undefined;
-  // An ES module goes through import() straight away: in a "type": "module"
-  // project, AND a `.js` written with import/export in a project without one
-  // (Next.js's default). Node 22+ can require() either, but the module then
-  // lives in the ESM cache, which clearing require.cache doesn't touch, so an
-  // edited config reloaded stale: the Vite watcher's reload, and every later
-  // PostCSS run of a `next dev` (2026-11-29: only a restart picked it up).
+  // An ES module goes to import() straight away: any `.js` in a "type": "module" project, and one
+  // written with import/export without it (Next.js's default). Node 22+ can require() them, but
+  // into the ESM cache, which clearing require.cache doesn't reach, so an edited config was read
+  // stale.
   if (isEsmProject(root) || looksLikeEsModule(jsPath)) return importConfigModule(jsPath);
   try {
     return requireConfigModule(root, jsPath);
@@ -245,9 +173,7 @@ function isEsmProject(root: string): boolean {
 }
 
 /**
- * Resolves the theme to use, applying the same "explicit theme/config
- * always wins over kbach.config.js auto-discovery" precedence both
- * vite-plugin and postcss-plugin need identically.
+ * The theme to use: an explicit theme or config wins over kbach.config.js. Shared by both plugins.
  */
 export async function resolveEffectiveTheme(root: string, options: { theme?: ThemeConfig; config?: KbachConfig }): Promise<ThemeConfig> {
   if (options.theme) return options.theme;
@@ -257,39 +183,19 @@ export async function resolveEffectiveTheme(root: string, options: { theme?: The
 }
 
 /**
- * Build-time static CSS generation for Vite — scans source files for
- * Kbach class strings, resolves them through the same Rust engine the
- * runtime uses (via the Node-target WASM build, see wasmNode.ts), and
- * writes a real kbach.css. Auto-detects WHERE that file is (or should be
- * created) via `findMainCSSFile` — no per-framework config needed for
- * `src/`, `app/` (React Router v7's framework mode), or any other
- * `include` convention; create a file with `/* kbach:start *\/` / `/*
- * kbach:end *\/` markers wherever your project's source actually lives
- * and this plugin finds it there.
- *
- * The actual scanning/resolution/generation logic lives in
- * `staticCss/engine.ts`, shared with `postcss-plugin/index.ts` (Next.js/
- * webpack/Turbopack) — this file is now just the Vite-specific wiring:
- * plugin lifecycle hooks, the dev-server watcher, and the debounced
- * file-write.
+ * Kbach's CSS for Vite: scans the sources for classes, resolves them with the engine's Node build,
+ * and writes kbach.css wherever the marked file is (`findMainCSSFile`). The work is done in
+ * staticCss/engine.ts, shared with the PostCSS plugin; this is the Vite wiring.
  */
 export function kbach(options: KbachPluginOptions = {}): Plugin {
   const includeDirs = options.include ?? DEFAULT_SCAN_DIRS;
   const safelist = options.safelist ?? [];
 
-  // Placeholders, good enough for anything that (incorrectly) ran before
-  // configResolved — real resolution happens there instead, once Vite's
-  // actual project root is known; `process.cwd()` is only a rough guess
-  // until then.
+  // Placeholders until configResolved knows Vite's root.
   let root = process.cwd();
   let theme = defaultTheme;
   let engine: KbachStaticCssEngine = createKbachStaticCssEngine({ root, theme, includeDirs, safelist });
-  // Resolved once in configResolved (see findMainCSSFile) and reused for
-  // the rest of this plugin instance's lifetime — a mid-session filesystem
-  // scan on every single write would be wasteful, and re-detecting after
-  // the first write could theoretically land on a DIFFERENT file if a
-  // second marked candidate showed up mid-session, which would be far more
-  // surprising than just committing to whatever was found first.
+  // Found once in configResolved and kept, so it never moves to another file mid-session.
   let mainCSSFilePath = join(root, 'src', 'kbach.css');
 
   function mainCSSFile(): string {
@@ -301,13 +207,8 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
     if (changed && server) server.watcher.emit('change', mainCSSFile());
   }
 
-  // Coalesces same-tick/near-simultaneous events into a single
-  // syncMainCSSFile call, trailing-edge — each new event pushes the sync
-  // out rather than running immediately, so a burst settles to exactly one
-  // recompute+write after CSS_SYNC_DEBOUNCE_MS of quiet, not one per file.
-  // The engine's own per-file Maps are still updated synchronously per
-  // event (cheap, and needed so a later event in the same burst sees prior
-  // events' results) — only the expensive generateCSS+write is deferred.
+  // A burst of events becomes one write of kbach.css, once things are quiet for
+  // CSS_SYNC_DEBOUNCE_MS. Each event still updates the file's classes at once.
   let syncTimer: ReturnType<typeof setTimeout> | null = null;
   function scheduleSync(server?: Parameters<typeof syncMainCSSFile>[0]): void {
     if (syncTimer) clearTimeout(syncTimer);
@@ -318,11 +219,9 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
   }
 
   /**
-   * Re-reads kbach.config.* and rebuilds everything that depends on it:
-   * the theme, a fresh engine (its per-token CSS cache was built for the
-   * old theme), the scan, and kbach.css. A config that fails to load
-   * (a syntax error mid-edit) is reported and the current theme kept,
-   * rather than taking the dev server down.
+   * Reads kbach.config.* again and rebuilds what depends on it: the theme, the engine, the scan and
+   * kbach.css. A config that fails to load (a syntax error mid-edit) is reported, and the current
+   * theme kept.
    */
   async function reloadConfig(server?: Parameters<typeof syncMainCSSFile>[0]): Promise<void> {
     if (options.theme || options.config) return; // an explicit theme/config option wins over the file
@@ -350,28 +249,22 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
       mainCSSFilePath = findMainCSSFile(root, includeDirs, options.cssFile);
     },
 
-    // The no-flash theme script, first in <head>, so the saved light/dark choice is on <html>
-    // before anything paints (themeScript.ts). Only when a button can switch the theme: with
-    // 'media' the CSS follows the system by itself. Read at request time, so a darkMode changed in
-    // kbach.config.js while the dev server runs is followed.
+    // The no-flash theme script, first in <head>. Only when the theme can be switched: with 'media'
+    // the CSS follows the system. Read per request, so a changed darkMode is followed.
     transformIndexHtml() {
       if (options.themeScript === false || theme.darkMode === 'media') return;
       return [{ tag: 'script', children: themeScript({ darkMode: theme.darkMode, defaultMode: options.themeScript?.defaultMode }), injectTo: 'head-prepend' }];
     },
 
     buildStart() {
-      // Index project stylesheets BEFORE scanning JS/TSX — the unknown-
-      // utility check needs the full picture of what's already styled
-      // elsewhere, not a partial one.
+      // Project stylesheets first: the unknown-class check needs to know what they style.
       engine.scanProjectCssSelectorsOnce();
       engine.initialScan();
       engine.processSafelist();
       writeKbachToFile(mainCSSFile(), engine.generateCSS(), readSourceFile, writeFileEnsuringDir);
     },
 
-    // handleHotUpdate covers edits; add/unlink (create/delete) land on the
-    // raw watcher instead — Vite's handleHotUpdate hook only fires for
-    // type === "update".
+    // Created and deleted files come from the watcher: handleHotUpdate only fires for edits.
     configureServer(server) {
       const onAddOrUnlink = (file: string, isUnlink: boolean) => {
         if (file.includes('node_modules')) return;
@@ -396,9 +289,7 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
       server.watcher.on('unlink', (file) => onAddOrUnlink(file, true));
     },
 
-    // Variant groups (`hover:(a b)`) expanded in your source files' strings, so the flat classes
-    // reach the page: a browser splits a class attribute on spaces, and a group can never match a
-    // selector as written (groups.ts; the engine's groups.rs does the expanding)
+    // Variant groups in source files' strings become the flat classes (groups.ts).
     transform(code, id) {
       const file = id.split('?')[0]!;
       if (file.includes('node_modules') || !/\.(?:[cm]?[jt]sx?)$/.test(file)) return null;
@@ -409,10 +300,8 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
 
     async handleHotUpdate({ file, server }) {
       if (file.includes('node_modules')) return;
-      // kbach.config.js changed: rebuild the theme and the whole kbach.css
-      // now, instead of after a dev-server restart. Vite's own update for
-      // the file (an app that imports it for applyKbachConfig) continues
-      // as normal.
+      // kbach.config.js changed: rebuild the theme and kbach.css now. Vite's own update for the
+      // file goes on as usual.
       if (isConfigFile(root, file)) {
         await reloadConfig(server);
         return;

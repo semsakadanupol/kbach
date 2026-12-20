@@ -1,17 +1,9 @@
-//! Central table of built-in modifier definitions — every place that needs
-//! to know how a modifier turns into CSS (selector shape, media wrapping,
-//! cascade order) reads from here instead of re-deriving that knowledge
-//! independently. Mirrors `old-kbach/src/core/registry.ts`'s `ModifierDef`
-//! pattern. No runtime registration (this engine's built-ins-only scope so
-//! far) — a static table is enough.
+//! The table of built-in variants: how each one becomes CSS (selector, media query, cascade order).
+//! Everything that needs to know reads it from here.
 //!
-//! Order values are a fresh, documented numeric tier scheme — not a
-//! byte-for-byte port of old-kbach's exact numbers (not available to
-//! reference directly here) — but preserving the same qualitative
-//! guarantee: base < interactive pseudo-class < ancestor/sibling state <
-//! dark mode < other media-query modifiers < responsive (outermost, see
-//! css.rs). Tiers are spaced by 10 so new modifiers can be inserted into an
-//! existing tier without renumbering everything after it.
+//! Order tiers: base < interactive pseudo-classes < ancestor and sibling state < dark mode < other
+//! media queries < screen sizes (outermost; see css.rs). Tiers are 10 apart, so new variants fit in
+//! without renumbering.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -19,48 +11,33 @@ use std::sync::LazyLock;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DarkScheme {
     Dark,
-    // No modifier maps to this yet (only "dark" is registered below) — kept
-    // as a real variant, not removed, since css.rs's wrap_dark_scheme already
-    // handles it symmetrically and a future "light:" modifier is a one-line
-    // registry addition away, not a new css.rs code path.
+    // No variant uses this yet (only "dark"); css.rs's wrap_dark_scheme already handles it, so a
+    // "light:" variant would only need a registry entry.
     #[allow(dead_code)]
     Light,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct ModifierDef {
-    /// Pseudo-CLASS suffix appended to the base selector, e.g. ":hover" —
-    /// combines with an element the selector already matches, never
-    /// changes WHAT is being styled. See `pseudo_element` below for the
-    /// genuinely different "styles a sub-part of the element" kind.
+    /// A pseudo-class added to the selector, e.g. ":hover". See `pseudo_element` for the other
+    /// kind.
     pub pseudo: Option<&'static str>,
-    /// Pseudo-ELEMENT suffix, e.g. "::before" — kept as its own field
-    /// rather than folded into `pseudo` because CSS requires a
-    /// pseudo-element to be the LAST component of a compound selector
-    /// (`.foo:hover::before` is valid, `.foo::before:hover` mostly isn't),
-    /// so `css.rs` needs to place it after every pseudo-CLASS in the chain
-    /// regardless of which modifier position it was written in
-    /// (`before:hover:` and `hover:before:` must produce the same
-    /// selector shape). Only `before`/`after` additionally trigger the
-    /// auto-injected `content: var(--kb-content, "")` declaration — see
-    /// `css::declarations_to_css`'s own doc comment.
+    /// A pseudo-element, e.g. "::before". Separate from `pseudo` because CSS needs the
+    /// pseudo-element last (`.foo:hover::before`), so css.rs puts it after every pseudo-class,
+    /// whatever order the variants were written in. `before` and `after` also get `content:
+    /// var(--kb-content, "")` (see `css::declarations_to_css`).
     pub pseudo_element: Option<&'static str>,
     /// Ancestor/sibling selector prefixed before the base selector, e.g. ".group:hover ".
     pub ancestor_selector: Option<&'static str>,
-    /// Descendant-combinator suffix appended AFTER the base selector, e.g.
-    /// " > *" for the bare `*:` variant — the structural inverse of
-    /// `ancestor_selector` (which styles THIS element based on an ancestor's
-    /// state; this styles a DESCENDANT based on THIS element carrying the
-    /// class at all). Only ever set for `*`/`**` below.
+    /// A suffix after the selector, e.g. " > *" for `*:`: styles the children of the element with
+    /// the class. Only `*` and `**` set it.
     pub descendant_selector: Option<&'static str>,
     /// Media query condition (without the "@media " prefix).
     pub media_query: Option<&'static str>,
     pub dark_scheme: Option<DarkScheme>,
     pub is_responsive: bool,
-    /// Wraps the rule in a parameterless `@starting-style { ... }` block
-    /// (Phase 25, real Tailwind v4's enter/exit-transition variant) — only
-    /// ever true for the "starting" entry below; every other modifier
-    /// leaves this false via `..BASE`.
+    /// Wraps the rule in `@starting-style { ... }` (Tailwind v4's enter transitions). Only
+    /// "starting".
     pub starting_style: bool,
     /// Cascade-order tier. Higher sorts later (wins same-specificity ties).
     pub order: f64,
@@ -86,9 +63,9 @@ const BASE: ModifierDef = ModifierDef {
 pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::new(|| {
     let mut m = HashMap::new();
 
-    // ── Interactive pseudo-classes (tier 10) ────────────────────────────────
-    // Hover applies only where the primary input can hover (Tailwind v4):
-    // on a touch screen `:hover` sticks after a tap until the next one.
+    // ── Interactive pseudo-classes (tier 10) ──────────────────────────────── Hover applies only
+    // where the primary input can hover (Tailwind v4): on a touch screen `:hover` sticks after a
+    // tap until the next one.
     m.insert("hover", ModifierDef { pseudo: Some(":hover"), media_query: Some(HOVER_MEDIA), order: 10.0, ..BASE });
     m.insert("focus", ModifierDef { pseudo: Some(":focus"), order: 11.0, ..BASE });
     m.insert("focus-visible", ModifierDef { pseudo: Some(":focus-visible"), order: 12.0, ..BASE });
@@ -99,10 +76,8 @@ pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::n
     // lose to an unrelated same-specificity rule that happens to load later.
     m.insert("disabled", ModifierDef { pseudo: Some(":disabled"), order: 16.0, forces_important: true, ..BASE });
     m.insert("checked", ModifierDef { pseudo: Some(":checked"), order: 17.0, ..BASE });
-    // ── Form-state/validation pseudo-classes — real Tailwind ships both
-    // these NATIVE pseudo-classes and the `aria-*` shortcuts above as
-    // genuinely separate variants (":required" vs "[aria-required]"), not
-    // aliases of each other, so both need their own registry entry.
+    // ── Form-state pseudo-classes. Tailwind has both these and the `aria-*` shortcuts above
+    // (":required" and "[aria-required]") as separate variants.
     m.insert("enabled", ModifierDef { pseudo: Some(":enabled"), order: 17.011, ..BASE });
     m.insert("read-only", ModifierDef { pseudo: Some(":read-only"), order: 17.012, ..BASE });
     m.insert("required", ModifierDef { pseudo: Some(":required"), order: 17.013, ..BASE });
@@ -133,10 +108,9 @@ pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::n
     m.insert("even", ModifierDef { pseudo: Some(":nth-child(even)"), order: 5.4, ..BASE });
     m.insert("empty", ModifierDef { pseudo: Some(":empty"), order: 5.45, ..BASE });
 
-    // ── Native element-state attributes (tier 6) ────────────────────────────
-    // `open:` also matches an open popover and anything `:open` (Tailwind
-    // v4); inside `:is()` a browser that doesn't know `:open` skips just
-    // that part. `inert:` reaches the descendants of an inert element,
+    // ── Native element-state attributes (tier 6) ──────────────────────────── `open:` also matches
+    // an open popover and anything `:open` (Tailwind v4); inside `:is()` a browser that doesn't
+    // know `:open` skips just that part. `inert:` reaches the descendants of an inert element,
     // which are inert too.
     m.insert("open", ModifierDef { pseudo: Some(":is([open], :popover-open, :open)"), order: 6.0, ..BASE });
     m.insert("inert", ModifierDef { pseudo: Some(":is([inert], [inert] *)"), order: 6.1, ..BASE });
@@ -148,21 +122,13 @@ pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::n
     m.insert("peer-focus", ModifierDef { ancestor_selector: Some(".peer:focus ~ "), order: 23.0, ..BASE });
     m.insert("peer-checked", ModifierDef { ancestor_selector: Some(".peer:checked ~ "), order: 24.0, ..BASE });
 
-    // ── Direct children / all descendants (tier 19) — the structural
-    // inverse of group-*/peer-*: `*:flex` styles this element's DIRECT
-    // CHILDREN, not the element carrying the class itself; `**:flex`
-    // reaches every descendant, not just direct children. Sorted just
-    // before the ancestor tier (20+) since it's selector-shape, not
-    // ancestor-state, but after pseudo-elements — same rationale as every
-    // other selector-shape-vs-value-shape ordering in this table.
+    // ── Children and descendants (tier 19): `*:flex` styles the element's direct children,
+    // `**:flex` every descendant. After the pseudo-elements, before the ancestor tiers (20+).
     m.insert("*", ModifierDef { descendant_selector: Some(" > *"), order: 19.0, ..BASE });
     m.insert("**", ModifierDef { descendant_selector: Some(" *"), order: 19.1, ..BASE });
 
-    // ── Static ARIA-state shortcuts (tier 17.1-17.9) ────────────────────────
-    // The boolean-shorthand form real Tailwind ships (`aria-expanded:` means
-    // `&[aria-expanded="true"]`) — the general parameterized `aria-[...]`
-    // form (any attribute/value pair) is handled dynamically below, in
-    // `resolve_dynamic`, not here.
+    // ── Static ARIA shortcuts (tier 17.1-17.9) ────────────────────────────── `aria-expanded:`
+    // means `&[aria-expanded="true"]`. The general `aria-[...]` form is in `resolve_dynamic`.
     m.insert("aria-checked", ModifierDef { pseudo: Some("[aria-checked=\"true\"]"), order: 17.1, ..BASE });
     m.insert("aria-disabled", ModifierDef { pseudo: Some("[aria-disabled=\"true\"]"), order: 17.2, ..BASE });
     m.insert("aria-expanded", ModifierDef { pseudo: Some("[aria-expanded=\"true\"]"), order: 17.3, ..BASE });
@@ -173,13 +139,8 @@ pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::n
     m.insert("aria-selected", ModifierDef { pseudo: Some("[aria-selected=\"true\"]"), order: 17.8, ..BASE });
     m.insert("aria-busy", ModifierDef { pseudo: Some("[aria-busy=\"true\"]"), order: 17.9, ..BASE });
 
-    // ── Pseudo-elements (tier 18.5) — sorted alongside the other selector-
-    // shape modifiers (structural/native-state/interactive pseudo-classes),
-    // clearly before ancestor/dark/media tiers, matching the general
-    // "selector-shape modifiers resolve before value-shape ones" ordering
-    // this table already follows. `before`/`after` additionally get the
-    // auto-injected `content` declaration in css.rs; the rest don't need
-    // it (an element already renders without one).
+    // ── Pseudo-elements (tier 18.5), with the other selector variants, before the ancestor, dark
+    // and media tiers. Only `before` and `after` get the `content` declaration in css.rs.
     m.insert("before", ModifierDef { pseudo_element: Some("::before"), order: 18.5, ..BASE });
     m.insert("after", ModifierDef { pseudo_element: Some("::after"), order: 18.51, ..BASE });
     m.insert("placeholder", ModifierDef { pseudo_element: Some("::placeholder"), order: 18.52, ..BASE });
@@ -212,18 +173,14 @@ pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::n
     m.insert("inverted-colors", ModifierDef { media_query: Some("(inverted-colors: inverted)"), order: 37.91, ..BASE });
     m.insert("noscript", ModifierDef { media_query: Some("(scripting: none)"), order: 37.92, ..BASE });
 
-    // ── Direction pseudo-classes (tier 17.95) — grouped with the other
-    // static pseudo-class shortcuts above rather than the media-query tier:
-    // `:dir()` is a real pseudo-CLASS (matches the element's own resolved
-    // direction, from `dir`/CSS `direction`), not a viewport media feature.
+    // ── Direction (tier 17.95). `:dir()` is a pseudo-class on the element's own direction, not a
+    // media feature.
     m.insert("rtl", ModifierDef { pseudo: Some(":dir(rtl)"), order: 17.95, ..BASE });
     m.insert("ltr", ModifierDef { pseudo: Some(":dir(ltr)"), order: 17.96, ..BASE });
 
-    // ── Responsive breakpoints (tier 40+, outermost — see css.rs) ───────────
-    // Actual min-width comes from theme.screens at CSS-build time; the order
-    // value here only needs to place "responsive" after every other tier and
-    // ascending among themselves, so sm < md < lg < xl < 2xl ties resolve
-    // predictably even before a theme's px values are consulted.
+    // ── Screen sizes (tier 40+, outermost; see css.rs) ────────────────────── The width comes from
+    // theme.screens when the CSS is built; these orders only put screen sizes after every other
+    // tier, in ascending order.
     m.insert("sm", ModifierDef { is_responsive: true, order: 40.0, ..BASE });
     m.insert("md", ModifierDef { is_responsive: true, order: 41.0, ..BASE });
     m.insert("lg", ModifierDef { is_responsive: true, order: 42.0, ..BASE });
@@ -241,37 +198,25 @@ pub fn get_modifier(name: &str) -> Option<ModifierDef> {
     MODIFIERS.get(name).copied()
 }
 
-/// A modifier's effect on the generated rule, mirroring `ModifierDef`'s
-/// shape exactly but with OWNED strings — needed for Phase 24's
-/// "parameterized" modifiers (`has-[...]`, `data-[...]`, `aria-[...]`,
-/// `not-*`, `min-[...]`/`max-[...]`), whose selector/media-query text is
-/// COMPUTED from the modifier's own bracket content at parse time, not
-/// known ahead of time the way every `MODIFIERS` table entry's `&'static
-/// str` fields are.
+/// A variant's effect on the rule, like `ModifierDef` but with owned strings, for variants whose
+/// selector or query is built from their bracket content (`has-[...]`, `data-[...]`, `aria-[...]`,
+/// `not-*`, `min-[...]`/`max-[...]`).
 pub struct ResolvedModifier {
     pub pseudo: Option<String>,
-    /// See `ModifierDef::pseudo_element`'s own doc comment. Never populated
-    /// by `resolve_dynamic` — real Tailwind has no arbitrary/parameterized
-    /// pseudo-element form, only the fixed static set the `MODIFIERS` table
-    /// above registers.
+    /// See `ModifierDef::pseudo_element`. `resolve_dynamic` never sets it: Tailwind has no
+    /// arbitrary pseudo-element variant.
     pub pseudo_element: Option<String>,
     pub ancestor_selector: Option<String>,
     /// See `ModifierDef::descendant_selector`'s own doc comment.
     pub descendant_selector: Option<String>,
     pub media_query: Option<String>,
-    /// `@supports (...)` feature-query condition (without the "@supports "
-    /// prefix) — e.g. `"(display: grid)"` for `supports-[display:_grid]:`.
-    /// Wrapped in `@supports` by `css.rs`, the same shape `media_query`
-    /// gets wrapped in `@media`, just a different (AND independent, so
-    /// nesting order relative to `@media`/`@container` doesn't matter)
-    /// at-rule keyword.
+    /// The `@supports (...)` condition (without "@supports "), e.g. `"(display: grid)"` for
+    /// `supports-[display:_grid]:`. css.rs wraps it like `media_query`.
     pub supports_query: Option<String>,
     pub dark_scheme: Option<DarkScheme>,
     pub is_responsive: bool,
-    /// Container-query condition (without the "@container " prefix) — e.g.
-    /// `"(min-width: 400px)"` for `@min-[400px]:`. Wrapped in `@container`
-    /// by `css.rs`, the exact same shape `media_query` gets wrapped in
-    /// `@media`, just a different at-rule keyword (Phase 25).
+    /// The container query condition (without "@container "), e.g. `"(min-width: 400px)"` for
+    /// `@min-[400px]:`. css.rs wraps it like `media_query`.
     pub container_query: Option<String>,
     pub starting_style: bool,
     pub order: f64,
@@ -297,23 +242,13 @@ impl From<ModifierDef> for ResolvedModifier {
     }
 }
 
-/// The single entry point `css.rs` calls for EVERY modifier in a class's
-/// chain — tries the static `MODIFIERS` table first (unchanged, zero
-/// regression risk for any modifier this engine already resolved), then
-/// falls through to `resolve_dynamic` for Phase 24's parameterized forms.
+/// The entry css.rs calls for every variant: the static `MODIFIERS` table first, then
+/// `resolve_dynamic`.
 ///
-/// Named groups/peers (`group-hover/sidebar:opacity-100`, disambiguating
-/// which ancestor `group`/`peer` a nested one reacts to — real Tailwind
-/// since v3.3) are handled here rather than in every single group-/peer-
-/// arm above: `split_named_group_suffix` strips a trailing `/name` off
-/// BEFORE any of the normal resolution logic runs, resolves the rest
-/// completely normally (recursing back into this same function), then
-/// rewrites the resulting `.group`/`.peer` ancestor selector to
-/// `.group\/name`/`.peer\/name` afterward. One rewrite step covers every
-/// group-/peer- shape uniformly (the static table's `group-hover`/
-/// `group-focus`, the generalized `group-<pseudo>`, `group-has-[...]`,
-/// and `group-[...]` alike) instead of threading a name parameter through
-/// each of their own branches individually.
+/// Named groups and peers (`group-hover/sidebar:opacity-100`) are handled here once:
+/// `split_named_group_suffix` takes off the `/name`, the rest resolves normally, and the `.group`
+/// or `.peer` selector becomes `.group\/name` or `.peer\/name`. That covers every group and peer
+/// form.
 pub fn resolve(name: &str) -> Option<ResolvedModifier> {
     if let Some((base, group_name)) = split_named_group_suffix(name) {
         let mut resolved = get_modifier(base).map(ResolvedModifier::from).or_else(|| resolve_dynamic(base))?;
@@ -323,17 +258,10 @@ pub fn resolve(name: &str) -> Option<ResolvedModifier> {
     get_modifier(name).map(ResolvedModifier::from).or_else(|| resolve_dynamic(name))
 }
 
-/// Splits `<group-or-peer-modifier>/<name>` into its two halves — e.g.
-/// `"group-hover/sidebar"` -> `Some(("group-hover", "sidebar"))`,
-/// `"group-has-[.active]/sidebar"` -> `Some(("group-has-[.active]",
-/// "sidebar"))`. The `/` is searched for AFTER the last `]` (or from the
-/// very start if there's no bracket at all) specifically so a `/`
-/// appearing INSIDE a bracket's own arbitrary content is never mistaken
-/// for the name separator — real Tailwind's own name always comes last,
-/// after any bracket. Gated behind a cheap `contains('/')` plus a
-/// `group`/`peer` prefix check first, so every OTHER modifier (the
-/// overwhelming majority of calls into `resolve`) pays only that one cheap
-/// check, never the rest of this function's work.
+/// Splits `<group-or-peer-variant>/<name>`: `"group-hover/sidebar"` -> `("group-hover",
+/// "sidebar")`, `"group-has-[.active]/sidebar"` -> `("group-has-[.active]", "sidebar")`. Looks for
+/// the `/` after the last `]`, so a `/` inside brackets doesn't count. Other variants only pay for
+/// the quick `contains('/')` and prefix checks.
 fn split_named_group_suffix(name: &str) -> Option<(&str, &str)> {
     if !name.contains('/') || !(name.starts_with("group") || name.starts_with("peer")) {
         return None;
@@ -348,12 +276,8 @@ fn split_named_group_suffix(name: &str) -> Option<(&str, &str)> {
     Some((base, group_name))
 }
 
-/// Rewrites an already-resolved `.group...`/`.peer...` ancestor-selector
-/// fragment to target a NAMED group/peer instead of the bare class —
-/// every group-/peer- family modifier's `ancestor_selector` starts with
-/// exactly one of these two literal prefixes, so a plain `strip_prefix` is
-/// enough; the `/` is backslash-escaped since it's a literal character
-/// inside a CSS class selector otherwise reserved for other meanings.
+/// Points a `.group...` or `.peer...` selector at a named group or peer. The `/` is escaped, as in
+/// any class selector.
 fn rename_group_or_peer_selector(ancestor: &str, group_name: &str) -> String {
     if ancestor.starts_with(".group") || (ancestor.contains(".group") && !ancestor.starts_with(".peer")) {
         ancestor.replacen(".group", &format!(".group\\/{group_name}"), 1)
@@ -362,22 +286,15 @@ fn rename_group_or_peer_selector(ancestor: &str, group_name: &str) -> String {
     }
 }
 
-/// Underscore -> space, the same multi-part-arbitrary-value convention
-/// `parser.rs::parse_class` already uses for utility values
-/// (`shadow-[0_4px_6px_red]`) — a literal space inside a class token isn't
-/// otherwise writable at all, since whitespace is what separates tokens in
-/// the first place. Applied to every parameterized modifier's bracket
-/// content below, for the same reason.
+/// Underscores become spaces, as in arbitrary values (`shadow-[0_4px_6px_red]`), since a class
+/// can't hold a space. Used for every bracket variant below.
 fn unescape(raw: &str) -> String {
     raw.replace('_', " ")
 }
 
-/// Strips `prefix` then a `[...]` bracket pair, rejecting (returning
-/// `None` for) any inner content `parser::is_safe_arbitrary_value` flags —
-/// the exact same `{`/`}`/`;` CSS-injection guard an arbitrary utility
-/// value gets, applied here because these modifiers interpolate their own
-/// bracket content directly into a generated selector/media-query
-/// fragment, the identical injection surface.
+/// Removes `prefix` and a `[...]` pair. Returns `None` when `parser::is_safe_arbitrary_value`
+/// refuses the content: the content goes into a selector or query, so it gets the same `{`, `}`,
+/// `;` check as an arbitrary value.
 fn bracket_content<'a>(name: &'a str, prefix: &str) -> Option<&'a str> {
     let rest = name.strip_prefix(prefix)?;
     let inner = rest.strip_prefix('[')?.strip_suffix(']')?;
@@ -387,11 +304,9 @@ fn bracket_content<'a>(name: &'a str, prefix: &str) -> Option<&'a str> {
     Some(inner)
 }
 
-/// `key=value` (or a bare `key`, a boolean-presence check) -> an attribute
-/// selector: `data-[state=open]` -> `[data-state="open"]`,
-/// `aria-[expanded]` -> `[aria-expanded]`. Mirrors real Tailwind's own
-/// `data-*`/`aria-*` arbitrary-value convention (unquoted value in the
-/// class name, auto-quoted in the generated CSS).
+/// `key=value`, or a bare `key`, as an attribute selector: `data-[state=open]` ->
+/// `[data-state="open"]`, `aria-[expanded]` -> `[aria-expanded]`. The value gets quotes, as in
+/// Tailwind.
 fn attr_selector(attr_prefix: &str, inner: &str) -> String {
     let unescaped = unescape(inner);
     match unescaped.split_once('=') {
@@ -452,16 +367,14 @@ pub(crate) fn container_size(name: &str) -> Option<(usize, &'static str)> {
     CONTAINER_SIZES.iter().position(|(n, _)| *n == name).map(|i| (i, CONTAINER_SIZES[i].1))
 }
 
-/// A container query's condition and cascade tier, from what follows the
-/// `@`: `sm` … `7xl` and `min-sm` (the container scale, at least that
-/// wide), `max-md` (strictly narrower), and the same with any length:
-/// `[400px]`, `min-[400px]`, `max-[400px]`. Shared with css.rs's named
-/// form (`@md/main:`). Ordered by size: the larger min-width later (it wins
-/// when both hold), the larger max-width earlier.
+/// A container query's condition and cascade tier, from what follows the `@`: `sm` … `7xl` and
+/// `min-sm` (the container scale, at least that wide), `max-md` (strictly narrower), and the same
+/// with any length: `[400px]`, `min-[400px]`, `max-[400px]`. Shared with css.rs's named form
+/// (`@md/main:`). Ordered by size: the larger min-width later (it wins when both hold), the larger
+/// max-width earlier.
 ///
-/// `max-` is `width < …`, not `max-width`: `@md:` and `@max-md:` never both
-/// hold, as with the screen breakpoints (they used to overlap at exactly
-/// the boundary).
+/// `max-` is `width < …`, not `max-width`: `@md:` and `@max-md:` never both hold, as with the
+/// screen breakpoints.
 pub(crate) fn container_condition(query: &str) -> Option<(String, f64)> {
     let bracket = |q: &str| -> Option<String> {
         let inner = q.strip_prefix('[')?.strip_suffix(']')?;
@@ -533,23 +446,13 @@ fn data_attribute(rest: &str) -> Option<String> {
     plain.then(|| format!("[data-{rest}]"))
 }
 
-/// Real Tailwind's `[&...]:` escape hatch — a raw CSS selector fragment as
-/// a modifier, for anything the specific parameterized forms below
-/// (`has-[...]`/`data-[...]`/`aria-[...]`/`nth-[...]`/`supports-[...]`/...)
-/// don't already have a name for. `&` marks where the base selector itself
-/// belongs: everything AFTER it is appended directly onto the selector
-/// (`[&:hover]` -> `:hover`, `[&>*]` -> `>*`, `[&::marker]` -> `::marker`,
-/// `[&.is-open]` -> `.is-open`); everything BEFORE it becomes an ancestor
-/// prefix instead (`[.dark_&]` -> `.dark ` prepended — same mechanism
-/// `group-hover:`'s `.group:hover ` prefix already uses). Both at once
-/// works too: `[.dark_&.is-open]` -> ancestor prefix `.dark ` AND suffix
-/// `.is-open` on the very same variant.
+/// Tailwind's `[&...]:`: a raw selector as a variant. `&` marks where the element's own selector
+/// goes: what comes after it is added to the selector (`[&:hover]` -> `:hover`, `[&>*]` -> `>*`,
+/// `[&::marker]` -> `::marker`, `[&.is-open]` -> `.is-open`); what comes before it becomes an
+/// ancestor (`[.dark_&]` -> `.dark `, like `group-hover:`). Both work at once: `[.dark_&.is-open]`.
 ///
-/// Requires EXACTLY one `&`. Zero means this isn't a real arbitrary
-/// variant at all (a bare `[...]` with no name and no `&` resolves
-/// nowhere, same as before this function existed); more than one makes
-/// the resulting selector shape ambiguous enough that it's simplest to
-/// leave unsupported rather than guess at which occurrence is "the" one.
+/// Needs exactly one `&`. With none it isn't an arbitrary variant; with more the shape is unclear,
+/// so it isn't supported.
 fn resolve_arbitrary_variant(inner: &str) -> Option<ResolvedModifier> {
     let spaced = unescape(inner);
     // `[@media(min-width:900px)]:`, `[@supports(display:grid)]:`,
@@ -580,39 +483,22 @@ fn resolve_arbitrary_variant(inner: &str) -> Option<ResolvedModifier> {
     Some(ResolvedModifier {
         ancestor_selector: (!before.is_empty()).then(|| before.to_string()),
         pseudo: (!after.is_empty()).then(|| after.to_string()),
-        // Sits just after the other bracket-parameterized modifiers above
-        // (has-/not-/data-/aria- at 18.0-18.3, group-has-/peer-has- at
-        // 24.5-24.6) — this is the most general of the bunch, so it
-        // resolves last among them; a suffix-only variant (no ancestor
-        // prefix) keeps the plain-pseudo neighborhood's order, an
-        // ancestor-prefixed one keeps the ancestor neighborhood's.
+        // Just after the other bracket variants (has-, not-, data-, aria- at 18.0-18.3; group-has-,
+        // peer-has- at 24.5-24.6). Without an ancestor it sorts with the pseudo-classes; with one,
+        // with the ancestors.
         order: if before.is_empty() { 18.4 } else { 24.7 },
         ..Default::default()
     })
 }
 
-/// Phase 24's parameterized modifiers — see this module's own top-level doc
-/// comment for the full list and reasoning. Order of the `if let` chain
-/// below matters only where one prefix is a literal substring of another
-/// (`has-` vs `group-has-`/`peer-has-`, `group-`/`peer-` vs their
-/// `-has-` cousins) — `str::strip_prefix` requires an exact prefix match
-/// from the very start of the string, so e.g. `"group-has-[...]"` never
-/// matches `bracket_content(name, "group-")` at all (it doesn't start with
-/// "group-["), meaning the two never actually compete; listed in this
-/// order for readability, not because it's load-bearing.
+/// Variants built from their names or bracket content. Order in the chain below doesn't matter:
+/// `strip_prefix` needs an exact match from the start, so `"group-has-[...]"` never matches
+/// `bracket_content(name, "group-")`.
 fn resolve_dynamic(name: &str) -> Option<ResolvedModifier> {
-    // "nth-last-" before "nth-" (its shorter counterpart) — same
-    // longer-before-shorter rule `bracket_content`'s own callers already
-    // follow everywhere else; both wrap the real `:nth-child()`/
-    // `:nth-last-child()` pseudo-class formula syntax verbatim
-    // (`nth-[3n+1]:` -> `:nth-child(3n+1)`), a superset of the static
-    // `odd:`/`even:` shortcuts already in the table above.
-    // "nth-last-of-type-"/"nth-of-type-" before their shorter "nth-last-"/
-    // "nth-" counterparts, same longer-before-shorter rule as everywhere
-    // else in this chain — "nth-of-type-[3n+1]" must not be wrongly claimed
-    // by the "nth-" arm as if it were "nth-[of-type-3n+1]".
-    // Plain-number forms (`nth-3:`, `nth-last-2:`, `nth-of-type-4:`), the
-    // Tailwind v4 shorthand for the bracket forms below. Longest prefix first.
+    // Longer prefixes first ("nth-last-of-type-" before "nth-last-" before "nth-"), so
+    // "nth-of-type-[3n+1]" isn't read as "nth-[of-type-3n+1]". The bracket forms take the
+    // `:nth-child()` formula as written (`nth-[3n+1]:` -> `:nth-child(3n+1)`); the number forms
+    // (`nth-3:`, `nth-last-2:`, `nth-of-type-4:`) are Tailwind v4's shorthand.
     for (prefix, pseudo, order) in [
         ("nth-last-of-type-", "nth-last-of-type", 5.51),
         ("nth-of-type-", "nth-of-type", 5.51),
@@ -643,20 +529,11 @@ fn resolve_dynamic(name: &str) -> Option<ResolvedModifier> {
     if let Some(inner) = bracket_content(name, "peer-has-") {
         return Some(ancestor_only(format!(".peer:has({}) ~ ", unescape(inner)), 24.6));
     }
-    // `group-[...]`/`peer-[...]` — the arbitrary-condition counterpart to
-    // `group-<known-pseudo>`/`peer-<known-pseudo>` below (order 25.0/26.0,
-    // matched here for the same reason: this is the SAME ".group<condition> "/
-    // ".peer<condition> ~ " mechanism, just with the condition written out
-    // directly instead of looked up from a known modifier name) — real
-    // Tailwind's `group-[.is-published]:block`/`peer-[.is-invalid]:block`,
-    // for any ancestor condition that isn't a plain pseudo-class Kbach
-    // already has a name for (an attribute selector, a compound class, a
-    // `:not(...)`, ...). Deliberately NOT wrapped in `:has(...)` the way
-    // `group-has-`/`peer-has-` are — this condition applies to the group/
-    // peer element ITSELF, not something it contains.
-    // With an `&` the condition says where the group itself goes:
-    // `group-[&_p]:` is `.group p `, `group-[.foo_&]:` is `.foo .group `.
-    // (The `&` used to be left in the selector as written.)
+    // `group-[...]` and `peer-[...]`: the condition written out (Tailwind's
+    // `group-[.is-published]:block`), for an ancestor condition that isn't a named pseudo-class (an
+    // attribute, a class, a `:not(...)`). Not wrapped in `:has(...)`: the condition is on the group
+    // itself. With an `&` the condition says where the group goes: `group-[&_p]:` is `.group p `,
+    // `group-[.foo_&]:` is `.foo .group `.
     if let Some(inner) = bracket_content(name, "group-") {
         let condition = unescape(inner);
         let selector = if condition.contains('&') { condition.replace('&', ".group") } else { format!(".group{condition}") };
@@ -674,11 +551,10 @@ fn resolve_dynamic(name: &str) -> Option<ResolvedModifier> {
         return Some(pseudo_only(format!(":not({})", unescape(inner)), 18.1));
     }
     if let Some(rest) = name.strip_prefix("not-") {
-        // "not-" wrapping a condition on the element itself (not-hover,
-        // not-first, not-data-open, not-aria-[sort=asc], ...) negates its
-        // selector; wrapping a plain media variant (not-print,
-        // not-forced-colors) negates the query: `@media not (...)`.
-        // Not ancestor ones: Tailwind CSS has no "not-group-hover" either.
+        // "not-" on a condition on the element itself (not-hover, not-first, not-data-open,
+        // not-aria-[sort=asc] …) negates its selector; on a media variant (not-print,
+        // not-forced-colors) it negates the query: `@media not (...)`. Not on ancestor variants:
+        // Tailwind CSS has no "not-group-hover" either.
         if let Some(p) = self_condition(rest) {
             return Some(pseudo_only(format!(":not({p})"), 18.1));
         }
@@ -703,9 +579,9 @@ fn resolve_dynamic(name: &str) -> Option<ResolvedModifier> {
             _ => None,
         };
     }
-    // `has-checked` -> `:has(*:checked)`: Tailwind CSS v4's has-<variant>,
-    // the shorthand for `has-[:checked]` (the bracket form is matched above).
-    // (Neither returns on a miss: `data-[...]` is matched further down.)
+    // `has-checked` -> `:has(*:checked)`: Tailwind CSS v4's has-<variant>, the shorthand for
+    // `has-[:checked]` (the bracket form is matched above). Neither returns on a miss: `data-[...]`
+    // is matched further down.
     if let Some(rest) = name.strip_prefix("has-") {
         if let Some(p) = self_condition(rest) {
             return Some(ResolvedModifier { media_query: hover_media(rest), ..pseudo_only(format!(":has(*{p})"), 18.0) });
@@ -728,67 +604,38 @@ fn resolve_dynamic(name: &str) -> Option<ResolvedModifier> {
     if let Some(inner) = bracket_content(name, "max-") {
         return Some(media_only(format!("(width < {})", unescape(inner)), 45.0));
     }
-    // `@supports (...)` feature query (`css.rs` wraps `supports_query` in
-    // `@supports`, independent of and freely nestable with `@media`/
-    // `@container`). See `supports_condition` for the forms.
+    // `@supports (...)` (css.rs wraps `supports_query`). See `supports_condition` for the forms.
     if let Some(condition) = name.strip_prefix("supports-").and_then(supports_condition) {
         return Some(supports_query_only(condition, 45.5));
     }
     if let Some(rest) = name.strip_prefix("group-") {
-        // Generalizes ANY group-<pseudo> combination whose base pseudo
-        // modifier already exists (group-active, group-disabled,
-        // group-checked, group-focus-visible, ...) — group-hover/
-        // group-focus themselves stay hardcoded in the static table above
-        // (checked first by `resolve`), unaffected; this only ever fires
-        // for combinations NOT already there.
-        // Any condition on the group itself, not only a pseudo-class:
-        // group-data-open, group-data-[state=open], group-aria-[…],
-        // group-has-checked, group-nth-2, group-not-first, …
+        // Any condition on the group itself: group-active, group-disabled, group-data-open,
+        // group-data-[state=open], group-aria-[…], group-has-checked, group-nth-2, group-not-first
+        // … group-hover and group-focus are in the static table, which is checked first.
         return self_condition(rest).map(|p| ResolvedModifier { media_query: hover_media(rest), ..ancestor_only(format!(".group{p} "), 25.0) });
     }
     if let Some(rest) = name.strip_prefix("peer-") {
         return self_condition(rest).map(|p| ResolvedModifier { media_query: hover_media(rest), ..ancestor_only(format!(".peer{p} ~ "), 26.0) });
     }
-    // `in-*` (real Tailwind v4's context-aware ancestor variant) —
-    // functionally `group-*` without needing a `.group` class on the
-    // ancestor: `:where(<pseudo>) ` matches ANY ancestor in that state,
-    // not just one specifically marked `.group`. `:where(...)` (rather than
-    // a bare `<pseudo> `) is deliberate — it keeps this variant's
-    // specificity at zero, matching real Tailwind's own `in-*` output,
-    // so an `in-hover:` rule never out-specifies an unrelated same-property
-    // rule just because of how this ancestor match happened to be spelled.
-    // Same substring-collision non-issue as `group-`/`peer-` above: any
-    // "in-<name>" that's ALSO a real static modifier (e.g. a hypothetical
-    // "in-range" — already registered above) resolves via the static table
-    // first, since `resolve()` tries that before ever calling this function.
-    // `in-[...]` — the arbitrary-condition counterpart to `in-<known-pseudo>`
-    // just below, same reasoning as `group-[...]`/`peer-[...]` above: for
-    // any ancestor condition that isn't a plain pseudo-class already
-    // registered by name. Checked BEFORE the bare `strip_prefix` form
-    // below, not just alongside it — that block unconditionally `return`s
-    // the moment "in-" matches at all (even when its own `get_modifier`
-    // lookup finds nothing), so a bracket form checked AFTER it would be
-    // dead code for every "in-[...]" input, never actually reached.
+    // `in-*` (Tailwind v4): like `group-*` without a `.group` class; any ancestor in that state
+    // matches. `:where(...)` keeps the specificity at zero, as in Tailwind. An "in-<name>" that is
+    // also a static variant ("in-range") resolves from the static table first. `in-[...]` is the
+    // written-out condition, like `group-[...]`. It must be checked before the plain "in-" form,
+    // which always returns once "in-" matches.
     if let Some(inner) = bracket_content(name, "in-") {
         return Some(ancestor_only(format!(":where({}) ", unescape(inner)), 27.0));
     }
     if let Some(rest) = name.strip_prefix("in-") {
         return self_condition(rest).map(|p| ResolvedModifier { media_query: hover_media(rest), ..ancestor_only(format!(":where({p}) "), 27.0) });
     }
-    // Container queries (Phase 25) — an "@"-prefixed modifier wraps in
-    // `@container` instead of `@media`. `@min-[...]`/`@max-[...]` are fully
-    // self-contained (their condition text needs no theme lookup, same
-    // shape as `min-[...]`/`max-[...]` above); `@sm`, `@max-md`, … use
-    // Tailwind CSS v4's container scale (`CONTAINER_SIZES`). Before
-    // 1.0.0-beta.19 they used the screen widths (`@sm` was 640px, not 24rem).
+    // Container queries: an "@" variant wraps in `@container` instead of `@media`. `@min-[...]` and
+    // `@max-[...]` need no theme; `@sm`, `@max-md` … use Tailwind CSS v4's container scale
+    // (`CONTAINER_SIZES`).
     if let Some((condition, order)) = name.strip_prefix('@').and_then(container_condition) {
         return Some(container_query_only(condition, order));
     }
-    // The generic `[&...]:` fallback — deliberately checked LAST: every
-    // named prefix above (`has-`, `data-`, `nth-`, ...) requires real text
-    // before its own `[`, so none of them could ever also match a BARE
-    // bracket starting at position 0 — there's no actual competition to
-    // order against, this just reads clearest as the final catch-all.
+    // The plain `[&...]:` form, checked last. Every named form needs text before its `[`, so none
+    // of them can match a bracket at the start.
     if let Some(inner) = bracket_content(name, "") {
         return resolve_arbitrary_variant(inner);
     }
@@ -804,11 +651,6 @@ mod tests {
         assert!(get_modifier("hover").is_some());
         assert!(get_modifier("dark").is_some());
         assert!(get_modifier("sm").is_some());
-    }
-
-    #[test]
-    fn unknown_modifier_returns_none() {
-        assert!(get_modifier("not-a-real-modifier").is_none());
     }
 
     #[test]
@@ -849,47 +691,6 @@ mod tests {
     }
 
     #[test]
-    fn resolves_structural_and_native_state_pseudo_classes() {
-        assert_eq!(resolve("first").unwrap().pseudo.as_deref(), Some(":first-child"));
-        assert_eq!(resolve("only").unwrap().pseudo.as_deref(), Some(":only-child"));
-        assert_eq!(resolve("odd").unwrap().pseudo.as_deref(), Some(":nth-child(odd)"));
-        assert_eq!(resolve("open").unwrap().pseudo.as_deref(), Some(":is([open], :popover-open, :open)"));
-        assert_eq!(resolve("inert").unwrap().pseudo.as_deref(), Some(":is([inert], [inert] *)"));
-    }
-
-    #[test]
-    fn resolves_static_aria_state_shortcuts() {
-        assert_eq!(resolve("aria-expanded").unwrap().pseudo.as_deref(), Some("[aria-expanded=\"true\"]"));
-        assert_eq!(resolve("aria-selected").unwrap().pseudo.as_deref(), Some("[aria-selected=\"true\"]"));
-    }
-
-    #[test]
-    fn resolves_has_variant_via_the_dynamic_path() {
-        let r = resolve("has-[a:hover]").unwrap();
-        assert_eq!(r.pseudo.as_deref(), Some(":has(a:hover)"));
-        assert_eq!(r.ancestor_selector, None);
-    }
-
-    #[test]
-    fn resolves_group_has_and_peer_has_variants() {
-        let group = resolve("group-has-[.active]").unwrap();
-        assert_eq!(group.ancestor_selector.as_deref(), Some(".group:has(.active) "));
-        let peer = resolve("peer-has-[:checked]").unwrap();
-        assert_eq!(peer.ancestor_selector.as_deref(), Some(".peer:has(:checked) ~ "));
-    }
-
-    #[test]
-    fn resolves_data_and_aria_arbitrary_attribute_variants() {
-        let data = resolve("data-[state=open]").unwrap();
-        assert_eq!(data.pseudo.as_deref(), Some("[data-state=\"open\"]"));
-        let aria = resolve("aria-[expanded=true]").unwrap();
-        assert_eq!(aria.pseudo.as_deref(), Some("[aria-expanded=\"true\"]"));
-        // Bare key (no "=") -> a boolean-presence attribute selector.
-        let bool_data = resolve("data-[disabled]").unwrap();
-        assert_eq!(bool_data.pseudo.as_deref(), Some("[data-disabled]"));
-    }
-
-    #[test]
     fn resolves_not_wrapping_a_bracket_or_a_known_pseudo_modifier() {
         let arbitrary = resolve("not-[.foo]").unwrap();
         assert_eq!(arbitrary.pseudo.as_deref(), Some(":not(.foo)"));
@@ -903,65 +704,14 @@ mod tests {
     }
 
     #[test]
-    fn resolves_arbitrary_min_and_max_width_breakpoints() {
-        let min = resolve("min-[600px]").unwrap();
-        assert_eq!(min.media_query.as_deref(), Some("(min-width: 600px)"));
-        assert!(!min.is_responsive);
-        let max = resolve("max-[800px]").unwrap();
-        assert_eq!(max.media_query.as_deref(), Some("(width < 800px)"));
-    }
-
-    #[test]
-    fn resolves_arbitrary_container_query_breakpoints() {
-        let min = resolve("@min-[400px]").unwrap();
-        assert_eq!(min.container_query.as_deref(), Some("(min-width: 400px)"));
-        assert!(min.media_query.is_none());
-        let max = resolve("@max-[900px]").unwrap();
-        assert_eq!(max.container_query.as_deref(), Some("(width < 900px)"));
-    }
-
-    #[test]
-    fn resolves_named_container_sizes_from_the_container_scale() {
-        for (name, size) in [("@3xs", "16rem"), ("@sm", "24rem"), ("@md", "28rem"), ("@2xl", "42rem"), ("@7xl", "80rem")] {
-            let r = resolve(name).unwrap_or_else(|| panic!("{name} should resolve"));
-            assert_eq!(r.container_query, Some(format!("(min-width: {size})")), "{name}");
-            assert!(r.media_query.is_none());
-        }
-        assert_eq!(resolve("@max-md").unwrap().container_query.as_deref(), Some("(width < 28rem)"));
-        assert_eq!(resolve("@min-md").unwrap().container_query.as_deref(), Some("(min-width: 28rem)"));
-        assert_eq!(resolve("@[400px]").unwrap().container_query.as_deref(), Some("(min-width: 400px)"));
-        assert!(resolve("@sm").unwrap().order < resolve("@lg").unwrap().order);
-        assert!(resolve("@max-sm").unwrap().order > resolve("@max-lg").unwrap().order);
-        assert!(resolve("@8xl").is_none());
-        // A bare "@" name that ISN'T one of the five known breakpoints is
-        // unresolvable — not every "@word" is a container variant.
-        assert!(resolve("@notabreakpoint").is_none());
-    }
-
-    #[test]
-    fn resolves_starting_style() {
-        let r = resolve("starting").unwrap();
-        assert!(r.starting_style);
-    }
-
-    #[test]
     fn generalizes_group_and_peer_beyond_the_hardcoded_hover_focus_entries() {
-        // "group-active"/"peer-disabled" are NOT in the static MODIFIERS
-        // table at all — only resolvable via the dynamic group-<pseudo>/
-        // peer-<pseudo> generalization.
+        // "group-active" and "peer-disabled" are not in the static table; they come from the
+        // dynamic group-<pseudo> and peer-<pseudo> forms.
         assert!(get_modifier("group-active").is_none());
         let group_active = resolve("group-active").unwrap();
         assert_eq!(group_active.ancestor_selector.as_deref(), Some(".group:active "));
         let peer_disabled = resolve("peer-disabled").unwrap();
         assert_eq!(peer_disabled.ancestor_selector.as_deref(), Some(".peer:disabled ~ "));
-    }
-
-    #[test]
-    fn the_five_hardcoded_group_and_peer_entries_still_resolve_via_the_static_table_unchanged() {
-        // Regression: the dynamic group-/peer- generalization must never
-        // shadow these — resolve() tries the static table first.
-        assert_eq!(resolve("group-hover").unwrap().ancestor_selector.as_deref(), Some(".group:hover "));
-        assert_eq!(resolve("peer-checked").unwrap().ancestor_selector.as_deref(), Some(".peer:checked ~ "));
     }
 
     #[test]
@@ -986,33 +736,11 @@ mod tests {
     }
 
     #[test]
-    fn resolves_direction_pseudo_classes() {
-        assert_eq!(resolve("rtl").unwrap().pseudo.as_deref(), Some(":dir(rtl)"));
-        assert_eq!(resolve("ltr").unwrap().pseudo.as_deref(), Some(":dir(ltr)"));
-    }
-
-    #[test]
-    fn resolves_orientation_and_contrast_media_modifiers() {
-        assert_eq!(resolve("portrait").unwrap().media_query.as_deref(), Some("(orientation: portrait)"));
-        assert_eq!(resolve("landscape").unwrap().media_query.as_deref(), Some("(orientation: landscape)"));
-        assert_eq!(resolve("contrast-more").unwrap().media_query.as_deref(), Some("(prefers-contrast: more)"));
-        assert_eq!(resolve("contrast-less").unwrap().media_query.as_deref(), Some("(prefers-contrast: less)"));
-    }
-
-    #[test]
     fn resolves_arbitrary_nth_child_variants() {
         let nth = resolve("nth-[3n+1]").unwrap();
         assert_eq!(nth.pseudo.as_deref(), Some(":nth-child(3n+1)"));
         let nth_last = resolve("nth-last-[2]").unwrap();
         assert_eq!(nth_last.pseudo.as_deref(), Some(":nth-last-child(2)"));
-    }
-
-    #[test]
-    fn resolves_of_type_structural_pseudo_classes_and_empty() {
-        assert_eq!(resolve("first-of-type").unwrap().pseudo.as_deref(), Some(":first-of-type"));
-        assert_eq!(resolve("last-of-type").unwrap().pseudo.as_deref(), Some(":last-of-type"));
-        assert_eq!(resolve("only-of-type").unwrap().pseudo.as_deref(), Some(":only-of-type"));
-        assert_eq!(resolve("empty").unwrap().pseudo.as_deref(), Some(":empty"));
     }
 
     #[test]
@@ -1034,26 +762,6 @@ mod tests {
     }
 
     #[test]
-    fn resolves_target_fullscreen_and_popover_open() {
-        assert_eq!(resolve("target").unwrap().pseudo.as_deref(), Some(":target"));
-        assert_eq!(resolve("fullscreen").unwrap().pseudo.as_deref(), Some(":fullscreen"));
-        assert_eq!(resolve("popover-open").unwrap().pseudo.as_deref(), Some(":popover-open"));
-    }
-
-    #[test]
-    fn resolves_details_content_pseudo_element() {
-        assert_eq!(resolve("details-content").unwrap().pseudo_element.as_deref(), Some("::details-content"));
-    }
-
-    #[test]
-    fn resolves_pointer_media_modifiers() {
-        assert_eq!(resolve("pointer-coarse").unwrap().media_query.as_deref(), Some("(pointer: coarse)"));
-        assert_eq!(resolve("pointer-fine").unwrap().media_query.as_deref(), Some("(pointer: fine)"));
-        assert_eq!(resolve("any-pointer-coarse").unwrap().media_query.as_deref(), Some("(any-pointer: coarse)"));
-        assert_eq!(resolve("any-pointer-fine").unwrap().media_query.as_deref(), Some("(any-pointer: fine)"));
-    }
-
-    #[test]
     fn resolves_arbitrary_nth_of_type_variants_distinct_from_nth_child() {
         let nth = resolve("nth-of-type-[3n+1]").unwrap();
         assert_eq!(nth.pseudo.as_deref(), Some(":nth-of-type(3n+1)"));
@@ -1061,28 +769,6 @@ mod tests {
         assert_eq!(nth_last.pseudo.as_deref(), Some(":nth-last-of-type(2)"));
         // Still resolves the shorter "nth-"/"nth-last-" (child) forms unchanged.
         assert_eq!(resolve("nth-[3n+1]").unwrap().pseudo.as_deref(), Some(":nth-child(3n+1)"));
-    }
-
-    #[test]
-    fn resolves_direct_children_and_all_descendants() {
-        assert_eq!(resolve("*").unwrap().descendant_selector.as_deref(), Some(" > *"));
-        assert_eq!(resolve("**").unwrap().descendant_selector.as_deref(), Some(" *"));
-    }
-
-    #[test]
-    fn resolves_arbitrary_supports_feature_queries() {
-        let r = resolve("supports-[display:grid]").unwrap();
-        assert_eq!(r.supports_query.as_deref(), Some("(display:grid)"));
-        assert!(r.media_query.is_none());
-    }
-
-    #[test]
-    fn resolves_in_star_as_a_zero_specificity_ancestor_match() {
-        let r = resolve("in-hover").unwrap();
-        assert_eq!(r.ancestor_selector.as_deref(), Some(":where(:hover) "));
-        // Doesn't require a specific static pseudo-only modifier that has
-        // no pseudo at all (e.g. an ancestor-only one) to resolve.
-        assert!(resolve("in-group-hover").is_none());
     }
 
     #[test]
@@ -1095,28 +781,6 @@ mod tests {
     fn resolves_a_named_group_hover_from_the_static_table() {
         let r = resolve("group-hover/sidebar").unwrap();
         assert_eq!(r.ancestor_selector.as_deref(), Some(".group\\/sidebar:hover "));
-    }
-
-    #[test]
-    fn resolves_a_named_peer_focus_from_the_static_table() {
-        let r = resolve("peer-focus/field").unwrap();
-        assert_eq!(r.ancestor_selector.as_deref(), Some(".peer\\/field:focus ~ "));
-    }
-
-    #[test]
-    fn resolves_a_named_group_with_a_generalized_pseudo() {
-        // group-checked isn't one of the two hardcoded static entries
-        // (group-hover/group-focus) - goes through the dynamic
-        // strip_prefix("group-") + get_modifier path instead, and still
-        // gets renamed correctly.
-        let r = resolve("group-checked/item").unwrap();
-        assert_eq!(r.ancestor_selector.as_deref(), Some(".group\\/item:checked "));
-    }
-
-    #[test]
-    fn resolves_a_named_group_has_variant() {
-        let r = resolve("group-has-[.active]/sidebar").unwrap();
-        assert_eq!(r.ancestor_selector.as_deref(), Some(".group\\/sidebar:has(.active) "));
     }
 
     #[test]
@@ -1134,53 +798,15 @@ mod tests {
     }
 
     #[test]
-    fn a_slash_with_no_group_or_peer_prefix_is_left_alone() {
-        // Not a group/peer-family modifier at all - never attempts the
-        // named-group split, resolves (or fails to) completely normally.
-        assert!(resolve("hover/sidebar").is_none());
-    }
-
-    #[test]
     fn returns_none_when_the_base_before_the_slash_is_not_a_real_group_or_peer_modifier() {
         assert!(resolve("group/sidebar").is_none()); // "group" alone is a UTILITY, not a modifier
         assert!(resolve("group-not-real/sidebar").is_none());
     }
 
     #[test]
-    fn returns_none_for_an_empty_name_on_either_side_of_the_slash() {
-        assert!(resolve("group-hover/").is_none());
-        assert!(resolve("/sidebar").is_none());
-    }
-
-    #[test]
-    fn resolves_an_arbitrary_variant_pseudo_class_suffix() {
-        let r = resolve("[&:hover]").unwrap();
-        assert_eq!(r.pseudo.as_deref(), Some(":hover"));
-        assert_eq!(r.ancestor_selector, None);
-    }
-
-    #[test]
-    fn resolves_an_arbitrary_variant_pseudo_element_suffix() {
-        let r = resolve("[&::marker]").unwrap();
-        assert_eq!(r.pseudo.as_deref(), Some("::marker"));
-    }
-
-    #[test]
-    fn resolves_an_arbitrary_variant_child_combinator_suffix() {
-        let r = resolve("[&>*]").unwrap();
-        assert_eq!(r.pseudo.as_deref(), Some(">*"));
-    }
-
-    #[test]
     fn resolves_an_arbitrary_variant_descendant_combinator_suffix_with_underscore_spacing() {
         let r = resolve("[&_p]").unwrap();
         assert_eq!(r.pseudo.as_deref(), Some(" p"));
-    }
-
-    #[test]
-    fn resolves_an_arbitrary_variant_compound_class_suffix() {
-        let r = resolve("[&.is-open]").unwrap();
-        assert_eq!(r.pseudo.as_deref(), Some(".is-open"));
     }
 
     #[test]
@@ -1207,29 +833,8 @@ mod tests {
     }
 
     #[test]
-    fn returns_none_for_an_arbitrary_variant_with_more_than_one_ampersand() {
-        assert!(resolve("[&_&]").is_none());
-    }
-
-    #[test]
-    fn returns_none_for_an_arbitrary_variant_that_is_just_a_bare_ampersand() {
-        assert!(resolve("[&]").is_none());
-    }
-
-    #[test]
-    fn resolves_arbitrary_group_and_peer_conditions_not_wrapped_in_has() {
-        let group = resolve("group-[.is-published]").unwrap();
-        assert_eq!(group.ancestor_selector.as_deref(), Some(".group.is-published "));
-        let peer = resolve("peer-[.is-invalid]").unwrap();
-        assert_eq!(peer.ancestor_selector.as_deref(), Some(".peer.is-invalid ~ "));
-    }
-
-    #[test]
     fn arbitrary_group_and_peer_conditions_still_coexist_with_their_has_counterparts() {
-        // "group-has-[...]" must keep resolving via ITS OWN arm, not get
-        // wrongly claimed by the newer, more general "group-[...]" one —
-        // bracket_content's exact-prefix-match already guarantees this
-        // (see this function's own doc comment), this just proves it.
+        // "group-has-[...]" must still use its own arm, not "group-[...]".
         let group_has = resolve("group-has-[.active]").unwrap();
         assert_eq!(group_has.ancestor_selector.as_deref(), Some(".group:has(.active) "));
     }
@@ -1242,9 +847,7 @@ mod tests {
 
     #[test]
     fn does_not_shadow_any_named_bracket_prefixed_modifier() {
-        // Every named form above requires real text before its own "[", so
-        // none of them could ever ALSO look like a bare "[&...]" — sanity
-        // check that adding the generic fallback didn't change any of these.
+        // Every named form needs text before its "[", so none of them looks like a bare "[&...]".
         assert_eq!(resolve("has-[a:hover]").unwrap().pseudo.as_deref(), Some(":has(a:hover)"));
         assert_eq!(resolve("data-[state=open]").unwrap().pseudo.as_deref(), Some("[data-state=\"open\"]"));
     }

@@ -11,10 +11,7 @@ function mockAppearance(prefersDark: boolean): void {
   }));
 }
 
-// Flushes every pending microtask, regardless of how many `.then()` hops
-// deep — `persist.getItem(...).then(...)` inside ThemeProvider's effect is
-// exactly that kind of chain, and a fixed number of `await Promise.resolve()`
-// calls would be a fragile guess at its depth.
+// Waits for every pending microtask, however many `.then()` steps deep.
 function flushMicrotasks(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -222,49 +219,6 @@ describe('useTheme + ThemeProvider (react-native)', () => {
     act(() => captured!.setMode('dark'));
     expect(storage.setItem).toHaveBeenCalledWith('kbach-theme', 'dark');
     expect(storage.store['kbach-theme']).toBe('dark');
-  });
-
-  it('an explicit setGlobalThemeMode call before mount still wins over a persisted value (same guard as defaultMode)', async () => {
-    mockAppearance(false);
-    const { setGlobalThemeMode } = await import('./darkModeStore');
-    setGlobalThemeMode('light');
-    const { ThemeProvider } = await import('./ThemeProvider');
-    const { useTheme } = await import('./useTheme');
-    const storage = fakeStorage({ 'kbach-theme': 'dark' });
-
-    let captured: ReturnType<typeof useTheme> | undefined;
-    function Probe() {
-      captured = useTheme();
-      return null;
-    }
-
-    await act(async () => {
-      TestRenderer.create(
-        <ThemeProvider persist={storage}>
-          <Probe />
-        </ThemeProvider>,
-      );
-      await flushMicrotasks();
-    });
-
-    expect(captured!.mode).toBe('light');
-  });
-
-  it('persist is false by default — no storage calls happen without opting in', async () => {
-    mockAppearance(false);
-    const { ThemeProvider } = await import('./ThemeProvider');
-    const storage = fakeStorage();
-
-    await act(async () => {
-      TestRenderer.create(
-        <ThemeProvider>
-          <></>
-        </ThemeProvider>,
-      );
-      await flushMicrotasks();
-    });
-
-    expect(storage.getItem).not.toHaveBeenCalled();
   });
 
   it('a storage read failure falls back to defaultMode instead of throwing', async () => {

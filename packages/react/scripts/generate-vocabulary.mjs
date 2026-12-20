@@ -1,33 +1,10 @@
-// Generates the completion seed vocabulary from the Rust crate's OWN test
-// fixtures — every resolver module's `#[cfg(test)]` suite already calls
-// `parse_class("some-real-example")` dozens of times to exercise its own
-// `resolve()` arm. Scraping those string literals gives real, verified-
-// valid-at-some-point examples with zero new Rust code and zero hand-
-// maintained list to go stale — see this package's own AGENTS.md for why
-// this is deliberately the v1 approach rather than a proper enumerated
-// "list every utility" Rust export (the correct long-term answer, deferred).
+// Builds the editor's completion list from two sources:
+// 1. the class names the engine's Rust tests use (`parse_class("…")`), which may include a few
+//    invalid ones (harmless: hover and checks ask the real engine);
+// 2. spacing-style utilities (p, m, w, inset, gap…) × the scale's values, each one kept only if the
+//    real engine resolves it.
 //
-// Not rigorous: a few resolver test names deliberately exercise INVALID
-// input (e.g. "returns_none_for_an_unresolvable_class") and get scraped
-// right alongside the valid ones. That's an acceptable false-positive
-// SUGGESTION in the completion list — hover/diagnostics are validated for
-// real against the actual WASM engine at use-time regardless of what's in
-// this seed list, so a stray bad suggestion here is a minor UX wart, not
-// a correctness bug.
-//
-//
-// On top of the scraped set, this script ALSO generates a much more
-// complete spacing-scale vocabulary programmatically: property prefixes
-// (p/px/m/w/h/inset/gap/...) x a real numeric/keyword/fraction value set,
-// each candidate checked for real against the actual Node-target WASM
-// engine (the same `generate_css` every other Kbach surface uses) before
-// being added — unlike the scraped set above, a candidate here is either
-// engine-verified-valid or silently dropped, never a guess that ships
-// unchecked. This is what actually gets BASE_UTILITIES from ~600 scraped
-// fixture tokens up to the full real scale (e.g. all of p-0..p-96, not
-// just whichever handful a Rust test happened to exercise).
-//
-// Usage: node generate-vocabulary.mjs <output-path-relative-to-cwd>
+// Usage: node generate-vocabulary.mjs <output path>
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,20 +41,14 @@ for (const file of listRustFiles(coreEngineSrc)) {
   }
 }
 
-// Reject anything that doesn't look like a plausible class token at all —
-// catches the handful of deliberately-malformed fixtures (an unescaped
-// trailing backslash, embedded whitespace/quotes) without needing to know
-// which specific test each one came from.
+// Leaves out anything that can't be a class (a stray backslash, spaces, quotes).
 function looksPlausible(token) {
   if (token.length === 0 || token.length > 80) return false;
   if (/[\\"'\s]/.test(token)) return false;
   return true;
 }
 
-// Splits on ':' that are NOT inside a `[...]` bracket pair — the same
-// "don't split an arbitrary value or an arbitrary modifier selector like
-// [&:hover]:" rule every real splitter in this codebase (parser.rs,
-// jsEngine/parser.ts's splitRespectingBrackets) already implements.
+// Splits on `:` outside `[...]`, like the engine's parser.
 function splitRespectingBrackets(token) {
   const parts = [];
   let depth = 0;
@@ -105,22 +76,14 @@ for (const token of rawTokens) {
   const base = segments[segments.length - 1];
   if (base) baseUtilities.add(base);
   for (const modifier of segments.slice(0, -1)) {
-    // An arbitrary-value modifier (`@min-[400px]:`, `data-[state=open]:`,
-    // `has-[a:hover]:`, `group-[.is-published]:`) has a specific baked-in
-    // value from whichever test happened to use it — suggesting that
-    // LITERAL value back to every user is actively misleading, unlike a
-    // plain named modifier (`dark:`, `hover:`, `group-hover:`, `sm:`),
-    // which is genuinely reusable as-is. Excluded from suggestions here;
-    // still a real, valid modifier shape the engine itself accepts.
+    // A variant with a bracketed value (`data-[state=open]:`) would suggest the test's own value to
+    // everyone, so only plain ones (`hover:`, `md:`) are suggested.
     if (modifier && !modifier.includes('[')) modifiers.add(`${modifier}:`);
   }
 }
 
-// --- Programmatic, engine-verified spacing-scale candidates -----------
-//
-// require(), not import — dist-node/kbach_core_engine.js is wasm-pack's
-// `--target nodejs` CommonJS output (same reasoning as this repo's own
-// generate-palette.mjs, which this mirrors).
+// Spacing utilities, each checked against the engine. require(): wasm-pack's Node build is
+// CommonJS.
 const require = createRequire(import.meta.url);
 const { generate_css } = require(coreEngineDistNode);
 
@@ -135,10 +98,7 @@ function engineResolves(token) {
   }
 }
 
-// Real Tailwind's own default spacing scale (and this project's own
-// quarter-rem formula fallback for anything not in an explicit theme —
-// see core-engine/src/resolvers/mod.rs's spacing_px) — the numbers an
-// actual user would reach for, not an exhaustive integer sweep.
+// Tailwind's spacing steps: the numbers people reach for.
 const SPACING_SCALE = [
   '0', '0.5', '1', '1.5', '2', '2.5', '3', '3.5', '4', '5', '6', '7', '8', '9', '10', '11', '12',
   '14', '16', '20', '24', '28', '32', '36', '40', '44', '48', '52', '56', '60', '64', '72', '80', '96', 'px',
@@ -152,9 +112,7 @@ const SMALL_INTS = ['0', '1', '2', '3', '4', '5', '10', '20', '30', '40', '50'];
 const SPACING_PREFIXES = ['p', 'px', 'py', 'pt', 'pr', 'pb', 'pl', 'm', 'mx', 'my', 'mt', 'mr', 'mb', 'ml', 'gap', 'gap-x', 'gap-y'];
 // Sizing props: numeric/px scale PLUS keywords/named sizes/fractions.
 const SIZING_PREFIXES = ['w', 'h', 'min-w', 'max-w', 'min-h', 'max-h', 'size', 'basis', 'inline', 'block', 'min-inline', 'max-inline', 'min-block', 'max-block'];
-// Inset-family: numeric/px scale PLUS "auto"/"full"/fractions (negatable,
-// but the leading "-" is a distinct token the engine already handles —
-// no need to generate it separately here).
+// Insets take `auto`, `full` and fractions too; the negative forms need no list of their own.
 const INSET_PREFIXES = ['top', 'right', 'bottom', 'left', 'inset', 'inset-x', 'inset-y', 'start', 'end'];
 const SMALL_INT_PREFIXES = ['z', 'order'];
 

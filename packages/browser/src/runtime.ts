@@ -31,10 +31,8 @@ function classTokens(el: Element): string[] {
   // getAttribute, not el.className: on SVG elements className is an
   // SVGAnimatedString, not a string.
   let value = el.getAttribute('class');
-  // A variant group (`hover:(bg-blue-7 shadow-lg)`, 2026-11-28): the browser splits the attribute
-  // on spaces, so no selector can match it as written. The attribute becomes the flat classes
-  // (`hover:bg-blue-7 hover:shadow-lg`), which the page then styles like any others. Rewriting it
-  // fires the observer again, and finds nothing left to do.
+  // A variant group can't match a selector as written, so the attribute becomes its flat classes.
+  // Rewriting it fires the observer again, which then finds nothing to do.
   if (value && value.includes(':(')) {
     const flat = expandGroups(value);
     if (flat !== value) {
@@ -49,12 +47,9 @@ function classTokens(el: Element): string[] {
 export const HOLD_TRANSITIONS_CSS = '*,*::before,*::after{transition:none!important}';
 
 /**
- * Turns every transition off now, and returns the function that turns them
- * back on. That function first makes the browser apply the CSS written so far
- * (reading a layout value flushes the pending styles), still with transitions
- * off, then removes the hold two frames later. When transitions come back,
- * nothing has changed value, so nothing animates; later changes (a hover, a
- * class toggled by a script) animate as usual.
+ * Turns every transition off, and returns the function that turns them back on. That function first
+ * applies the CSS written so far, then lifts the hold two frames later, so nothing animates from
+ * the unstyled look.
  */
 export function holdTransitions(document: Document): () => void {
   const hold = document.createElement('style');
@@ -73,15 +68,8 @@ export function holdTransitions(document: Document): () => void {
 }
 
 /**
- * @kbach/browser's whole behavior, as a function of the document it runs
- * against (index.ts is the thin entry that calls it with the real page).
- * Tests call it directly, with the real engine mocked in at
- * @kbach/react's `wasmLoader`.
- *
- * Every class token is resolved at most once per active config: `seen`
- * tracks tokens already sent to `kb()`, and new ones go in a single batched
- * `kb()` call per scan. Non-Kbach classes (the page's own CSS) pass through
- * the engine harmlessly, since an unknown token yields no rules.
+ * The whole CDN script, run against one document (index.ts passes the real page; tests pass jsdom).
+ * Each class goes to `kb()` once per config, in one batch per scan.
  */
 export function startKbachCdn({ document, wasmUrl, config }: StartKbachCdnOptions): KbachCdnApi {
   const seen = new Set<string>();
@@ -115,10 +103,8 @@ export function startKbachCdn({ document, wasmUrl, config }: StartKbachCdnOption
   // variables are on <html> from the start.
   applyConfig(config);
 
-  // Transitions stay off until the page's first styles are in. The CSS only
-  // arrives after the page has drawn unstyled, so without this every element
-  // with a `transition-*` class animates from the browser's defaults to its
-  // real look on every load (its color, background, transform…).
+  // Transitions stay off until the first styles are in, or every `transition-*` element would
+  // animate from the browser's default look on each load.
   const releaseTransitions = holdTransitions(document);
 
   const observer = new document.defaultView!.MutationObserver((records) => {

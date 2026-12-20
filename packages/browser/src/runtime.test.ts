@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createRequire } from 'node:module';
 
-// The real Rust engine (Node-target WASM build), in place of the browser
-// loader. Everything else (kb() injection, theme, color variables, dark
-// mode) is the real module.
+// The real engine (its Node build) in place of the browser loader; everything else is real.
 vi.mock('../../react/src/wasmLoader', async () => {
   // Resolved from @kbach/react's wasmLoader.ts, the same copy the real bundle uses (see scripts/copy-wasm.mjs).
   // A plain path, not `new URL(...)`: under jsdom the global URL is jsdom's, which createRequire rejects.
@@ -74,7 +72,7 @@ describe('startKbachCdn', () => {
     expect(css()).toMatch(/\.gap-3\s*\{/);
   });
 
-  it('turns a variant group into its flat classes on the page, and styles them (2026-11-28)', async () => {
+  it('turns a variant group into its flat classes on the page, and styles them', async () => {
     // a browser splits a class attribute on spaces: a group can't match a selector as written
     document.body.innerHTML = '<a id="a" class="p-4 hover:(bg-blue-7 shadow-lg) dark:(text-white hover:underline)">x</a>';
     const api = startKbachCdn({ document, wasmUrl: 'x.wasm' });
@@ -102,7 +100,7 @@ describe('startKbachCdn', () => {
     expect(c.getAttribute('class')).toBe('page-own  p-2');
   });
 
-  it('styles a compose name from the config under its own name, and leaves it on the page (2026-11-29)', async () => {
+  it('styles a compose name from the config under its own name, and leaves it on the page', async () => {
     document.body.innerHTML = '<button id="b" class="btn-primary md:btn">x</button>';
     const api = startKbachCdn({
       document,
@@ -130,7 +128,7 @@ describe('startKbachCdn', () => {
     expect(document.getElementById('t')!.getAttribute('class')).toBe('bg-brand bg-panel');
   });
 
-  it('applies an opacity suffix to a mode-aware color (regression: bg-card/80 rendered opaque)', async () => {
+  it('applies an opacity suffix to a mode-aware color (bg-card/80 is not opaque)', async () => {
     document.body.innerHTML = '<div class="bg-card/80 text-card/50"></div>';
     const api = startKbachCdn({
       document,
@@ -188,9 +186,8 @@ describe('startKbachCdn', () => {
     expect(css()).toBe(before);
   });
 
-  // Regression: with the CDN, every transition played on every reload. The CSS arrives after the page has
-  // drawn unstyled, so an element with transition-colors animated from the browser's default colors to its
-  // own. Transitions are held off until the first styles are in, then come back for later changes.
+  // The CSS arrives after the page is drawn, so without the hold every transition would play on
+  // load.
   it('holds transitions off until the first styles are in, then gives them back', async () => {
     document.body.innerHTML = '<button class="bg-blue-6 transition-colors duration-300"></button>';
     const hold = () => document.querySelectorAll('style[data-kbach-hold]');

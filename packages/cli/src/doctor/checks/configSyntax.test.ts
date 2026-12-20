@@ -31,6 +31,6 @@ describe('checkConfigSyntax', () => {
     );
     const result = checkConfigSyntax(dir);
     expect(result?.status).toBe('fail');
-    expect(result?.fix).toContain('quote it');
+    expect(result?.fix).toContain('needs quotes');
   });
 });

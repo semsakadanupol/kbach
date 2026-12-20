@@ -1,4 +1,4 @@
-// compose at the top level, and (card) under extend, which 1.1.1-beta.1 ignored
+// compose at the top level, and (card) under extend
 export default {
   darkMode: 'class',
   extend: {

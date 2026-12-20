@@ -1,14 +1,7 @@
 /**
- * Port of `packages/core-engine/src/calc.rs` — reduces a CONSTANT-ONLY
- * `calc()`/`clamp()`/`min()`/`max()` arbitrary value down to a single px
- * number, entirely at resolve time. See that file's own doc comment for
- * the full rationale (why this is narrow — px/rem/bare numbers only — and
- * why a percentage-relative calc() genuinely can't be reduced this way on
- * native). Keep this in sync with calc.rs by hand; there's no shared
- * source between the Rust and JS engines the same way core-engine's WASM
- * build is shared with @kbach/react's web path — see this directory's own
- * top-level doc comment for why the JS engine is a deliberate, hand-ported
- * parity subset rather than a build artifact.
+ * A copy of `packages/core-engine/src/calc.rs`: reduces a `calc()`, `clamp()`, `min()` or `max()`
+ * made only of px, rem and plain numbers to one px number. Percentages can't be reduced on native.
+ * Keep it in step with calc.rs by hand.
  */
 
 /** `raw` is the arbitrary value's content with its enclosing `[...]` already stripped, e.g. `calc(16px+8px)`. */
@@ -67,8 +60,7 @@ export function splitTopLevelCommas(s: string): string[] {
 }
 
 /**
- * Recursive-descent evaluator for a single `calc()`-style arithmetic
- * expression — same grammar/semantics as calc.rs's `Evaluator`:
+ * Evaluates one `calc()` expression, with the same grammar as calc.rs:
  *   expr   := term (('+' | '-') term)*
  *   term   := factor (('*' | '/') factor)*
  *   factor := NUMBER[UNIT] | '(' expr ')'

@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { findKbachCssFile } from '../../findKbachCss';
 import { findEntryFile, hasKbachCssImport } from '../../codemods/entryImport';
+import { rel } from '../../ui';
 import type { DoctorCheckResult } from '../types';
 
 export function checkKbachCssGenerated(root: string): DoctorCheckResult {
@@ -9,14 +10,14 @@ export function checkKbachCssGenerated(root: string): DoctorCheckResult {
     return {
       label: 'kbach.css exists',
       status: 'fail',
-      fix: "None found — it's generated on first dev-server start/build. Run your dev server once, or check the plugin's `cssFile` option if you passed one.",
+      fix: 'The dev server writes it on its first run: start it once. If you set the cssFile option, check that path.',
     };
   }
   if (statSync(cssPath).size === 0) {
     return {
       label: 'kbach.css exists',
       status: 'fail',
-      fix: `${cssPath} is empty — start the dev server once so the plugin can fill it.`,
+      fix: `${rel(root, cssPath)} is empty. Start the dev server once to fill it.`,
     };
   }
 
@@ -25,7 +26,7 @@ export function checkKbachCssGenerated(root: string): DoctorCheckResult {
     return {
       label: 'kbach.css exists and is imported',
       status: 'fail',
-      fix: `Found ${cssPath}, but no src/main.{tsx,ts,jsx,js} or app/root.{tsx,ts} to check for its import — confirm you import it once from your entry point.`,
+      fix: `There's no src/main or app/root file to check. Import ${rel(root, cssPath)} once from your entry file.`,
     };
   }
   const imported = hasKbachCssImport(readFileSync(entryPath, 'utf-8'));
@@ -34,6 +35,6 @@ export function checkKbachCssGenerated(root: string): DoctorCheckResult {
     : {
         label: 'kbach.css exists and is imported',
         status: 'fail',
-        fix: `Found ${cssPath}, but ${entryPath} doesn't import it. Add: import './kbach.css';`,
+        fix: `Add import './kbach.css'; to ${rel(root, entryPath)}.`,
       };
 }

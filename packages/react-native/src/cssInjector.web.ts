@@ -1,22 +1,13 @@
 /**
- * Cascade-order-safe `<style>` rule injector for Expo Web's `[data-kb~="..."]`
- * attribute-selector CSS (see nativeBridge.web.ts's `resolveClassName`) — a
- * standalone port of @kbach/react's `kb.ts` injector, not an import of it:
- * this package deliberately doesn't depend on @kbach/react (a native-only
- * project shouldn't need to install a web-oriented package just for this),
- * same reasoning theme.ts's own doc comment gives for not importing
- * @kbach/react's ThemeConfig type. No reset-stylesheet concept here (unlike
- * kb.ts's `ensureResetInjected`) — react-native-web already normalizes
- * baseline styles itself, so there's nothing for this package to reset.
+ * Adds `<style>` rules for Expo Web's `[data-kb~="..."]` selectors (see nativeBridge.web.ts), in
+ * cascade order. A copy of @kbach/react's kb.ts injector, so this package doesn't depend on
+ * @kbach/react. No reset: react-native-web has its own.
  */
 
 let styleEl: HTMLStyleElement | null = null;
 
-// Mirrors the live <style> sheet's rule order exactly — kept sorted by
-// `order` at all times (a stable sort: same-order rules keep insertion
-// order), so a rule's position — and therefore which same-specificity rule
-// wins a cascade tie — depends on its registry-defined order, not on
-// whichever resolveClassName() call happened to resolve it first.
+// The sheet's rule order, sorted by `order` (stable), so which rule wins a tie depends on the
+// registry, not on which class was resolved first.
 const sheetKeys: string[] = [];
 const ruleOrderByKey = new Map<string, number>();
 

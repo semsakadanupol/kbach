@@ -1,12 +1,6 @@
-// Ported from old-kbach/src/vite-plugin.ts's scanCssSelectorsInto/checkUnknownToken.
-//
-// "Not a Kbach utility" alone isn't a typo — a class could be CSS Modules,
-// a plain stylesheet, or a third-party component's own class that Kbach was
-// never meant to resolve. Only warn when a token is BOTH unresolvable by
-// Kbach AND absent from the project's own stylesheets — a regex scan over
-// the project's .css/.scss/.sass/.less files (not a real CSS/Sass parser;
-// nested selectors and interpolation still contain the class name as a
-// literal substring, which is good enough here).
+// An unknown class isn't always a typo: it may come from the project's own CSS, CSS Modules or a
+// library. Warn only when the engine doesn't know it and no project stylesheet (.css, .scss, .sass,
+// .less) has it, found by a simple scan of their text.
 import { join } from 'path';
 import { scanDir } from './scan';
 import { blue, bold, gray, green, highlight, kbachTag } from '../terminalWarn';
@@ -14,13 +8,8 @@ import { blue, bold, gray, green, highlight, kbachTag } from '../terminalWarn';
 const CSS_CLASS_SELECTOR_RE = /\.(-?[a-zA-Z_][a-zA-Z0-9_-]*)/g;
 const CSS_FILE_RE = /\.(css|scss|sass|less)$/;
 
-// Most terminals (VS Code's integrated terminal, iTerm2, Windows Terminal, …)
-// auto-detect a bare `path:line:column` and turn it into a clickable link
-// that jumps straight to the exact spot — no editor-launching machinery
-// needed on our side, just printing the location in this exact, widely
-// recognized shape. Ported from old-kbach/src/vite-plugin.ts's findLineCol.
-// The token written whole: a space, quote, backtick, `{`/`}`, `(`/`)` or a line edge on each side.
-// A plain indexOf found `p-4` inside `p-48`, or `in` inside `isRouteErrorResponse`.
+// A token's edges: a space, quote, backtick, brace, parenthesis or line edge, so `p-4` isn't found
+// inside `p-48`. The location is printed as `path:line:column`, which terminals turn into a link.
 const CLASS_EDGE = /[\s"'`{}()]/;
 
 function findLineCol(code: string, needle: string): { line: number; column: number } | null {
@@ -60,22 +49,13 @@ export function scanProjectCssSelectors(root: string, includeDirs: string[]): Se
   return projectCssClasses;
 }
 
-// Strips a leading chain of Kbach modifier prefixes (hover:, dark:,
-// group-hover:, ...) to recover the base class name as it would actually
-// appear in a stylesheet selector.
+// Strips the variants (hover:, dark:…), leaving the class name a stylesheet would have.
 function stripModifierPrefix(token: string): string {
   return token.replace(/^(?:[a-zA-Z0-9_/-]+:)+/, '');
 }
 
-// `group`/`peer` are pure ancestor/sibling-state MARKERS (see registry.rs's
-// `group-hover`/`peer-hover`/etc. — they select via `.group:hover ` /
-// `.peer:hover ~ `, which only ever matches an element actually carrying the
-// literal `group`/`peer` class) — they resolve to zero CSS declarations by
-// design, and `css.rs`'s `build_rule` returns `None` for an empty
-// declaration list, so `generateCssForToken(...).rules.length` is always 0
-// for them. That's indistinguishable from a genuine typo using only the
-// rules array, so they're allowlisted here instead — the one place this
-// engine's "known utility" concept doesn't map cleanly onto "produces CSS".
+// `group` and `peer` are markers that `group-*` and `peer-*` variants look for, with no CSS of
+// their own, so they'd look like typos.
 const MARKER_CLASSES = new Set(['group', 'peer']);
 
 /** `group`/`peer` exactly, or `group/sidebar`/`peer/field` — real Tailwind's named-group/peer syntax (see registry.rs's `split_named_group_suffix` for the modifier half of this feature). Mirrors `resolve_style.rs`'s own `is_marker_utility` exactly. */
@@ -87,13 +67,9 @@ function isMarkerClass(base: string): boolean {
 }
 
 /**
- * Warns once per unique token when it's both unresolvable by Kbach and
- * absent from the project's own stylesheets. `isResolvable` is the caller's
- * job to determine (see index.ts — `generateCssForToken(...).rules.length > 0`).
- * `code` is the file's full source text — used only to find the token's
- * exact `line:column` for the location line; `filePath` alone is still
- * printed when the token's position can't be found (e.g. a dynamically
- * assembled string extraction already normalized away).
+ * Warns once per class that the engine doesn't know and no project stylesheet has. `isResolvable`
+ * is the caller's to decide. `code` is the file's source, only used to find the class's
+ * `line:column`; without it, the path alone is printed.
  */
 /** A Tailwind CSS shade at the end of a color class: bg-blue-500, text-gray-50/40. */
 const TAILWIND_SHADE = /-(?:50|[1-9]00|950)(?:\/|$)/;
@@ -114,9 +90,7 @@ export function warnIfUnknownClass(
 
   warnedTokens.add(token);
   const pos = findLineCol(code, token);
-  // Path in blue, exact line:column in green — easier on the eyes than a
-  // single flat color, and the pairing most editors/terminals already use
-  // for clickable file locations (e.g. TypeScript's own diagnostics).
+  // The path in blue, the line and column in green, as most tools print a location.
   const location = pos ? `${blue(filePath)}${green(`:${pos.line}:${pos.column}`)}` : blue(filePath);
   // Only computed for a class that really is unknown (the engine tries
   // every one-character edit, so it isn't free).

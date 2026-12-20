@@ -5,15 +5,7 @@ export type ColorEntry = string | { light: string; dark: string };
 
 export type DarkModeStrategy = 'attribute' | 'class' | 'media';
 
-/**
- * Real Tailwind's `theme.container` config, mirroring
- * `packages/core-engine/src/theme.rs`'s `ContainerConfig` exactly (same
- * field names, `camelCase` on both sides via serde). `padding` is one
- * uniform value applied at every breakpoint (including below the smallest
- * one) rather than real Tailwind's optional per-breakpoint object form —
- * the common case in practice, and simpler to reason about; a
- * per-breakpoint padding map is a natural follow-up if ever needed.
- */
+/** `theme.container`, as in theme.rs's `ContainerConfig`. `padding` is one value at every width. */
 export interface ContainerConfig {
   center?: boolean;
   padding?: string;
@@ -27,25 +19,16 @@ export interface ThemeConfig {
   /** e.g. "sm" -> 640 (min-width px) */
   screens: Record<string, number>;
   /**
-   * e.g. "sans" -> "ui-sans-serif, system-ui, ...". Optional — the Rust
-   * engine's own `font_family_value` already carries a hardcoded fallback
-   * for "sans"/"serif"/"mono" (see its own doc comment) for when a theme
-   * omits this field (or a name within it) entirely, matching this field's
-   * `#[serde(default)]` on the Rust side. `defaultTheme` below still
-   * populates all three explicitly, matching the Rust fallback strings
-   * byte-for-byte, so a caller reading `defaultTheme.fontFamily.sans`
-   * (e.g. to extend rather than replace it) gets the real value rather
-   * than needing to already know the Rust-side fallback text.
+   * Font stacks by name ("sans" -> "ui-sans-serif, system-ui, ..."). The engine has the three
+   * defaults built in; they're listed here too so a config can read them.
    */
   fontFamily?: Record<string, string>;
   darkMode: DarkModeStrategy;
   /** Optional, matching `ContainerConfig`'s own `#[serde(default)]` on the Rust side — an omitted theme.container behaves exactly like `{}`. */
   container?: ContainerConfig;
   /**
-   * Custom `@keyframes`: name -> the block's body as CSS text
-   * (`'0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) }'`).
-   * `resolveKbachConfig` writes it from `kbach.config.js`'s `extend.keyframes`
-   * (object form allowed there). Any `animation` naming it emits the block.
+   * Custom `@keyframes`: name -> the block's body as CSS text. `resolveKbachConfig` writes them
+   * from `extend.keyframes`. An `animation` naming one brings its block.
    */
   keyframes?: Record<string, string>;
   /** Named animations for `animate-<name>`: name -> an `animation` value (`'wiggle 1s ease-in-out infinite'`). */
@@ -54,28 +37,15 @@ export interface ThemeConfig {
   compose?: Record<string, string>;
 }
 
-// PALETTE (imported above) is Kbach's default color palette — generated
-// from Rust (single source of truth: packages/core-engine/src/theme.rs's
-// DEFAULT_COLORS), not hand-maintained here. Regenerate via
-// 'npm run generate:colors' after changing the Rust side — see
-// packages/core-engine/scripts/generate-palette.mjs.
+// PALETTE is generated from the engine's theme.rs: `npm run generate:colors`.
 export const defaultTheme: ThemeConfig = {
   colors: {
     ...PALETTE,
     surface: { light: '#f9fafb', dark: '#111827' },
   },
-  // Real Tailwind's default spacing scale in full — every step is exactly
-  // `n * 4px` (Tailwind's base spacing unit), including the fractional
-  // `.5` steps (`1.5` -> 6px, `2.5` -> 10px, `3.5` -> 14px) and the "px"
-  // literal (a bare 1px, for `p-px`-style hairline spacing). This table is
-  // only the "usual stops", though — the Rust/JS engines' shared
-  // `spacing_px`/`spacingPx` helper falls back to Tailwind v4's own live
-  // `n * 4px` formula for any bare numeric step NOT listed here (`p-0.25`,
-  // `gap-1.75`, `w-13`, ...), so this table exists to name the common
-  // values and give a theme customization something to override, not to
-  // enumerate every resolvable step. "px" is the one exception that must
-  // stay listed explicitly — it isn't a number, so the formula can't
-  // derive it.
+  // Tailwind's spacing steps, n × 4px, and "px". The engines work out any step not listed
+  // (`p-0.25`, `w-13`); the table names the usual ones and gives a config something to change. "px"
+  // must stay, since it isn't a number.
   spacing: {
     '0': 0, 'px': 1,
     '0.5': 2, '1': 4, '1.5': 6, '2': 8, '2.5': 10, '3': 12, '3.5': 14,
@@ -91,29 +61,14 @@ export const defaultTheme: ThemeConfig = {
     xl: 1280,
     '2xl': 1536,
   },
-  // Byte-for-byte the same three stacks
-  // packages/core-engine/src/resolvers/typography.rs's `font_family_value`
-  // falls back to — kept here too (rather than leaving this empty and
-  // relying purely on the Rust-side fallback) so `defaultTheme.fontFamily.sans`
-  // is a real, readable value for anything that wants to extend rather
-  // than replace it (see `KbachConfig.extend.fontFamily` in config.ts).
+  // The same three stacks the engine falls back to, so a config can extend them.
   fontFamily: {
     sans: 'ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
     serif: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif',
     mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
   },
-  // Matches real Tailwind's own default (`darkMode: 'media'`): pure
-  // `@media (prefers-color-scheme: dark)`, works with zero JS — a project
-  // using only static `className` strings gets working `dark:` classes
-  // out of the box, with no runtime import required to write `data-theme`/
-  // `.dark` onto `<html>` (see darkModeStore.ts's `applyToDom`). The
-  // tradeoff: `'media'` can't be overridden by a manual light/dark toggle —
-  // `useTheme()`/`toggleGlobalDarkMode()` still track `isDark` correctly
-  // for JS consumers, but flipping it has no visible effect on `dark:`
-  // classes, since the browser's media query only ever reflects the real
-  // OS setting. Opt into `darkMode: 'class'` or `'attribute'` explicitly
-  // (via `kbach.config.js` or the `config`/`theme` plugin option) as soon
-  // as an app wants a real in-app toggle.
+  // 'media' as in Tailwind: `dark:` follows the system with no JS at all, but a toggle in the app
+  // can't change it. Use 'class' or 'attribute' for an in-app toggle.
   darkMode: 'media',
   // Empty by default, matching real Tailwind's own defaults (no forced
   // centering/padding) — see `ContainerConfig`'s own doc comment.
@@ -140,26 +95,12 @@ export function getThemeJson(): string {
 const DARK_MODE_STRATEGIES: ReadonlySet<DarkModeStrategy> = new Set(['attribute', 'class', 'media']);
 
 /**
- * Reads the `--kb-dark-mode` custom property `@kbach/react/vite`'s (and
- * `/postcss`'s) generated `kbach.css` embeds on `:root` — see
- * `vite-plugin/format.ts`'s `formatKbachCSS` for where it's written — and,
- * if present and a recognized strategy, applies it to the active theme.
- * This is what lets an app using ONLY the static-CSS plugin skip a manual
- * `applyKbachConfig({darkMode: '...'})` call just to tell the RUNTIME
- * which strategy the CSS it already loaded was built for: the CSS itself
- * now carries the answer, read back from the one place both the build
- * script (Node) and the browser genuinely share — the compiled output.
- * Called once, by `darkModeStore.ts`, before it computes its own initial
- * `isDark`/DOM state (so that very first write already uses the right
- * strategy, not the `'media'` default).
+ * Reads the strategy kbach.css was built with, from the `--kb-dark-mode` it sets on :root, so an
+ * app that only uses the static plugin needs no `applyKbachConfig()` for it. darkModeStore.ts calls
+ * this once, before its first write.
  *
- * A no-op when: not in a browser (SSR/tests — `typeof document ===
- * 'undefined'`), the property isn't present at all (no static plugin in
- * use, or a kbach.css built before this marker existed), or its value
- * isn't one of the three real strategies (defensive — stale/foreign CSS).
- * An explicit `setTheme()`/`applyKbachConfig()` call, whenever it runs
- * (before or after this), always wins — this is a smart DEFAULT sourced
- * from the build output, not a lock app code can't override.
+ * Does nothing on a server, without the variable, or with a value it doesn't know. An explicit
+ * `setTheme()` or `applyKbachConfig()` always wins.
  */
 export function detectDarkModeStrategyFromDom(): void {
   if (typeof document === 'undefined') return;

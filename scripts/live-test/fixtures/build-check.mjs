@@ -1,5 +1,5 @@
 // Checks a built app (Vite's dist/ or Next.js's .next/): what the groups and compose names in
-// app/Card.jsx became in the markup/JS, and the CSS each one got.
+// app/Card.jsx became, and their CSS.
 //   node build-check.mjs <build dir> <label>
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +27,7 @@ rule(/\.sm\\:text-lg\\! ?\{[^}]*!important/, 'sm:text-lg! (important)');
 // compose: the names ship as written, each with its classes' rules under its own selector
 has(js, 'btn-primary md:btn px-8', 'compose names were not kept as written');
 // padding-left, or the `padding` shorthand a minifier makes of the four sides once they're in one
-// block (webpack's CSS minifier does, since kbach.css merges a selector's rules, 1.1.1-beta.4)
+// block (webpack's CSS minifier does, since kbach.css merges a selector's rules)
 const btnPadding = /\.btn-primary ?\{[^}]*padding(?:-left)?:/;
 rule(btnPadding, 'btn-primary (its padding)');
 rule(/\.btn-primary:hover/, 'btn-primary:hover');
@@ -37,7 +37,7 @@ rule(/\.card ?\{[^}]*padding/, 'card');
 rule(/\.dark \.card ?\{/, '.dark .card');
 if (!(css.indexOf('.px-8') > css.search(btnPadding))) fail.push("px-8 doesn't come after btn-primary's padding, so it wouldn't win");
 
-// the no-flash dark-mode script (1.1.1-beta.6): Vite puts it first in index.html's <head>, and
+// the no-flash dark-mode script: Vite puts it first in index.html's <head>, and
 // Next.js's prerendered page has it from <KbachThemeScript /> in the layout
 const head = /<head>([\s\S]*?)<\/head>/.exec(read(/\.html$/))?.[1] ?? '';
 if (!head.includes("localStorage.getItem('kbach-theme')")) fail.push('no theme script in the <head> of the built HTML');

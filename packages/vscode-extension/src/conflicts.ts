@@ -1,15 +1,11 @@
 /**
- * Classes in one class string that fight over the same CSS (2026-11-29): `p-4 … p-6`,
- * `hover:bg-red-6 … hover:(bg-blue-6)`, `flex … grid`, or the same class written twice.
+ * Classes in one string that fight over the same CSS: `p-4 … p-6`, `flex … grid`, or one class
+ * written twice. One of them does nothing.
  *
- * Two classes conflict when they set exactly the same properties, under the same selector and
- * the same at-rules (media query, `!important`): whichever the stylesheet puts last wins, so one
- * of them does nothing. Classes that only share SOME properties are meant to combine and aren't
- * flagged: `text-lg leading-7` (font-size + line-height, then line-height), `shadow-lg ring-2`
- * (each writes its own `--kb-*` and the same box-shadow). That's Tailwind CSS IntelliSense's
- * `cssConflict` rule, on the engine's own output.
- *
- * Only within ONE string: `clsx('p-4', big && 'p-6')` overrides on purpose.
+ * They conflict when they set exactly the same properties under the same selector and at-rules.
+ * Classes that share only some properties are meant to combine (`text-lg leading-7`) and aren't
+ * flagged, as in Tailwind CSS IntelliSense. Only within one string: across `clsx()` arguments an
+ * override is usually on purpose.
  */
 
 export interface Rule {
@@ -40,9 +36,8 @@ export function escapeClass(cls: string): string {
 }
 
 /**
- * The shape of a class's CSS: each of its rules with the class's own selector replaced by `&` and
- * its declarations reduced to their property names. Rules that don't name the class (a
- * `@keyframes` an `animate-*` brings) are left out. Null when no rule names it.
+ * A class's CSS reduced to its shape: each rule with the class's selector as `&` and only property
+ * names. Rules that don't name the class (an animation's `@keyframes`) are left out.
  */
 export function cssShape(cls: string, rules: Rule[]): { key: string; properties: string[] } | null {
   const selector = `.${escapeClass(cls)}`;

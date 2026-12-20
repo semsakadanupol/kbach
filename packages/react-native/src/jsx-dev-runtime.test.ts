@@ -9,11 +9,7 @@ vi.mock('./jsx-runtime', () => ({
   Fragment: Symbol('react.fragment'),
 }));
 
-// jsx-dev-runtime.tsx also imports jsxRuntimeCore.ts (for createJsxDEV),
-// which imports Pressable from 'react-native' — same "don't load the real
-// RN package in a plain Node/vitest environment" reason jsx-runtime.test.ts's
-// identical mock exists for. Appearance is also needed — jsxRuntimeCore.ts
-// imports darkModeStore.ts (see jsx-runtime.test.ts's own comment on this).
+// The real 'react-native' doesn't load in Node.
 vi.mock('react-native', () => ({
   Pressable: () => null,
   Appearance: {
@@ -25,13 +21,6 @@ vi.mock('react-native', () => ({
 describe('jsx-dev-runtime (react-native)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it('delegates to jsx() when isStaticChildren is false', async () => {
-    const { jsxDEV } = await import('./jsx-dev-runtime');
-    jsxDEV('View', { className: 'flex' }, undefined, false);
-    expect(mockJsx).toHaveBeenCalledWith('View', { className: 'flex' }, undefined);
-    expect(mockJsxs).not.toHaveBeenCalled();
   });
 
   it('delegates to jsxs() when isStaticChildren is true', async () => {

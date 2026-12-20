@@ -1,22 +1,8 @@
-// React 18/19's `act()` (used directly from 'react' in ThemeProvider.test.tsx
-// — no React Testing Library dependency in this package) needs this flag
-// set, or it prints "not configured to
-// support act(...)" even though it still runs correctly. React Testing
-// Library sets this internally; since this package doesn't use it, it's
-// set once here instead.
+// React's `act()` wants this flag, or it warns.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// Vitest global setup — runs once before every test file. Currently exists
-// for exactly one reason: Node 22+ ships its OWN experimental global
-// `localStorage` getter, unrelated to jsdom's — it shadows/conflicts with
-// jsdom's real implementation under this Vitest+jsdom setup, so
-// `globalThis.localStorage`/`window.localStorage` (they're the same
-// object in this environment: `window === globalThis`) evaluate to
-// `undefined` rather than jsdom's working Storage object, even though
-// jsdom itself implements one correctly. Confirmed by hand: Node's own
-// property IS `configurable: true`, so overriding it with a real (if
-// minimal) in-memory implementation here fixes every test file at once,
-// rather than requiring each one to work around it individually.
+// Node 22+ has a `localStorage` of its own that hides jsdom's, and it's undefined here. A small
+// in-memory one takes its place.
 if (typeof globalThis.localStorage === 'undefined' || typeof globalThis.localStorage.clear !== 'function') {
   const store = new Map<string, string>();
   const memoryStorage: Storage = {

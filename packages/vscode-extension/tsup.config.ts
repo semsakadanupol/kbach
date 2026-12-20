@@ -6,11 +6,7 @@ export default defineConfig({
   platform: 'node',
   dts: false,
   clean: true,
-  // "vscode" is a virtual module the extension host injects at runtime —
-  // never a real package to bundle. @kbach/core-engine's Node-target WASM
-  // glue resolves its .wasm file relative to its own __dirname (see that
-  // package's own build script comment) — bundling it in would break that
-  // relative lookup, same reason @kbach/react's tsup config externals it
-  // instead of inlining it.
+  // "vscode" comes from the editor. The engine's glue finds its .wasm next to itself, so it stays a
+  // separate file.
   external: ['vscode', '@kbach/core-engine', '@kbach/core-engine/node'],
 });

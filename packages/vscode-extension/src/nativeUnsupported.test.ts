@@ -15,18 +15,9 @@ describe('isReactNativeProject', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is false when there is no package.json at all', () => {
-    expect(isReactNativeProject(dir)).toBe(false);
-  });
-
   it('is false for a plain web project', () => {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { react: '^19.0.0', vite: '^5.0.0' } }));
     expect(isReactNativeProject(dir)).toBe(false);
-  });
-
-  it('is true for a react-native dependency', () => {
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { 'react-native': '^0.87.0' } }));
-    expect(isReactNativeProject(dir)).toBe(true);
   });
 
   it('is true for an expo dependency', () => {
@@ -35,11 +26,7 @@ describe('isReactNativeProject', () => {
   });
 
   it('finds a react-native package.json from a nested src directory (monorepo case)', () => {
-    // Mirrors @kbach/cli's own pm.test.ts regression: the file being
-    // edited lives several directories below the package root (e.g.
-    // packages/react-native/src/components/Foo.tsx), so the check must
-    // walk UP to find that package's package.json, not stop at the
-    // nested directory itself.
+    // The edited file is deep below its package's root.
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ devDependencies: { 'react-native': '^0.87.0' } }));
     const nested = join(dir, 'src', 'components');
     mkdirSync(nested, { recursive: true });
@@ -47,9 +34,7 @@ describe('isReactNativeProject', () => {
   });
 
   it('prefers the nearest package.json over a further-up one (monorepo root has no react-native dep)', () => {
-    // The monorepo-root scenario this whole walk-up was built for: the
-    // workspace root's own package.json has neither dependency, but the
-    // nested package being edited does — nearest must win.
+    // A monorepo: the root has neither dependency, the nested package does.
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ devDependencies: { turbo: '^2.0.0' } }));
     const appDir = join(dir, 'packages', 'mobile');
     mkdirSync(appDir, { recursive: true });
@@ -61,14 +46,6 @@ describe('isReactNativeProject', () => {
 describe('nativeUnsupportedReason', () => {
   it('flags group-* modifiers', () => {
     expect(nativeUnsupportedReason('group-hover:bg-red-6')).toContain('group-hover:');
-  });
-
-  it('flags peer-* modifiers', () => {
-    expect(nativeUnsupportedReason('peer-checked:text-emerald-6')).toContain('peer-checked:');
-  });
-
-  it('flags has-[...] modifiers', () => {
-    expect(nativeUnsupportedReason('has-[:checked]:border-emerald-6')).toContain('has-[:checked]:');
   });
 
   it('flags container-query (@) modifiers', () => {

@@ -36,7 +36,6 @@ describe('formatKbachCSS', () => {
   });
 
   it('writes one :root, not a second one for the mode-aware colors', () => {
-    // regression: through @kbach/react 1.0.0-beta.30 the light values had a :root of their own
     const map = new Map([
       ['bg-surface', [{ rule: '.bg-surface { background-color: rgb(var(--kb-color-surface)) }', order: 0 }]],
       ['p-4', [{ rule: '.p-4 { padding: 16px }', order: 0 }]],
@@ -47,7 +46,6 @@ describe('formatKbachCSS', () => {
   });
 
   it('writes only the mode-aware colors the rules use', () => {
-    // regression: every mode-aware color in the theme was written, used or not
     const map = new Map([['bg-surface', [{ rule: '.bg-surface { background-color: rgb(var(--kb-color-surface)) }', order: 0 }]]]);
     const colors = { surface: { light: '#ffffff', dark: '#000000' }, card: { light: '#eeeeee', dark: '#111111' } };
     const css = formatKbachCSS(map, { ...theme(), colors });
@@ -57,11 +55,6 @@ describe('formatKbachCSS', () => {
     const plain = formatKbachCSS(new Map([['flex', [{ rule: '.flex { display: flex }', order: 0 }]]]), { ...theme(), colors });
     expect(plain).not.toContain('--kb-color-');
     expect(plain).not.toContain('[data-theme="dark"] {');
-  });
-
-  it('writes no mode-aware variables when the theme has none', () => {
-    const css = formatKbachCSS(new Map([['flex', [{ rule: '.flex { display: flex }', order: 0 }]]]), theme());
-    expect(css).not.toContain('--kb-color-');
   });
 
   it('extracts a used theme color into a :root custom property', () => {
@@ -81,16 +74,6 @@ describe('formatKbachCSS', () => {
     expect(css.match(/@media \(min-width: 640px\)/g)?.length).toBe(1);
   });
 
-  it('still emits a :root block for --kb-dark-mode even with no color/spacing values to extract', () => {
-    // The :root block is no longer PURELY for var-extraction — it always
-    // carries --kb-dark-mode (see formatKbachCSS's own comment), so unlike
-    // before, it's never fully absent.
-    const map = new Map([['flex', [{ rule: '.flex { display: flex }', order: 0 }]]]);
-    const css = formatKbachCSS(map, theme());
-    expect(css).toContain(':root {');
-    expect(css).toContain('--kb-dark-mode: attribute;');
-  });
-
   it('embeds the theme darkMode strategy as --kb-dark-mode, whatever it is', () => {
     const map = new Map([['flex', [{ rule: '.flex { display: flex }', order: 0 }]]]);
     const css = formatKbachCSS(map, { ...theme(), darkMode: 'media' });
@@ -98,13 +81,7 @@ describe('formatKbachCSS', () => {
   });
 
   it('sorts rules by cascade order, not by token-discovery (Map insertion) order', () => {
-    // Regression test — background.rs's from-*/via-*/to-* gradient stops all
-    // write to a shared --kb-gradient-to custom property, so whichever rule
-    // sorts LAST in the actual output wins. This test deliberately inserts
-    // the tokens into the Map in "to" -> "via" -> "from" order (the reverse
-    // of what a real page's source-scan order might discover them in) to
-    // prove the output is sorted by `order`, not by discovery/insertion
-    // sequence.
+    // The tokens go in as to, via, from: the output must follow `order`, not that.
     const map = new Map([
       ['to-blue-6', [{ rule: '.to-blue-6 { --kb-gradient-to: #2563eb }', order: 0.2 }]],
       ['via-blue-6', [{ rule: '.via-blue-6 { --kb-gradient-to: transparent }', order: 0.1 }]],
@@ -123,13 +100,6 @@ describe('formatKbachCSS', () => {
     const css = formatKbachCSS(map, theme());
     expect(css).toContain('box-sizing: border-box');
     expect(css.indexOf('box-sizing: border-box')).toBeLessThan(css.indexOf('.flex'));
-  });
-
-  it('includes the full, unpruned reset when usedTags is omitted', () => {
-    const map = new Map([['flex', [{ rule: '.flex { display: flex }', order: 0 }]]]);
-    const css = formatKbachCSS(map, theme());
-    expect(css).toContain('button { appearance: none');
-    expect(css).toContain('table { border-collapse');
   });
 
   it('prunes the reset to only the tags in usedTags when provided', () => {

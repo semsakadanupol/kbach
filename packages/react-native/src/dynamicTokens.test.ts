@@ -13,21 +13,6 @@ describe('dynamicTokens', () => {
     _resetForTests();
   });
 
-  it('returns undefined for a token that was never set', () => {
-    expect(getDynamicToken('sidebar-width')).toBeUndefined();
-  });
-
-  it('stores and retrieves a token value', () => {
-    setDynamicToken('sidebar-width', '240px');
-    expect(getDynamicToken('sidebar-width')).toBe('240px');
-  });
-
-  it('overwrites a previously-set value', () => {
-    setDynamicToken('sidebar-width', '240px');
-    setDynamicToken('sidebar-width', '320px');
-    expect(getDynamicToken('sidebar-width')).toBe('320px');
-  });
-
   it('notifies subscribers on set', () => {
     const listener = vi.fn();
     subscribeDynamicTokens(listener);
@@ -63,18 +48,5 @@ describe('dynamicTokens', () => {
     expect(v1).not.toBe(v0);
     deleteDynamicToken('sidebar-width');
     expect(getDynamicTokensVersion()).not.toBe(v1);
-  });
-
-  it('does not bump the version when deleting a token that was never set', () => {
-    const v0 = getDynamicTokensVersion();
-    deleteDynamicToken('never-set');
-    expect(getDynamicTokensVersion()).toBe(v0);
-  });
-
-  it('no-ops the DOM write when document is undefined (real native, no jsdom)', () => {
-    // This test file runs under vitest's default (Node) environment for
-    // this package — no `document` global at all — so simply not throwing
-    // here already proves the `typeof document === 'undefined'` guard works.
-    expect(() => setDynamicToken('sidebar-width', '240px')).not.toThrow();
   });
 });

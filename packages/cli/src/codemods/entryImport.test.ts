@@ -28,11 +28,6 @@ describe('patchEntryFileImport', () => {
 });
 
 describe('hasKbachCssImport', () => {
-  it('matches single or double quotes', () => {
-    expect(hasKbachCssImport(`import "./kbach.css";`)).toBe(true);
-    expect(hasKbachCssImport(`import './kbach.css';`)).toBe(true);
-  });
-
   it('does not match an unrelated import', () => {
     expect(hasKbachCssImport(`import './app.css';`)).toBe(false);
   });

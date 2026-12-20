@@ -1,17 +1,8 @@
-// Copies Kbach's rules for AI assistants from their one source,
-// packages/cli/src/aiRules.ts (AI_RULES), into:
-//   - packages/{react,react-native,browser}/llms.txt (published with each package)
-//   - the "For AI assistants" section of each package's README.md
-//
-// The docs (their own repository since 2026-11-25, github.com/semsakadanupol/
-// kbach-docs) keep a copy too: their tests/e2e/ai-rules.mjs compares it with
-// the rules in the published @kbach/react's llms.txt, so a rules change
-// reaches the docs with the next react release.
+// Copies the AI rules from packages/cli/src/aiRules.ts into each package's llms.txt. The docs keep
+// their own copy, which their tests compare with @kbach/react's llms.txt.
 //
 //   node scripts/sync-ai-rules.mjs          write the copies
-//   node scripts/sync-ai-rules.mjs --check  only report copies that differ (exit 1)
-//
-// `npm run verify:generated` (at the root, and in CI) runs the --check.
+//   node scripts/sync-ai-rules.mjs --check  report copies that differ (exit 1)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,33 +19,9 @@ const PACKAGES = {
   browser: 'Plain HTML pages: one script tag from a CDN styles the page in the browser.',
 };
 
-const START = '<!-- kbach:ai-rules:start -->';
-const END = '<!-- kbach:ai-rules:end -->';
-const readmeSection = `${START}
-## For AI assistants
-
-AI models learned Tailwind CSS, not Kbach. Give your assistant these rules (they're also in \`llms.txt\` in this package, and \`npx @kbach/cli ai\` writes them into your project's \`AGENTS.md\`):
-
-\`\`\`text
-${RULES}
-\`\`\`
-${END}`;
-
 const wanted = new Map();
 for (const [pkg, about] of Object.entries(PACKAGES)) {
   wanted.set(`packages/${pkg}/llms.txt`, `# @kbach/${pkg}\n\n> ${about} Part of Kbach.\n\n## Rules for AI assistants\n\n${RULES}\n`);
-  const readmePath = `packages/${pkg}/README.md`;
-  const readme = readFileSync(join(root, readmePath), 'utf-8').replace(/\r\n/g, '\n');
-  const s = readme.indexOf(START);
-  const e = readme.indexOf(END);
-  const next =
-    s !== -1 && e > s
-      ? readme.slice(0, s) + readmeSection + readme.slice(e + END.length)
-      : // before "## License", or at the end
-        readme.includes('\n## License')
-        ? readme.replace('\n## License', '\n' + readmeSection + '\n\n## License')
-        : readme.trimEnd() + '\n\n' + readmeSection + '\n';
-  wanted.set(readmePath, next);
 }
 
 let differ = 0;

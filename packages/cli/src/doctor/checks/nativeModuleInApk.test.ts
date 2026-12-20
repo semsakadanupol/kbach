@@ -4,9 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkNativeModuleInApk } from './nativeModuleInApk';
 
-// Reuses zipEntries.test.ts's approach — a hand-built, structurally-valid
-// zip is enough here too, since the check under test never decompresses
-// anything, only lists names and compares mtimes.
+// A hand-built zip, like zipEntries.test.ts's: the check only reads names and dates.
 function buildMinimalZip(names: string[]): Buffer {
   const parts: Buffer[] = [];
   const centralParts: Buffer[] = [];
@@ -67,7 +65,7 @@ describe('checkNativeModuleInApk', () => {
     writeFileSync(join(apkDir, 'app-debug.apk'), buildMinimalZip(['AndroidManifest.xml', 'classes.dex']));
     const result = checkNativeModuleInApk(root);
     expect(result?.status).toBe('fail');
-    expect(result?.fix).toContain("doesn't contain kbach's native module");
+    expect(result?.fix).toContain('built without Kbach');
   });
 
   it('passes when the APK contains the native .so and no newer package install exists', () => {
@@ -95,6 +93,6 @@ describe('checkNativeModuleInApk', () => {
 
     const result = checkNativeModuleInApk(root);
     expect(result?.status).toBe('fail');
-    expect(result?.fix).toContain('installed/updated after');
+    expect(result?.fix).toContain('changed after the last build');
   });
 });

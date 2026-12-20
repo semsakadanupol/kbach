@@ -1,35 +1,16 @@
 /**
- * Port of `resolvers/transform.rs`'s `native_resolve` ONLY — the web half
- * of that file (`resolve`, the CSS-custom-property composition technique)
- * has no RN equivalent and is deliberately not ported here at all (see
- * resolveUtilityNative.ts's own doc comment for the jsEngine's general
- * "native subset only" scope).
+ * A copy of `resolvers/transform.rs`'s `native_resolve`. React Native's `transform` is an ordered
+ * array (`[{ translateX: 16 }, { rotate: '45deg' }]`), so each utility gives one `"transform-op-*"`
+ * declaration, and resolveStyle.ts builds the array. `transform-op-none` clears it.
  *
- * RN's `transform` style is a plain ordered array of single-key objects
- * (`[{ translateX: 16 }, { rotate: '45deg' }]`) with no cascade to compose
- * against, so — same as the Rust port — each utility here emits one
- * synthetic `"transform-op-*"` marker declaration instead; resolveStyle.ts's
- * own accumulator collects whichever of these appear on an element (last
- * write per op wins) and assembles the final ordered `transform` array from
- * them. `transform-op-none` is a sentinel resolveStyle.ts clears the whole
- * accumulator on, mirroring `transform-none`'s CSS meaning.
- *
- * Deliberately narrower than real Tailwind's full transform vocabulary:
- * `translate-z`/`scale-z` (RN's array has no `translateZ`/`scaleZ` op),
- * `perspective`/`perspective-origin`/`origin` (no stable, version-
- * independent RN equivalent), and `transform-gpu`/`transform-cpu` (no
- * CPU/GPU compositing distinction in RN's style system) all stay
- * unresolved here, same as on the Rust/native-module side.
+ * Not supported on native: `translate-z`, `scale-z`, `perspective`, `origin`, `transform-gpu` and
+ * `transform-cpu`.
  */
 import { decl, resolveNegatableSize, type Declaration } from '../shared';
 import type { ParsedClass } from '../parser';
 import type { ThemeConfig } from '../../theme';
 
-/**
- * Non-arbitrary: `scale-150` -> value="150" -> 150/100 = 1.5. Arbitrary:
- * `scale-[1.75]` -> 1.75 directly. A leading `-` mirrors (`-scale-x-100`
- * is -1), like transform.rs.
- */
+/** `scale-150` is 1.5; `scale-[1.75]` is 1.75. A leading `-` mirrors (`-scale-x-100` is -1). */
 function scaleFactor(parsed: ParsedClass): number | null {
   if (parsed.value === null || parsed.value.trim() === '') return null;
   const n = Number(parsed.value);
@@ -73,14 +54,7 @@ export function resolveNative(parsed: ParsedClass, theme: ThemeConfig): Declarat
     case 'backface-hidden':
       return [decl('backface-visibility', 'hidden')];
     case 'translate-x': {
-      // resolveNegatableSize, not resolveNegatableLength — real Tailwind
-      // gives translate-x/y the same percentage-fraction scale as
-      // top/right/bottom/left (translate-x-1/2 -> 50%), which the classic
-      // `left-1/2 -translate-x-1/2` centering trick relies on. The plain
-      // helper silently dropped the declaration entirely for any -1/2-style
-      // value, since a bare "1/2".parse<f64>() (its Rust counterpart) /
-      // Number("1/2") (here) both fail. Mirrors the same fix in
-      // resolvers/transform.rs's `resolve`/`native_resolve`.
+      // Uses resolveNegatableSize so fractions work (`-translate-x-1/2`).
       const v = resolveNegatableSize(theme, parsed);
       return v === null ? null : [decl('transform-op-translate-x', v)];
     }

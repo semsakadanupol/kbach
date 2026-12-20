@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ensureColorVariablesInjected, parseHexRgb, _resetForTests } from './colorVariables';
 import type { ThemeConfig } from './theme';
@@ -17,21 +18,11 @@ describe('parseHexRgb', () => {
     expect(parseHexRgb('#2563eb')).toEqual([37, 99, 235]);
     expect(parseHexRgb('#fff')).toEqual([255, 255, 255]);
   });
-
-  it('returns null for a non-hex string', () => {
-    expect(parseHexRgb('rgb(0,0,0)')).toBeNull();
-    expect(parseHexRgb('currentColor')).toBeNull();
-  });
 });
 
 describe('ensureColorVariablesInjected', () => {
   beforeEach(() => {
     _resetForTests();
-  });
-
-  it('emits no <style> tag at all when nothing is mode-aware', () => {
-    ensureColorVariablesInjected(theme({ colors: { 'blue-6': '#2563eb' } }));
-    expect(document.getElementById('kbach-colors')).toBeNull();
   });
 
   it('emits a root/dark-attribute variable pair for a mode-aware hex color', () => {

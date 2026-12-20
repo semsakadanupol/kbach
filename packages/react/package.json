@@ -1,14 +1,22 @@
 {
   "name": "@kbach/react",
-  "version": "1.1.2-beta.3",
+  "version": "0.0.1-beta.0",
   "description": "A utility-first styling engine for React, powered by a Rust/WASM core: Tailwind CSS-compatible utility class names with Kbach's own color palette.",
   "keywords": [
-    "css",
+    "kbach",
     "react",
-    "tailwind",
+    "css",
     "utility-first",
-    "wasm",
-    "styling"
+    "utility-classes",
+    "tailwind",
+    "styling",
+    "dark-mode",
+    "vite",
+    "vite-plugin",
+    "postcss",
+    "postcss-plugin",
+    "nextjs",
+    "wasm"
   ],
   "license": "MIT",
   "author": "semsakadanupol",
@@ -152,16 +160,16 @@
     "generate:vocabulary": "node scripts/generate-vocabulary.mjs src/tools/generatedVocabulary.ts"
   },
   "dependencies": {
-    "@kbach/core-engine": "1.1.2-beta.1"
+    "@kbach/core-engine": "0.0.1-beta.0"
   },
   "devDependencies": {
-    "@types/react": "^19.2.0",
+    "@types/react": "^19.2.18",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^30.0.1",
-    "next": "^16.0.0",
-    "postcss": "^8.4.0",
-    "tsup": "^8.0.0",
-    "typescript": "^6.0.0",
+    "next": "^16.4.6",
+    "postcss": "^8.5.35",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },

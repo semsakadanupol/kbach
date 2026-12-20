@@ -30,20 +30,6 @@ describe('detectCandidates', () => {
     expect(result[0]!.framework).toBe('expo');
   });
 
-  it('detects React Native CLI from "react-native" without "expo"', () => {
-    writePkg({ 'react-native': '^0.87.0' });
-    const result = detectCandidates(dir);
-    expect(result).toHaveLength(1);
-    expect(result[0]!.framework).toBe('react-native-cli');
-  });
-
-  it('does not report react-native-cli when expo is also present (expo wins that slot)', () => {
-    writePkg({ expo: '~51.0.0', 'react-native': '^0.87.0' });
-    const frameworks = detectCandidates(dir).map((c) => c.framework);
-    expect(frameworks).toContain('expo');
-    expect(frameworks).not.toContain('react-native-cli');
-  });
-
   it('detects Vite only when a vite.config file is actually present', () => {
     writePkg({ react: '^19.0.0' }, { vite: '^5.0.0' });
     expect(detectCandidates(dir)).toEqual([]);

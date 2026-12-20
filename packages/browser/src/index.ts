@@ -3,16 +3,12 @@ import { startKbachCdn, type KbachCdnApi } from './runtime';
 import { resolveWasmUrl } from './wasmUrl';
 
 /**
- * Entry point of @kbach/browser (`dist/kbach.js`, an IIFE for a classic
- * `<script src>` tag with no bundler and no React):
+ * The CDN script, `dist/kbach.js`, for a page with no bundler:
  *
  *   <script>window.kbachConfig = { extend: { colors: { brand: '#ff6b35' } } }</script>
  *   <script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>
  *
- * There's no `import.meta.url` here, so the `.wasm` location comes from
- * the script tag itself. See `resolveWasmUrl` for the rules, including
- * `data-wasm="/path/to/kbach_core_engine_bg.wasm"` for self-hosting the two
- * files in different places.
+ * The `.wasm` is found from the script tag: see `resolveWasmUrl`.
  */
 declare global {
   interface Window {

@@ -1,13 +1,10 @@
 #!/usr/bin/env node
-// Generates a TS file exporting Kbach's default color palette, sourced from
-// Rust (packages/core-engine/src/theme.rs's DEFAULT_COLORS) via the
-// already-synchronous Node-target WASM build (dist-node/, not dist/ — see
-// the Phase 16 plan for why the browser target can't be used the same way).
+// Writes a TS file with Kbach's default colors, taken from DEFAULT_COLORS in
+// packages/core-engine/src/theme.rs through the Node WASM build (dist-node/, which loads
+// synchronously).
 //
-// Usage: node generate-palette.mjs <output-path-relative-to-cwd>
-// Run manually when the Rust palette changes — not wired into any
-// prebuild/pretest hook, see packages/react's and packages/react-native's
-// package.json "generate:colors" scripts.
+// Usage: node generate-palette.mjs <output-path-relative-to-cwd> Run by hand when the Rust palette
+// changes, through the "generate:colors" scripts of packages/react and packages/react-native.
 
 import { createRequire } from 'module';
 import { writeFileSync, mkdirSync } from 'fs';
@@ -23,9 +20,7 @@ if (!outputArg) {
   process.exit(1);
 }
 
-// require(), not import — dist-node/kbach_core_engine.js is wasm-pack's
-// `--target nodejs` CommonJS output; requiring it directly sidesteps any
-// ESM/CJS interop ambiguity for a plain script invocation like this one.
+// require(): dist-node/kbach_core_engine.js is CommonJS.
 const { default_colors_json } = require(join(thisDir, '..', 'dist-node', 'kbach_core_engine.js'));
 
 const palette = JSON.parse(default_colors_json());

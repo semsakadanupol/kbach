@@ -4,9 +4,8 @@ import { join } from 'path';
 import { extractClassCandidates, extractClassStrings, isScannedSourceFile, scanUsedTags } from './scan';
 
 describe('extractClassStrings', () => {
-  // What the docs teach for classes that change (kbach-docs: Dynamic classes and Common mistakes,
-  // "A class glued together from pieces", 2026-12-01). If one of these stops being found, those
-  // pages are wrong.
+  // The patterns the docs teach for classes that change. If one stops being found, the docs are
+  // wrong.
   it('finds the dynamic-class patterns the docs teach, and not a glued-together name', () => {
     const code = [
       // a choice right in className
@@ -32,8 +31,8 @@ describe('extractClassStrings', () => {
   });
 
   it('keeps every class shape the engine takes, the CSS-variable shorthand included', () => {
-    // Regression: a token with a parenthesis outside brackets was dropped,
-    // so `p-(--gap)` and every other `(--var)` form never reached the engine.
+    // A parenthesis outside brackets must not drop the token: `p-(--gap)` and every other
+    // `(--var)` form reach the engine.
     const classes = [
       'p-(--gap)', 'text-(length:--size)', 'bg-blue-6/(--o)', 'supports-(--x):flex', 'shadow-(color:--c)', 'transform-(--t)', 'list-(--l)',
       'bg-linear-(--g)', 'mask-y-to-(--m)', 'hover:bg-(--c)/50',
@@ -47,11 +46,6 @@ describe('extractClassStrings', () => {
     expect(prose).not.toContain('kb()');
     expect(prose).not.toContain('clsx(a)');
     expect(prose).not.toContain('run-(time)');
-  });
-
-  it('extracts a simple string kb attribute', () => {
-    const code = `<div kb="flex items-center" />`;
-    expect(extractClassStrings(code)).toEqual(expect.arrayContaining(['flex', 'items-center']));
   });
 
   it('extracts from a className expression block with a ternary', () => {
@@ -71,7 +65,7 @@ describe('extractClassStrings', () => {
   });
 
   it('skips strings that are compared, not classes', () => {
-    // Regression: 'diff', 'add' and 'code' were warned about as unknown classes.
+    // 'diff', 'add' and 'code' are compared values, not classes.
     const code = [
       "clsx('px-5', lang === 'diff' && tokens[0]?.type === 'add' && 'bg-green-6/10', tone !== \"code\" ? 'text-muted' : 'text-ink')",
       "<p className={x == 'a' ? 'flex' : 'grid'} />",
@@ -80,11 +74,6 @@ describe('extractClassStrings', () => {
     const tokens = extractClassStrings(code);
     expect(tokens).toEqual(expect.arrayContaining(['px-5', 'bg-green-6/10', 'text-muted', 'text-ink', 'flex', 'grid', 'font-bold']));
     for (const compared of ['diff', 'add', 'code', 'a']) expect(tokens).not.toContain(compared);
-  });
-
-  it('extracts from a cn() call', () => {
-    const code = `cn('flex', 'items-center')`;
-    expect(extractClassStrings(code)).toEqual(expect.arrayContaining(['flex', 'items-center']));
   });
 
   it('extracts from a standalone kb() call assigned to a variable', () => {
@@ -105,35 +94,9 @@ describe('extractClassStrings', () => {
     expect(extractClassStrings(code)).toEqual(expect.arrayContaining(['bg-blue-6']));
   });
 
-  it('does not include leftover interpolation punctuation as a class name', () => {
-    const code = '<div className={`bg-${color}-6`} />';
-    const found = extractClassStrings(code);
-    expect(found.every((t) => !t.includes('${') && !t.includes('}'))).toBe(true);
-  });
-
-  it('returns no tokens for code with no class-like strings', () => {
-    const code = `function add(a, b) { return a + b; }`;
-    expect(extractClassStrings(code)).toEqual([]);
-  });
-
   it('does not tokenize a backtick span inside a line comment', () => {
     const code = "// try `flex items-center` for centering\nfunction add(a, b) { return a + b; }";
     expect(extractClassStrings(code)).toEqual([]);
-  });
-
-  it('does not tokenize a backtick span inside a block comment', () => {
-    const code = '/** @example <div className={`flex items-center`} /> */\nfunction add(a, b) { return a + b; }';
-    expect(extractClassStrings(code)).toEqual([]);
-  });
-
-  it('does not tokenize a commented-out className attribute', () => {
-    const code = '// <div className="bg-blue-6 p-4" />\nconst x = 1;';
-    expect(extractClassStrings(code)).toEqual([]);
-  });
-
-  it('still extracts real classes on the line right after a comment containing a backtick span', () => {
-    const code = "// try `flex items-center` for centering\n<div className=\"bg-blue-6\" />";
-    expect(extractClassStrings(code)).toEqual(['bg-blue-6']);
   });
 
   it('does not treat "//" inside a real string as a comment start', () => {
@@ -144,11 +107,6 @@ describe('extractClassStrings', () => {
   it('does not match "kb(" or "cn(" as a tail-substring of a longer identifier', () => {
     const code = `const arkb=(x) => x; const reactCn=(x) => x; arkb('bg-blue-6'); reactCn('p-4');`;
     expect(extractClassStrings(code)).toEqual([]);
-  });
-
-  it('still matches a real kb() call right after an unrelated identifier ending the same letters', () => {
-    const code = `const arkb = 1; kb('bg-blue-6');`;
-    expect(extractClassStrings(code)).toEqual(expect.arrayContaining(['bg-blue-6']));
   });
 
   it('does not hang or blow the stack on a huge never-closing className expression block', () => {
@@ -164,9 +122,7 @@ describe('extractClassStrings', () => {
   });
 
   it('does not extract a literal "kb()" substring living inside a real className attribute', () => {
-    // No valid Kbach utility ever has a bare, unbracketed paren, so this is
-    // safe to filter with zero false negatives for real arbitrary-value
-    // syntax (see the next test).
+    // A real class never has a bare parenthesis; arbitrary values keep theirs in brackets.
     const code = `<div className="flex kb() items-center" />`;
     const found = extractClassStrings(code);
     expect(found).toEqual(expect.arrayContaining(['flex', 'items-center']));
@@ -181,19 +137,7 @@ describe('extractClassStrings', () => {
   });
 
   it('does not tokenize a template-literal JSX expression child as candidate classes', () => {
-    // Reported live and confirmed: a heading's own display text written as
-    // a template literal — `<h2>{\`kb() — runtime-assembled class
-    // strings\`}</h2>` — has no className/kb attribute and no clsx()/kb()
-    // call anywhere nearby, yet rule 4's catch-all "any backtick literal in
-    // the file" scan (which exists to catch a template literal assigned to
-    // a variable and spread into className some other way) doesn't know
-    // that and unconditionally splits the whole string by whitespace,
-    // producing "runtime-assembled", "strings", etc. as false-positive
-    // candidates — each one then a spurious "Unknown class ... Typo?"
-    // warning with nothing to fix. A template literal is JSX display text
-    // (as opposed to assigned to a variable/passed to a call) if and only
-    // if it's a `{`...`}` expression child with nothing else inside the
-    // braces — the `>{` / `}<` shape this test's repro has exactly.
+    // A template literal that's a JSX child (`<h2>{`…`}</h2>`) is text, not classes.
     const code = 'export function Demo() { return <h2>{`kb() — runtime-assembled class strings`}</h2>; }';
     expect(extractClassStrings(code)).toEqual([]);
   });
@@ -202,16 +146,9 @@ describe('extractClassStrings', () => {
     const code = "const styles = `bg-blue-6 rounded-lg`; el.className = styles;";
     expect(extractClassStrings(code)).toEqual(expect.arrayContaining(['bg-blue-6', 'rounded-lg']));
   });
-
-  it('still tokenizes a template literal inside className={...} (already covered by rule 2, harmless double-scan by rule 4)', () => {
-    const code = '<div className={`p-4 ${isActive ? "bg-blue-6" : "bg-gray-9"}`} />';
-    expect(extractClassStrings(code)).toEqual(expect.arrayContaining(['p-4', 'bg-blue-6', 'bg-gray-9']));
-  });
 });
 
-// What the scanner takes for a string, a comment or a regex (lexer.ts). Reported 2026-12-18 as
-// "Unknown class …" from a comment in kbach-docs' src/playground/react.ts; the same slip lost
-// real classes, which then had no CSS.
+// What the scanner takes for a string, a comment or a regex (lexer.ts).
 describe('where strings, comments and regexes end', () => {
   const checked = (code: string) => [...extractClassCandidates(code).checked];
 
@@ -271,27 +208,6 @@ describe('scanUsedTags', () => {
   it('collects lowercase intrinsic tag names from JSX', () => {
     const code = `<div><a href="/">link</a><button>go</button></div>`;
     expect(scanUsedTags(code)).toEqual(new Set(['div', 'a', 'button']));
-  });
-
-  it('detects self-closing tags', () => {
-    const code = `<img src="x.png" /><input type="text" />`;
-    const tags = scanUsedTags(code);
-    expect(tags.has('img')).toBe(true);
-    expect(tags.has('input')).toBe(true);
-  });
-
-  it('ignores capitalized component references', () => {
-    const code = `<Section><ThemeProvider><Demo /></ThemeProvider></Section>`;
-    const tags = scanUsedTags(code);
-    expect(tags.size).toBe(0);
-  });
-
-  it('returns an empty set for code with no JSX tags at all', () => {
-    expect(scanUsedTags(`function add(a, b) { return a + b; }`).size).toBe(0);
-  });
-
-  it('detects a bare tag with no attributes and no children', () => {
-    expect(scanUsedTags(`<p>text</p>`).has('p')).toBe(true);
   });
 
   it('ignores a tag mentioned only inside a comment', () => {

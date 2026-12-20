@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { mergeAdjacentRules, parseRule } from './ruleMerge';
 import { formatKbachCSS } from './format';

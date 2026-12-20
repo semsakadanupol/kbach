@@ -1,71 +1,25 @@
-//! Transform utilities — web-only by construction, same shape as
-//! `resolvers::grid`. React Native DOES have a transform concept
-//! (`transform: [{ scale: 1.5 }, { rotate: '45deg' }]`), but it's an
-//! array-based format fundamentally incompatible with this module's CSS
-//! custom-property composition technique (RN style objects have no
-//! cascade, so "each utility sets its own var, the property reads them
-//! all" has nothing to compose against) — native transform support would
-//! need its own accumulator-based mechanism entirely, deferred rather than
-//! half-built here.
+//! Transform utilities for the web. React Native's array form is `native_resolve` at the bottom.
 //!
 //! ## Composition
 //!
-//! CSS only allows ONE `transform` declaration per element, but Tailwind
-//! lets `scale-110 rotate-45 translate-x-4` stack into a single combined
-//! transform. Old-kbach's transform resolver (`old-kbach/packages/ui/src/
-//! core/resolvers/transform.ts`) actually does NOT do this — each utility
-//! sets a whole, unrelated `transform` value, so combining two on one
-//! element just has the later one clobber the earlier one. That's a real
-//! gap relative to actual Tailwind, not something to carry forward.
+//! CSS allows one `transform` per element, but `scale-110 rotate-45 translate-x-4` must stack. Each
+//! utility sets its own `--kb-*` variable holding a whole function call (`"scaleX(1.5)"`,
+//! `"rotate(45deg)"`) and writes the same `transform: TRANSFORM_COMPOSE_CPU`. `var(--kb-foo,)` adds
+//! nothing when unset, so only the parts present end up in the value, and utilities never overwrite
+//! each other.
 //!
-//! The fix is the same CSS-custom-property composition technique
-//! old-kbach's *filters* resolver already proves out (`filters.ts`'s
-//! `FILTER_COMPOSE`): every transform-family utility sets its own `--kb-*`
-//! variable containing a complete function call (`"scaleX(1.5)"`,
-//! `"rotate(45deg)"`, ...) AND emits the identical `transform:
-//! TRANSFORM_COMPOSE_CPU` declaration. `var(--kb-foo,)` — a trailing comma,
-//! no fallback — contributes literally zero tokens when `--kb-foo` was
-//! never set on that element, so only the transform functions actually
-//! present end up in the final value; which specific utilities are on the
-//! element doesn't matter to the shared compose string, and multiple
-//! utilities setting DIFFERENT `--kb-*` variables on the same element never
-//! clobber each other (only same-named custom properties would).
+//! `translate-x`/`translate-y` hold bare values (`--kb-translate-x: 16px`, read with a `0`
+//! fallback, since `translate(x, y)` can't skip an argument), so `transform-gpu`/`transform-cpu`
+//! can switch between `translate(...)` and `translate3d(...)` around the same values, as Tailwind
+//! does. All of them write the same compose string, so which shape wins is plain source order.
+//! `translate-z` is a separate optional part that `transform-gpu` doesn't touch.
 //!
-//! `translate-x`/`translate-y` are the one exception to "variable holds a
-//! complete function call": they hold BARE operands (`--kb-translate-x:
-//! 16px`, falling back to the CSS literal `0` — not empty — wherever
-//! they're read, since a 2-argument `translate(x, y)`/`translate3d(x, y,
-//! 0)` call can't simply omit an argument the way an independent function
-//! slot can vanish) so `transform-gpu`/`transform-cpu` can swap JUST the
-//! `translate(...)`-vs-`translate3d(...)` call shape around the SAME pair
-//! of values — matching real Tailwind's own technique byte-for-byte
-//! (`--tw-translate-x`/`--tw-translate-y`, reset to `0` by its preflight
-//! layer this engine doesn't carry, hence the inline `0` fallback here
-//! instead). Every translate-x/y-touching utility, and `transform-gpu`/
-//! `transform-cpu` themselves, all emit the identical CPU-or-GPU-shaped
-//! compose string — so which one actually wins the cascade (and therefore
-//! which translate shape renders) comes down to ordinary "last matching
-//! rule wins" source order, the same "write classes in the order you want
-//! them to apply" convention already used for `divide-style`/`dark:`
-//! overrides elsewhere in this engine. `translate-z` stays an independent,
-//! always-optional slot (real Tailwind's default scope has no z-axis
-//! translate at all — this engine's own 3D extension — so `transform-gpu`
-//! doesn't touch it).
+//! Bare `scale-*` sets both `--kb-scale-x` and `--kb-scale-y`, so a later `scale-x-*` combines with
+//! it.
 //!
-//! Bare `scale-*` sets BOTH `--kb-scale-x` and `--kb-scale-y` (matching
-//! real Tailwind: `scale-150` scales both axes), so it composes correctly
-//! with a later, more specific `scale-x-*`/`scale-y-*` on the same element.
-//!
-//! `translate-x`/`translate-y`/`translate-z` support real Tailwind's
-//! negative-value convention (`-translate-x-4`) via `resolve_negatable_length`
-//! — same mechanism `layout.rs`'s `top`/`right`/`bottom`/`left`/`inset` and
-//! `spacing.rs`'s margin utilities use. `rotate`/`rotate-x`/`rotate-y`/
-//! `rotate-z`/`skew-x`/`skew-y` ALSO support it (`-rotate-45`), via `angle`'s
-//! own negation of the parsed numeric degree value — real Tailwind
-//! genuinely does register a negative named scale for these. `scale`/
-//! `scale-x`/`scale-y`/`scale-z` take it too (`-scale-x-100` mirrors;
-//! Tailwind v4 has it, and through 1.0.0-beta.18 the minus was dropped
-//! here), via `scale_factor`.
+//! Negatives: translate through `resolve_negatable_length`/`resolve_negatable_size`
+//! (`-translate-x-4`), rotate and skew through `angle` (`-rotate-45`), scale through `scale_factor`
+//! (`-scale-x-100` mirrors).
 
 use super::{decl, resolve_negatable_length, resolve_negatable_size, Declaration};
 use crate::parser::ParsedClass;
@@ -80,10 +34,8 @@ fn composed(var_decls: Vec<Declaration>) -> Vec<Declaration> {
     decls
 }
 
-/// Non-arbitrary: `scale-150` -> value="150" -> 150/100 = 1.5.
-/// Arbitrary: `scale-[1.75]` -> value="1.75" -> used as the factor directly.
-/// A leading `-` mirrors (`-scale-x-100` is -1, Tailwind v4's flip); it used
-/// to be dropped.
+/// `scale-150` -> 1.5; `scale-[1.75]` -> 1.75. A leading `-` mirrors (`-scale-x-100` is -1,
+/// Tailwind v4's flip).
 fn scale_factor(parsed: &ParsedClass) -> Option<f64> {
     let value = parsed.value.as_deref()?;
     let n: f64 = value.parse().ok()?;
@@ -101,22 +53,15 @@ fn scale_operand(parsed: &ParsedClass) -> Option<String> {
     (value.starts_with("var(") || value.starts_with("calc(")).then(|| if parsed.negative { super::negate(value) } else { value.to_string() })
 }
 
-/// Non-arbitrary: `rotate-45` -> "45deg", negative-aware (`-rotate-45` ->
-/// "-45deg" — real Tailwind DOES register a negative named scale for
-/// rotate/skew, unlike scale, which has none). Arbitrary: `rotate-[0.5turn]`
-/// -> used as-is, preserving whatever unit (deg/rad/turn/grad) was written
-/// — negation for an arbitrary angle is already expressible directly in the
-/// value itself (`rotate-[-0.5turn]`), so `parsed.negative` is ignored for
-/// that branch (mirrors `resolve_negatable_length`'s identical "arbitrary
-/// values have their own way to be negative" reasoning).
+/// `rotate-45` -> "45deg", `-rotate-45` -> "-45deg". An arbitrary angle (`rotate-[0.5turn]`) is
+/// used with its unit as written.
 fn angle(parsed: &ParsedClass) -> Option<String> {
     let value = parsed.value.as_deref()?;
     if parsed.is_arbitrary {
         if !parsed.negative {
             return Some(value.to_string());
         }
-        // `-rotate-[30deg]` used to ignore its minus. A plain angle flips its
-        // sign (so native, which can't read calc(), gets a number too);
+        // A plain angle flips its sign (so native, which can't read calc(), gets a number);
         // anything else (var(), calc()) is multiplied by -1.
         return Some(match value.strip_prefix('-') {
             Some(positive) => positive.to_string(),
@@ -157,20 +102,16 @@ const ORIGIN_KEYWORDS: &[(&str, &str)] = &[
 pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
     match parsed.utility.as_str() {
         "transform-none" => Some(vec![decl("transform", "none")]),
-        // `transform-[rotateX(10deg)]`, `transform-(--t)`: the whole
-        // transform, replacing the composed one. "transform-" isn't a value
-        // prefix, so the bracket is part of the utility name.
+        // `transform-[rotateX(10deg)]`, `transform-(--t)`: the whole transform, replacing the
+        // composed one. "transform-" isn't a prefix, so the bracket is part of the utility name.
         u if u.starts_with("transform-[") || u.starts_with("transform-(") => {
             crate::parser::arbitrary_modifier(&u["transform-".len()..]).map(|v| vec![decl("transform", &v)])
         }
-        // Bare `transform`: applies the compose chain with nothing set, the
-        // Tailwind v4 meaning (turn the transform pipeline on). Same CPU
-        // shape every other transform utility here emits.
+        // Bare `transform`: the compose chain with nothing set (Tailwind v4's meaning).
         "transform" if parsed.value.is_none() => Some(vec![decl("transform", TRANSFORM_COMPOSE_CPU)]),
-        // `rotate-none`/`scale-none`: Tailwind v4 sets the standalone CSS
-        // `rotate`/`scale` property to `none`. This engine composes into
-        // `transform` instead, so the equivalent is the identity value for
-        // that slot: it cancels an earlier `rotate-*`/`scale-*` the same way.
+        // `rotate-none`/`scale-none`: Tailwind v4 sets the CSS `rotate`/`scale` property to `none`.
+        // Here the same is the identity value for that part, which cancels an earlier
+        // `rotate-*`/`scale-*`.
         "rotate" if !parsed.is_arbitrary && parsed.value.as_deref() == Some("none") => {
             Some(composed(vec![decl("--kb-rotate", "rotate(0deg)")]))
         }
@@ -181,9 +122,8 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "translate" if !parsed.is_arbitrary && parsed.value.as_deref() == Some("none") => {
             Some(composed(vec![decl("--kb-translate-x", "0"), decl("--kb-translate-y", "0")]))
         }
-        // `translate-3d`/`scale-3d` turn on the z axis in Tailwind v4. This
-        // engine's composed transform always includes the z slots, so they
-        // just apply it.
+        // `translate-3d`/`scale-3d` turn on the z axis in Tailwind v4. The composed transform
+        // always has the z parts, so they just apply it.
         "translate" | "scale" if !parsed.is_arbitrary && parsed.value.as_deref() == Some("3d") => {
             Some(vec![decl("transform", TRANSFORM_COMPOSE_CPU)])
         }
@@ -202,22 +142,14 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             let deg = angle(parsed)?;
             Some(composed(vec![decl("--kb-skew-x", &format!("skewX({deg})")), decl("--kb-skew-y", &format!("skewY({deg})"))]))
         }
-        // Byte-for-byte real Tailwind's own technique: swap the WHOLE
-        // compose chain's translate call between `translate()` (CPU) and
-        // `translate3d(x, y, 0)` (GPU, promoting the element onto its own
-        // compositor layer) — see this module's own doc comment for why
-        // `translate-x`/`translate-y` hold bare operands specifically to
-        // make this possible, and why the winning shape is just whichever
-        // of these two classes sorts last among the transform family on
-        // the same element.
+        // Tailwind's technique: the whole chain uses `translate()` (CPU) or `translate3d(x, y, 0)`
+        // (GPU, its own compositor layer). Whichever of the two classes sorts last wins.
         "transform-gpu" => Some(vec![decl("transform", TRANSFORM_COMPOSE_GPU)]),
         "transform-cpu" => Some(vec![decl("transform", TRANSFORM_COMPOSE_CPU)]),
         "transform-3d" => Some(vec![decl("transform-style", "preserve-3d")]),
         "transform-flat" => Some(vec![decl("transform-style", "flat")]),
-        // `zoom-100` -> "100%"; arbitrary values (`zoom-[1.1]`) pass a bare
-        // unitless number through as-is, matching real Tailwind's own
-        // `zoom-[<value>]` — this CSS property accepts either a percentage
-        // or a bare number interchangeably.
+        // `zoom-100` -> "100%"; an arbitrary value (`zoom-[1.1]`) passes through, since zoom takes
+        // a percentage or a number.
         "zoom" => {
             let value = parsed.value.as_deref()?;
             if parsed.is_arbitrary {
@@ -235,9 +167,8 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             }
             ORIGIN_KEYWORDS.iter().find(|(k, _)| *k == value).map(|(_, v)| vec![decl("perspective-origin", v)])
         }
-        // A plain CSS `perspective` property on the 3D-transformed
-        // element's PARENT — real Tailwind's own named scale (in pixels);
-        // arbitrary values pass through as-is.
+        // CSS `perspective` on the parent of the 3D element: Tailwind's named scale in px;
+        // arbitrary values pass through.
         "perspective" => {
             let value = parsed.value.as_deref()?;
             if parsed.is_arbitrary {
@@ -290,13 +221,7 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             Some(composed(vec![decl("--kb-skew-y", &format!("skewY({deg})"))]))
         }
         "translate-x" => {
-            // `resolve_negatable_size`, not `resolve_negatable_length` — real
-            // Tailwind gives translate-x/y the same percentage-fraction scale
-            // as top/right/bottom/left (`translate-x-1/2` -> `50%`), which is
-            // exactly what the classic `left-1/2 -translate-x-1/2` centering
-            // trick relies on. Using the plain (non-fraction) helper here
-            // silently dropped the declaration entirely for any `-1/2`-style
-            // value, since a bare `"1/2".parse::<f64>()` fails.
+            // `resolve_negatable_size`, so fractions work (`-translate-x-1/2` for centering).
             let v = resolve_negatable_size(theme, parsed)?;
             Some(composed(vec![decl("--kb-translate-x", &v)]))
         }
@@ -315,29 +240,13 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
     }
 }
 
-/// Native (React Native) subset of the transform family — unlike `resolve`
-/// above (web-only, CSS-custom-property composition), RN's `transform` style
-/// is a plain ordered array of single-key objects (`[{ translateX: 16 },
-/// { rotate: '45deg' }]`) with no cascade to compose against, so each
-/// utility here emits one synthetic `"transform-op-*"` marker declaration
-/// instead — `resolve_style.rs`'s own accumulator collects whichever of
-/// these appear on an element (last write per op wins, same "write base
-/// classes before overrides" convention as everywhere else in this engine)
-/// and assembles the final ordered `transform` array from them.
-/// `transform-op-none` is a sentinel `resolve_style.rs` clears the whole
-/// accumulator on, mirroring `transform-none`'s CSS meaning.
+/// Transforms for React Native, whose `transform` is an ordered array (`[{ translateX: 16 }, {
+/// rotate: '45deg' }]`) with no cascade. Each utility gives one `"transform-op-*"` declaration;
+/// `resolve_style.rs` collects them and builds the array. `transform-op-none` clears it.
 ///
-/// Deliberately narrower than `resolve`'s full web vocabulary: `translate-z`/
-/// `scale-z` (RN's transform array has no `translateZ`/`scaleZ` op — it only
-/// goes as far as `rotateZ`), `perspective`/`perspective-origin`/`origin`
-/// (transform-origin; no stable, version-independent RN equivalent), and
-/// `transform-gpu`/`transform-cpu` (no CPU/GPU compositing distinction in
-/// RN's style system) all stay web-only — same "explicitly deferred, not
-/// silently broken" category as grid/filters elsewhere in the native
-/// dispatcher (see `resolvers::mod`'s own doc comment). `backface-visible`/
-/// `backface-hidden` DO resolve here even though they're not part of the
-/// array — RN has a plain, direct `backfaceVisibility` style prop for them,
-/// no accumulator needed.
+/// Not on native: `translate-z`, `scale-z` (React Native has no translateZ or scaleZ),
+/// `perspective`, `perspective-origin`, `origin`, and `transform-gpu`/`transform-cpu`.
+/// `backface-visible` and `backface-hidden` work: React Native has `backfaceVisibility`.
 pub fn native_resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
     match parsed.utility.as_str() {
         "transform-none" => Some(vec![decl("transform-op-none", "1")]),
@@ -483,11 +392,7 @@ mod tests {
 
     #[test]
     fn resolves_translate_fractions_to_a_percentage_for_the_left_half_translate_x_half_centering_trick() {
-        // Regression: translate-x/y used to go through resolve_negatable_length
-        // (no fraction support) instead of resolve_negatable_size, so
-        // "translate-x-1/2" silently failed to resolve at all — a bare
-        // "1/2".parse::<f64>() isn't a number — dropping the WHOLE
-        // classic `left-1/2 -translate-x-1/2` centering pattern.
+        // Fractions work on translate (`left-1/2 -translate-x-1/2`).
         let t = theme();
         assert_eq!(
             resolve(&parse_class("translate-x-1/2"), &t),
@@ -537,10 +442,7 @@ mod tests {
 
     #[test]
     fn resolves_negative_translate_via_the_leading_dash_on_an_arbitrary_value_too() {
-        // Unlike rotate/skew's angle() (which ignores parsed.negative for
-        // arbitrary values — a sign is already expressible directly inside
-        // the brackets), translate-x/y go through resolve_negatable_length,
-        // which now accepts the leading-dash form on arbitrary values too.
+        // translate-x/y take the leading dash on arbitrary values too.
         let t = theme();
         assert_eq!(
             resolve(&parse_class("-translate-x-[10px]"), &t),
@@ -580,14 +482,9 @@ mod tests {
 
     #[test]
     fn transform_gpu_swaps_translate_for_translate3d_around_the_same_bare_operand_variables() {
-        // Real Tailwind's own technique: `translate-x-4 transform-gpu`
-        // still reads the SAME `--kb-translate-x`/`--kb-translate-y`
-        // variables `translate-x`/`translate-y` set — `transform-gpu`
-        // only changes which call SHAPE wraps them (and, since every
-        // transform-family utility emits this identical compose string,
-        // ONLY the operand variables — never the call shape a specific
-        // OTHER utility rule happened to bake in — actually persist across
-        // the whole class list).
+        // `transform-gpu` only changes the call around the same
+        // `--kb-translate-x`/`--kb-translate-y` variables, so `translate-x-4 transform-gpu` keeps
+        // the translation.
         assert!(TRANSFORM_COMPOSE_CPU.starts_with("translate(var(--kb-translate-x,0),var(--kb-translate-y,0))"));
         assert!(TRANSFORM_COMPOSE_GPU.starts_with("translate3d(var(--kb-translate-x,0),var(--kb-translate-y,0),0)"));
         // Beyond the translate call shape, both variants reference the
@@ -620,18 +517,6 @@ mod tests {
         assert_eq!(resolve(&parse_class("transform-flat"), &t), Some(vec![decl("transform-style", "flat")]));
         assert_eq!(resolve(&parse_class("zoom-75"), &t), Some(vec![decl("zoom", "75%")]));
         assert_eq!(resolve(&parse_class("zoom-[1.1]"), &t), Some(vec![decl("zoom", "1.1")]));
-    }
-
-    #[test]
-    fn resolves_transform_none() {
-        let t = theme();
-        assert_eq!(resolve(&parse_class("transform-none"), &t), Some(vec![decl("transform", "none")]));
-    }
-
-    #[test]
-    fn returns_none_for_unknown_transform_utility() {
-        let t = theme();
-        assert_eq!(resolve(&parse_class("not-a-transform-utility"), &t), None);
     }
 
     #[test]

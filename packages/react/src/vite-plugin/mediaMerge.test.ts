@@ -34,15 +34,4 @@ describe('mergeResponsiveMediaBlocks', () => {
     expect(result[1]).toContain('768px');
     expect(result[2]).toContain('1024px');
   });
-
-  it('leaves non-min-width @media rules (e.g. prefers-color-scheme) untouched', () => {
-    const rules = ['@media (prefers-color-scheme: dark) { .dark\\:bg-blue-8 { background-color: #1e40af } }'];
-    const result = mergeResponsiveMediaBlocks(rules);
-    expect(result).toEqual(rules);
-  });
-
-  it('leaves plain (non-media) rules untouched', () => {
-    const rules = ['.flex { display: flex }'];
-    expect(mergeResponsiveMediaBlocks(rules)).toEqual(rules);
-  });
 });

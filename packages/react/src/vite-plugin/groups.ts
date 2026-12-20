@@ -1,15 +1,13 @@
 /**
- * Variant groups in source (2026-11-28): `className="p-4 hover:(bg-blue-7 shadow-lg)"` becomes
- * `className="p-4 hover:bg-blue-7 hover:shadow-lg"` as the Vite plugin builds (its `transform`
- * hook) and as the Next.js loader loads a file (`@kbach/react/loader`). A browser splits a class
- * attribute on spaces, so a group can never match a selector as written: the flat classes have
- * to be what reaches the page. The engine expands (groups.rs, through `expand`); this finds where.
+ * Variant groups in source: `className="p-4 hover:(bg-blue-7 shadow-lg)"` becomes `className="p-4
+ * hover:bg-blue-7 hover:shadow-lg"` as the Vite plugin builds and as the Next.js loader loads a
+ * file. A browser splits a class attribute on spaces, so a group can never match a selector as
+ * written. The engine expands (groups.rs, through `expand`); this finds where.
  *
- * Only inside string literals: '…', "…" (JSX attribute values included) and the static pieces of
- * a `…` template (between its `${…}`s; a group can't straddle one). Code outside strings is never
- * touched, nor comments. A string is rewritten only when every class it expands to looks like a
- * class: a JS expression that happens to read `key:(a ? 1 : 2)` in a string stays as it is.
- * Line breaks inside a rewritten string are kept (padded after it), so line numbers don't move.
+ * Only inside strings: '…', "…" and a template's static pieces (a group can't cross a `${…}`). Code
+ * and comments are never touched. A string is rewritten only when everything it expands to looks
+ * like classes, so `key:(a ? 1 : 2)` in a string stays. Line breaks inside a rewritten string are
+ * kept after it, so line numbers don't move.
  */
 
 import { isLineComment, regexEnd, stringEnd } from './lexer';
@@ -33,9 +31,8 @@ export function expandInText(text: string, expand: (classes: string) => string):
 }
 
 /**
- * `code` with the variant groups in its strings expanded, or null when nothing changed (the
- * caller then leaves the file alone). A small lexer: comments, the three kinds of string, and
- * template interpolations nested in templates (`${ a ? `x` : 'y' }`).
+ * `code` with the groups in its strings expanded, or null when nothing changed. A small lexer:
+ * comments, the three kinds of string, and templates nested in interpolations.
  */
 export function rewriteVariantGroups(code: string, expand: (classes: string) => string): string | null {
   if (!code.includes(':(')) return null;

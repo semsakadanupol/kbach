@@ -20,9 +20,8 @@ describe('package.json exports', () => {
     }
   });
 
-  // TypeScript's older "node" resolution ignores "exports": without a
-  // typesVersions entry, `@kbach/react/tools` has no types there (the VS Code
-  // extension's own tsconfig hit this when /tools was added in 1.1.0).
+  // TypeScript's older "node" resolution ignores "exports", so each subpath needs a typesVersions
+  // entry.
   it('every subpath has a typesVersions entry pointing at its CJS types', () => {
     for (const key of subpaths) {
       const name = key.slice(2);

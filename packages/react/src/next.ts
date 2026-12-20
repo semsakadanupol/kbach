@@ -1,8 +1,7 @@
 /**
- * `@kbach/react/next` (2026-11-28): `withKbach(nextConfig)` puts Kbach's loader
- * (`@kbach/react/loader`, which expands variant groups like `hover:(a b)` in your files' class
- * strings) in front of your own source files, for Turbopack and for webpack alike. The CSS still
- * comes from the PostCSS plugin (`@kbach/react/postcss`); without groups you don't need this.
+ * `@kbach/react/next`: `withKbach(nextConfig)` adds Kbach's loader (`@kbach/react/loader`, which
+ * expands variant groups like `hover:(a b)`) for your source files, with Turbopack and webpack. The
+ * CSS still comes from the PostCSS plugin; without groups you don't need this.
  *
  *   // next.config.ts
  *   import type { NextConfig } from 'next';
@@ -14,10 +13,9 @@
 const LOADER = '@kbach/react/loader';
 const SOURCE = '*.{js,jsx,ts,tsx,mjs,mts}';
 
-// Loose on purpose: Next's own types would make next a dependency of every @kbach/react user.
-// The parameter takes ANY object (`T extends object`), not `Record<string, unknown>`: Next's
-// `NextConfig` is an interface, which has no index signature, so through 1.1.1-beta.2 a typed
-// `withKbach(nextConfig)` in next.config.ts failed `next build`'s type check (TS2345).
+// Loose on purpose: Next's own types would make next a dependency of every user. The parameter
+// takes any object: `NextConfig` is an interface with no index signature, so `Record<string,
+// unknown>` would fail `next build`'s type check.
 type WebpackConfig = { module?: { rules?: unknown[] } } & Record<string, unknown>;
 type WebpackFn = (config: WebpackConfig, context: unknown) => WebpackConfig;
 type Readable = { turbopack?: { rules?: Record<string, unknown> } & Record<string, unknown>; webpack?: WebpackFn | null };

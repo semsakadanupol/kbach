@@ -2,17 +2,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 /**
- * The project's own CSS (2026-12-06, the user: "is it check .css before underline? sometimes
- * users customize the css on their own"): a class a stylesheet of the project defines (`.card`
- * in styles.css) isn't an unknown Kbach class, so it's never underlined. Before, `class="card
- * p-4"` flagged `card`.
+ * The project's own CSS: a class one of its stylesheets defines (`.card`) isn't an unknown Kbach
+ * class.
  */
 
 /**
- * The class names a stylesheet's selectors define (`.card`, `.btn-primary:hover`, `.md\:p-4`
- * read as `md:p-4`). Only selectors count: the text before each `{`, never a declaration's
- * value (`width: 1.5rem`), a string or a `url(…)`. CSS, SCSS and Less alike (their nesting is
- * braces too); a SCSS `&-suffix` can't be resolved and is skipped.
+ * The class names in a stylesheet's selectors (`.md\:p-4` reads as `md:p-4`), never in values,
+ * strings or `url(…)`. CSS, SCSS and Less; a SCSS `&-suffix` is skipped.
  */
 export function classesInCss(css: string): Set<string> {
   const out = new Set<string>();

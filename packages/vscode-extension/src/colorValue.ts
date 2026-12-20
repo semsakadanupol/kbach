@@ -7,17 +7,8 @@ export interface RgbaColor {
 }
 
 const HEX_RE = /#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/;
-// The 4th (alpha) component is matched permissively (`[^)]+`, same as
-// the hover provider's own color-detection regex), NOT `[\d.]+` — EVERY
-// bg-/text-/border-/etc. color this engine resolves composes opacity via
-// a CSS custom property fallback, confirmed live against the real engine:
-// `generate_css('bg-blue-6', ...)` produces `rgba(37,99,235,var(--bg-
-// opacity, 1))`, not a plain numeric 4th component. A `[\d.]+`
-// requirement there doesn't just miss the alpha value — it fails the
-// WHOLE regex (the 3 mandatory numbers matched, then neither the
-// optional group nor a literal `)` matches `,var(...)`), so this
-// silently produced zero color decorations for every named-palette
-// color class, which is effectively all of them.
+// The alpha is matched loosely: the engine writes a palette color as
+// `rgba(37,99,235,var(--bg-opacity, 1))`, and a number-only alpha would miss every one.
 const RGB_RE = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([^)]+))?\)/;
 
 function expandShortHex(hex: string): string {
@@ -40,14 +31,7 @@ export function parseColorFromText(text: string): RgbaColor | null {
   }
   const rgbMatch = RGB_RE.exec(text);
   if (rgbMatch) {
-    // A non-numeric 4th component (`var(--bg-opacity, 1)`) means the
-    // engine's own opacity composition is in its default, unmodified
-    // state — 1 is the correct value to show, not just a lazy fallback;
-    // an ACTUAL non-default opacity is already baked into a plain number
-    // here instead (confirmed via resolvers/color.rs's own
-    // apply_opacity_to_hex / the `/N` inline-opacity-suffix path, which
-    // writes a literal rgba(...) with a real numeric alpha, never the
-    // var() form).
+    // `var(--bg-opacity, 1)` means full opacity; a real opacity (`/50`) is written as a number.
     const alpha = rgbMatch[4] !== undefined ? Number(rgbMatch[4]) : NaN;
     return {
       r: Number(rgbMatch[1]),

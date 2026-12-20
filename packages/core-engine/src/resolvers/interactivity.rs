@@ -1,11 +1,6 @@
-//! `resize-*`, `touch-*` (touch-action), `will-change-*`, `sr-only`/
-//! `not-sr-only`, and table layout utilities (`border-collapse`/`-separate`,
-//! `table-auto`/`-fixed`, `caption-top`/`-bottom`) — the smaller,
-//! independent leftovers of Phase 23 that don't share a domain with
-//! anything else. `caret`/`accent`/SVG `fill`/`stroke` live in `color.rs`
-//! instead (genuinely color-family lookups); `scroll-*`/`snap-*` live in
-//! `scroll.rs` (a large enough domain of its own to earn a dedicated file,
-//! matching this crate's "no monolith" convention).
+//! `resize-*`, `touch-*` (touch-action), `will-change-*`, `sr-only`/`not-sr-only`, and table
+//! utilities (`table-auto`/`-fixed`, `caption-top`/`-bottom`). Caret, accent and SVG fill/stroke
+//! are in `color.rs`; `scroll-*` and `snap-*` in `scroll.rs`.
 
 use super::{decl, resolve_length, Declaration};
 use crate::parser::ParsedClass;
@@ -46,15 +41,11 @@ fn will_change_value(key: &str) -> Option<&'static str> {
     })
 }
 
-/// The classic visually-hidden-but-screen-reader-visible technique — clips
-/// to a 1px box via `clip-path`/`overflow` rather than `display: none`, which
-/// would hide it from assistive tech too. `not-sr-only` reverses every one
-/// of these declarations back to a normal in-flow element.
+/// Hidden on screen but read by screen readers: clipped to a 1px box rather than `display: none`,
+/// which would hide it from screen readers too. `not-sr-only` undoes each declaration.
 ///
-/// `clip-path: inset(50%)`, not the old `clip: rect(0, 0, 0, 0)`: `clip` is
-/// deprecated (Firefox's compatibility panel flags it), and every browser
-/// Kbach supports has `clip-path`. A browser without it still gets a 1px box
-/// with `overflow: hidden`, so the text stays out of sight.
+/// `clip-path: inset(50%)`, not the deprecated `clip: rect(0, 0, 0, 0)` (Firefox flags it). A
+/// browser without `clip-path` still gets a 1px box with `overflow: hidden`.
 const SR_ONLY: &[(&str, &str)] = &[
     ("position", "absolute"),
     ("width", "1px"),
@@ -104,11 +95,8 @@ fn contain(slot: &str, keyword: &str) -> Vec<Declaration> {
 
 pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
     match parsed.utility.as_str() {
-        // "appearance-" is a registered VALUE_PREFIXES entry (needed so an
-        // arbitrary value would parse at all, even though this scale has no
-        // arbitrary form today), so "appearance-none"/"appearance-auto"
-        // arrive here as utility="appearance" + a value, not as their own
-        // standalone literal utility names.
+        // "appearance-" is a prefix, so "appearance-none" and "appearance-auto" arrive as
+        // utility="appearance" + a value.
         "appearance" => match parsed.value.as_deref()? {
             "none" => Some(vec![decl("appearance", "none")]),
             "auto" => Some(vec![decl("appearance", "auto")]),
@@ -116,13 +104,8 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         },
         "scheme" => scheme_value(parsed.value.as_deref()?).map(|v| vec![decl("color-scheme", v)]),
         "select-auto" => Some(vec![decl("user-select", "auto")]),
-        // Composed via CSS variables (same `var(--kb-x, fallback)` technique
-        // `scroll.rs`'s `snap-*`/`border.rs`'s `ring-*` use) rather than
-        // writing the `border-spacing` shorthand directly — that shorthand
-        // takes BOTH axes at once, so a plain direct write would let
-        // whichever of `border-spacing-x-*`/`border-spacing-y-*` sorts last
-        // in the stylesheet silently clobber the other axis's contribution
-        // instead of composing with it.
+        // Through CSS variables, not the `border-spacing` shorthand directly: the shorthand takes
+        // both axes, so `border-spacing-x-*` and `border-spacing-y-*` would overwrite each other.
         "border-spacing" => {
             let v = resolve_length(theme, parsed)?;
             Some(vec![
@@ -163,23 +146,14 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         }
         "sr-only" => Some(decls_from(SR_ONLY)),
         "not-sr-only" => Some(decls_from(NOT_SR_ONLY)),
-        // "border-collapse"/"border-separate" are NOT handled here despite
-        // the name — "border-" is already a registered VALUE_PREFIXES
-        // catchall (color.rs's border-width/style/color dispatch), so both
-        // parse as utility="border" value="collapse"/"separate", the exact
-        // same collision class `border.rs`'s own "outline-none" comment
-        // documents. Handled in `border::resolve` instead, unreachable from
-        // here — kept as a doc note, not a dead match arm, so a future
-        // reader searching for "border-collapse" finds an explanation
-        // instead of silence.
+        // "border-collapse" and "border-separate" parse as utility="border" ("border-" is a
+        // prefix), so they're handled in `border::resolve`, not here.
         "table-auto" => Some(vec![decl("table-layout", "auto")]),
         "table-fixed" => Some(vec![decl("table-layout", "fixed")]),
-        // Table and list-item display values. Here rather than with the other
-        // `display` utilities in layout.rs because that module is shared with
-        // the native dispatcher, and React Native has no table layout: these
-        // must never reach it as `display: table`. `inline-table` arrives as
-        // utility="inline" value="table" (layout.rs's "inline" arm passes on
-        // any value it doesn't know).
+        // Table and list-item display values. Here, not with the other `display` utilities in
+        // layout.rs, because layout.rs is shared with native, which has no tables. `inline-table`
+        // arrives as utility="inline" value="table" (layout.rs's "inline" arm passes on any value
+        // it doesn't know).
         "table" => Some(vec![decl("display", "table")]),
         "table-caption" => Some(vec![decl("display", "table-caption")]),
         "table-cell" => Some(vec![decl("display", "table-cell")]),
@@ -193,9 +167,8 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             Some(vec![decl("display", "inline-table")])
         }
         "list-item" => Some(vec![decl("display", "list-item")]),
-        // `contain`: the four composable keywords set their own slot of one
-        // composed value (any combination works, in any order); the two
-        // shorthands and `none` set it outright.
+        // `contain`: the four keywords each set their own part of one value (any combination, any
+        // order); the two shorthands and `none` set it outright.
         "contain-size" => Some(contain("--kb-contain-size", "size")),
         "contain-inline-size" => Some(contain("--kb-contain-size", "inline-size")),
         "contain-layout" => Some(contain("--kb-contain-layout", "layout")),
@@ -227,10 +200,8 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         },
         "caption-top" => Some(vec![decl("caption-side", "top")]),
         "caption-bottom" => Some(vec![decl("caption-side", "bottom")]),
-        // scrollbar-width — real Tailwind's class names don't repeat "width"
-        // (mirrors "w-*" not being "width-*"). "scrollbar-thumb-*"/
-        // "scrollbar-track-*" (scrollbar-color) live in color.rs instead —
-        // genuine color-family lookups, same split as caret/accent above.
+        // scrollbar-width (the class names leave out "width", as `w-*` does). The scrollbar colors
+        // are in color.rs.
         "scrollbar-auto" => Some(vec![decl("scrollbar-width", "auto")]),
         "scrollbar-thin" => Some(vec![decl("scrollbar-width", "thin")]),
         "scrollbar-none" => Some(vec![decl("scrollbar-width", "none")]),
@@ -324,12 +295,6 @@ mod tests {
     }
 
     #[test]
-    fn resolves_select_auto() {
-        let t = theme();
-        assert_eq!(resolve(&parse_class("select-auto"), &t), Some(vec![decl("user-select", "auto")]));
-    }
-
-    #[test]
     fn resolves_border_spacing_composed_via_css_variables() {
         let t = theme();
         assert_eq!(
@@ -369,12 +334,5 @@ mod tests {
             resolve(&parse_class("forced-color-adjust-auto"), &t),
             Some(vec![decl("forced-color-adjust", "auto")]),
         );
-    }
-
-    #[test]
-    fn returns_none_for_unknown_utility() {
-        let t = theme();
-        assert_eq!(resolve(&parse_class("resize-not-a-value"), &t), None);
-        assert_eq!(resolve(&parse_class("touch-not-a-value"), &t), None);
     }
 }

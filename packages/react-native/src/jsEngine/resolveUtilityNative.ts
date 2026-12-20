@@ -1,16 +1,8 @@
 /**
- * Port of `resolvers/mod.rs`'s `resolve_utility_native` — the exact,
- * authoritative dispatch surface for what resolves on React Native.
- * Deliberately NOT the full web engine: grid, filters, backgrounds/
- * gradients, DOM-typography completeness, and interactivity/scroll
- * utilities are excluded here, same as the Rust engine's native dispatcher
- * — see that function's own extensive doc comment for the full reasoning
- * behind each exclusion. Transforms are a partial exception: the web-only
- * CSS-custom-property composition technique (`resolvers/transform.rs`'s
- * `resolve`) is excluded, but its narrower RN-array-shaped sibling
- * (`native_resolve`, ported to `./resolvers/transform.ts`'s `resolveNative`)
- * IS included below. Keep this in sync by diffing against
- * `resolve_utility_native` whenever it changes.
+ * A copy of `resolve_utility_native` in resolvers/mod.rs: what resolves on React Native. Not the
+ * full web engine: no grid, filters, backgrounds and gradients, web-only text features, or
+ * interactivity. Transforms come from `./resolvers/transform.ts`'s `resolveNative`. Keep it in step
+ * with `resolve_utility_native`.
  */
 import { decl, resolvePercent, type Declaration } from './shared';
 import * as layout from './resolvers/layout';
@@ -24,22 +16,15 @@ import type { ParsedClass } from './parser';
 import type { ThemeConfig } from '../theme';
 
 /**
- * The first comma-separated segment of a CSS-shaped font stack, with any
- * surrounding quotes stripped — port of `resolvers/mod.rs`'s
- * `first_font_name`. RN's `fontFamily` prop takes exactly ONE registered
- * font name, not a CSS fallback list.
+ * The first font name in a CSS font stack, without quotes. React Native's `fontFamily` takes one
+ * name.
  */
 function firstFontName(stack: string): string {
   const first = stack.split(',')[0] ?? stack;
   return first.trim().replace(/^["']|["']$/g, '');
 }
 
-/**
- * `font-<name>` (not a weight keyword) resolves here too, unlike web's
- * `font-family` value — see `resolvers/mod.rs`'s `resolve_typography_native`
- * doc comment for why this takes just the first segment of whatever
- * `fontFamilyValue` returns.
- */
+/** `font-<name>` also resolves here, to the first font in the stack. */
 function resolveTypographyNative(parsed: ParsedClass, theme: ThemeConfig): Declaration[] | null {
   switch (parsed.utility) {
     case 'font': {
@@ -94,26 +79,16 @@ function resolveLeadingTrackingNative(parsed: ParsedClass): Declaration[] | null
 }
 
 /**
- * Delegates entirely to `color.colorValue` — same arbitrary-passthrough
- * and inline `/N` opacity-suffix handling (`bg-orange-5/50` bakes to an
- * `rgba(...)` string here too) as the web dispatcher's `color_value` gets,
- * so it isn't silently unresolvable on Expo Go the way it used to be.
+ * Uses `color.colorValue`, so arbitrary colors and `/N` opacity work (`bg-orange-5/50` becomes an
+ * `rgba(...)` string).
  */
 function nativeHexColor(parsed: ParsedClass, theme: ThemeConfig): string | null {
   return color.colorValue(theme, parsed);
 }
 
 /**
- * Mirrors `color::resolve_text`'s "text-" disambiguation (size / align /
- * color). Bug, confirmed live (not hypothetical), fixed here to match
- * `resolvers/mod.rs`'s own identical fix: an arbitrary `text-[10px]` has
- * `isArbitrary === true`, which skipped the size/align block entirely
- * (non-arbitrary only) and fell straight through to `nativeHexColor` —
- * "10px" isn't a real color, so the whole declaration silently dropped.
- * Reported live as "text-[10px] not work" in @kbach/react-native. Same
- * `looksLikeLength` check the web dispatcher already has, ahead of the
- * color fallback for the arbitrary case only, so a real arbitrary color
- * (`text-[#ff0000]`) still resolves as a color, not a misread length.
+ * "text-" is a size, an alignment or a color. An arbitrary value that looks like a length
+ * (`text-[10px]`) is a size; anything else (`text-[#ff0000]`) is a color.
  */
 function resolveTextNative(parsed: ParsedClass, theme: ThemeConfig): Declaration[] | null {
   if (!parsed.isArbitrary && parsed.value !== null) {

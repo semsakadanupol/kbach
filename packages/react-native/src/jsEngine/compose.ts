@@ -1,13 +1,12 @@
 /**
- * Named class bundles (2026-11-29): `kbach.config.js`'s `compose`, `{ btn: 'px-4 py-2 rounded-lg' }`.
- * A port of core-engine/src/compose.rs's native side for the Expo Go / iOS JS fallback, kept
- * identical by the cases both read (core-engine/tests/compose.json, compose.test.ts here).
+ * Named class sets from `kbach.config.js`'s `compose`, `{ btn: 'px-4 py-2 rounded-lg' }`. A copy of
+ * core-engine/src/compose.rs for the JS engine; both run the cases in
+ * core-engine/tests/compose.json.
  *
- * A compose token (`btn`, `md:btn`, `btn!`) stands for its classes, its variants and `!` applied to
- * each; a value can use variant groups and other names (at most `MAX_DEPTH` deep; a name that
- * refers back to itself is left as written). The classes of every compose token go FIRST, then the
- * element's own, so those win a tie the way they do on the web, where a compose rule sorts just
- * before a plain class of its tier.
+ * A name (`btn`, `md:btn`, `btn!`) stands for its classes, with its variants and `!` applied to
+ * each. A value can use groups and other names (at most `MAX_DEPTH` deep; a name that refers back
+ * to itself stays as written). The names' classes go first and the element's own after, so the
+ * element's own win a tie, as on the web.
  */
 import { expandVariantGroups } from './groups';
 

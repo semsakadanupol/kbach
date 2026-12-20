@@ -1,39 +1,15 @@
 /**
- * Makes percentage-relative `calc()`/`min()`/`max()`/`clamp()` actually
- * resolve on native — `w-[calc(100%-3rem)]`, `w-[calc(100%/2)]`,
- * `h-[min(50%,20rem)]` — by measuring the element's own layout (via
- * `onLayout`) instead of trying to compute it ahead of time, which is
- * fundamentally impossible without knowing the parent's actual pixel size
- * (see `resolve_style.rs`'s own doc comment on why the constant-only
- * reducer can't handle this case at all).
+ * Makes percentage `calc()`, `min()`, `max()` and `clamp()` work on native (`w-[calc(100%-3rem)]`,
+ * `w-[calc(100%/2)]`, `h-[min(50%,20rem)]`) by measuring the element's layout with `onLayout`. The
+ * parent's size isn't known ahead of time.
  *
- * The evaluator below tracks every value as a LINEAR COMBINATION of a
- * percentage coefficient and a constant px offset — `{ percent, px }`
- * meaning `percent% + px`— through the full `calc()` grammar (`+`, `-`,
- * `*`, `/`, unary `-`, nested parens), the same recursive-descent shape
- * `jsEngine/calc.ts`'s constant-only `Evaluator` already uses, just with
- * `number` generalized to this pair. A plain percentage literal is
- * `{percent: N, px: 0}`; a plain length is `{percent: 0, px: N}`; `+`/`-`
- * combine both components independently (always valid — a linear
- * combination stays linear under addition); `*`/`/` are valid only when at
- * least one side is a PURE constant (`percent === 0` — you can't multiply
- * or divide by "some fraction of an unknown parent size" and still get a
- * linear result), same restriction real CSS calc() itself has on
- * percentages. This is genuinely more capable than the two-term-only
- * version this replaced (an OLD comment describing that scope lives only
- * in git blame now) — `100%/2`, `(100%/2)-10px`, `100%-50%` (collapsing to
- * one combined percentage) all resolve correctly now, not just "one
- * percent term ± one constant term".
+ * Every value is kept as `{ percent, px }`, meaning `percent% + px`, through the full calc grammar
+ * (`+`, `-`, `*`, `/`, unary `-`, nested parentheses). `+` and `-` combine both parts. `*` and `/`
+ * need one side to be a plain number, as in CSS. So `100%/2`, `(100%/2)-10px` and `100%-50%` all
+ * work.
  *
- * Scope that's still deliberately OUT: anything that isn't reducible to
- * ONE linear (percent, px) pair at all — `50% * 50%` (percentage squared
- * isn't a real CSS type), dividing by a percent-involving value, a
- * viewport unit or `var(...)` anywhere in the expression (same reasoning
- * `calc.ts`'s constant reducer already documents: those need real
- * layout/DOM this measure-then-snap trick can't provide either). Any of
- * these makes the WHOLE expression return `null` here — reducing PART of
- * an expression and guessing at the rest would silently produce a wrong
- * number, worse than not resolving at all.
+ * Not supported: `50% * 50%`, dividing by a percentage, viewport units, and `var(...)`. Any of
+ * these makes the whole expression `null`: reducing only part of it would give a wrong number.
  */
 import { splitTopLevelCommas, stripCall } from './jsEngine/calc';
 
@@ -75,15 +51,11 @@ function DIV(a: LinearValue, b: LinearValue): LinearValue | null {
 }
 
 /**
- * Recursive-descent evaluator for a single `calc()`-style arithmetic
- * expression over `LinearValue`s — same grammar as `jsEngine/calc.ts`'s
- * constant-only `Evaluator`:
+ * Evaluates one calc expression over `LinearValue`s, with the same grammar as `jsEngine/calc.ts`:
  *   expr   := term (('+' | '-') term)*
  *   term   := factor (('*' | '/') factor)*
  *   factor := NUMBER[UNIT] | '(' expr ')'
- * `NUMBER[UNIT]` additionally accepts a trailing `%` here (a plain
- * constant evaluator has no use for it at all, so `calc.ts`'s own version
- * doesn't).
+ * `NUMBER[UNIT]` also takes a `%` here.
  */
 class PercentAwareEvaluator {
   private readonly s: string;
@@ -186,9 +158,7 @@ class PercentAwareEvaluator {
       return { percent: n, px: 0 };
     }
 
-    // Only px/rem are understood as constants — anything else (vw, vh,
-    // dvh, ch, cm, ...) makes this whole reduction fail, same restriction
-    // calc.ts's own constant-only evaluator already documents.
+    // Only px and rem are constants; any other unit (vw, vh, ch …) fails the whole expression.
     const unitStart = this.pos;
     while (this.pos < this.s.length && /[a-zA-Z]/.test(this.s[this.pos]!)) this.pos++;
     const unit = this.s.slice(unitStart, this.pos);
@@ -212,11 +182,8 @@ export function parsePercentRelativeCalc(token: string): PercentRelativeCalc | n
   const m = PERCENT_TOKEN_OUTER_RE.exec(token);
   if (!m) return null;
   const property = m[1] === 'w' ? 'width' : 'height';
-  // Underscore -> space, same convention every other arbitrary value uses
-  // (see parser.rs's own multi-part arbitrary-value handling) — by the
-  // time a raw className string reaches this function, nothing upstream
-  // has done this conversion yet (that normally happens deep inside
-  // resolveStyle/the Rust parser, which this value never reaches at all).
+  // Underscores become spaces, as in every arbitrary value. Nothing has done that yet at this
+  // point.
   const inner = stripCall(m[2]!.replace(/_/g, ' ').trim(), 'calc');
   if (inner === null) return null;
 
@@ -233,21 +200,10 @@ export function resolvePercentRelativeCalc(basisPx: number, calc: PercentRelativ
 }
 
 /**
- * The `min()`/`max()`/`clamp()` counterpart to `parsePercentRelativeCalc` —
- * same reasoning (native has no way to know "100% of what" ahead of time,
- * so a percentage anywhere in an argument can only be resolved once the
- * element's own layout is measured), extended to cover these three
- * functions too rather than leaving them as calc()-only. Each argument is
- * evaluated independently by the SAME `PercentAwareEvaluator` `calc()`
- * uses — so an argument can be a full expression (`min(50%-1rem,20rem)`),
- * not just a bare percent or bare constant. If ANY argument fails to
- * reduce, the whole expression returns `null` (falls through to the
- * ordinary "not a valid native value" drop-and-warn path) — same
- * all-or-nothing philosophy as `calc()`. Returns `null` if EVERY argument
- * is a plain constant, too: that case has no percentage at all, so it's
- * already handled correctly and more cheaply by `reduceConstantMath`
- * directly (see `resolveStyle.ts`'s `rnStyleValue`) — this function exists
- * only for the case at least one argument is a real percentage.
+ * `min()`, `max()` and `clamp()` with a percentage. Each argument goes through the same
+ * `PercentAwareEvaluator`, so it can be a full expression (`min(50%-1rem,20rem)`). If any argument
+ * fails, the result is `null`. Also `null` when no argument has a percentage: `reduceConstantMath`
+ * already handles that.
  */
 function parsePercentRelativeMinMaxClamp(token: string): PercentRelativeExpr | null {
   const m = PERCENT_TOKEN_OUTER_RE.exec(token);
@@ -283,12 +239,7 @@ function parsePercentRelativeMinMaxClamp(token: string): PercentRelativeExpr | n
   };
 }
 
-/**
- * Unified entry point `jsxRuntimeCore.ts` uses — tries `calc()` first (the
- * original, narrower two-term form), then `min()`/`max()`/`clamp()`.
- * Wraps whichever one matches behind the same `PercentRelativeExpr` shape
- * so the caller never needs to branch on which kind of expression it was.
- */
+/** The entry point for jsxRuntimeCore.ts: tries `calc()`, then `min()`, `max()` and `clamp()`. */
 export function parsePercentRelativeExpr(token: string): PercentRelativeExpr | null {
   const calc = parsePercentRelativeCalc(token);
   if (calc) return { property: calc.property, resolve: (basisPx) => resolvePercentRelativeCalc(basisPx, calc) };

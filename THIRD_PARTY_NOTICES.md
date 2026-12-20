@@ -44,7 +44,7 @@ SOFTWARE.
 The engine (`.wasm`, and the Android `.so` files) contains these libraries. Where a library
 offers a choice of licenses, Kbach uses it under the MIT license.
 
-- bytes 1.12.1 (MIT), https://github.com/tokio-rs/bytes
+- bytes 1.12.2 (MIT), https://github.com/tokio-rs/bytes
 
 ```
 Copyright (c) 2018 Carl Lerche
@@ -72,29 +72,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-```
-
-- cesu8 1.1.0 (Apache-2.0/MIT), https://github.com/emk/cesu8-rs
-
-```
-Short version for non-lawyers:
-
-The Rust Project is dual-licensed under Apache 2.0 and MIT
-terms.
-
-
-Longer version:
-
-The Rust Project is copyright 2014, The Rust Project
-Developers (given in the file AUTHORS.txt).
-
-Licensed under the Apache License, Version 2.0
-<LICENSE-APACHE or
-http://www.apache.org/licenses/LICENSE-2.0> or the MIT
-license <LICENSE-MIT or http://opensource.org/licenses/MIT>,
-at your option. All files in the project carrying such
-notice may not be copied, modified, or distributed except
-according to those terms.
 ```
 
 - cfg-if 1.0.4 (MIT OR Apache-2.0), https://github.com/rust-lang/cfg-if
@@ -129,7 +106,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-- combine 4.6.7 (MIT), https://github.com/Marwes/combine
+- combine 4.6.10 (MIT), https://github.com/Marwes/combine
 
 ```
 The MIT License (MIT)
@@ -160,7 +137,8 @@ THE SOFTWARE.
 - serde 1.0.229 (MIT OR Apache-2.0), https://github.com/serde-rs/serde
 - serde_core 1.0.229 (MIT OR Apache-2.0), https://github.com/serde-rs/serde
 - serde_json 1.0.151 (MIT OR Apache-2.0), https://github.com/serde-rs/json
-- thiserror 1.0.69 (MIT OR Apache-2.0), https://github.com/dtolnay/thiserror
+- simd_cesu8 1.2.1 (Apache-2.0 OR MIT), https://github.com/seancroach/simd_cesu8
+- thiserror 2.0.21 (MIT OR Apache-2.0), https://github.com/dtolnay/thiserror
 - zmij 1.0.23 (MIT), https://github.com/dtolnay/zmij
 
 ```
@@ -189,7 +167,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-- jni 0.21.1 (MIT/Apache-2.0), https://github.com/jni-rs/jni-rs
+- jni 0.22.4 (MIT OR Apache-2.0), https://github.com/jni-rs/jni-rs
 
 ```
 The MIT License (MIT)
@@ -215,7 +193,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-- jni-sys 0.3.1 (MIT OR Apache-2.0), https://github.com/jni-rs/jni-sys
 - jni-sys 0.4.1 (MIT OR Apache-2.0), https://github.com/jni-rs/jni-sys
 
 ```
@@ -294,6 +271,30 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+```
+
+- simdutf8 0.1.5 (MIT OR Apache-2.0), https://github.com/rusticstuff/simdutf8
+
+```
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 - unicode-ident 1.0.24 ((MIT OR Apache-2.0) AND Unicode-3.0), https://github.com/dtolnay/unicode-ident

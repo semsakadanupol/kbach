@@ -3,16 +3,10 @@ import { dirname, join } from 'node:path';
 import { writeFileAtomic } from './fsAtomic';
 
 /**
- * Kbach's rules for AI assistants. AI models learned Tailwind CSS, not
- * Kbach, so without these they write `text-amber-700` (Tailwind's 50–950
- * shades, which Kbach doesn't have), put `window.kbachConfig` after the CDN
- * script, and so on. `init` and `kbach ai` write this block into the
- * project's AI instruction files.
+ * Kbach's rules for AI assistants, which learned Tailwind, not Kbach (its 50–950 shades, for one).
+ * `init` and `kbach ai` write them into the project's AI instruction files.
  *
- * THE source of these rules. scripts/sync-ai-rules.mjs copies them into each
- * package's llms.txt and README (`npm run verify:generated` fails if a copy
- * differs). The docs repository (kbach-docs) keeps its own copy, checked
- * against the published @kbach/react's llms.txt by its tests/e2e/ai-rules.mjs.
+ * The one source: scripts/sync-ai-rules.mjs copies them into each package's llms.txt.
  */
 export const AI_RULES = String.raw`Kbach rules. Follow them in every class you write.
 
@@ -61,10 +55,8 @@ export function aiRulesSection(): string {
 }
 
 /**
- * The files AI tools read for project instructions. AGENTS.md is the one
- * most tools share (Codex, Copilot, Cursor, Gemini CLI and others), so it is
- * created when missing; the tool-specific ones are only updated when the
- * project already has them, so `init` doesn't scatter files nobody asked for.
+ * The files AI tools read. AGENTS.md, which most tools share, is created when missing; the others
+ * are only updated when the project has them.
  */
 export const AI_FILES: { path: string; create: boolean }[] = [
   { path: 'AGENTS.md', create: true },
@@ -76,10 +68,8 @@ export const AI_FILES: { path: string; create: boolean }[] = [
 export type AiFileResult = 'created' | 'added' | 'updated' | 'up-to-date' | 'skipped-missing';
 
 /**
- * Puts the rules section into one file: creates the file, appends the
- * section to a file that doesn't have it, replaces an older section in
- * place, or does nothing when it's already current. Everything outside the
- * markers is left exactly as it was.
+ * Puts the rules section into one file: creates it, appends the section, replaces an older one, or
+ * does nothing when it's current. Text outside the markers is left as it is.
  */
 export function upsertAiRules(file: string, create: boolean, dryRun: boolean): AiFileResult {
   const section = aiRulesSection();

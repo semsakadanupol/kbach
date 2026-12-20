@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawnTool } from './runCommand';
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
@@ -20,17 +20,8 @@ function lockfileAt(dir: string): PackageManager | null {
 }
 
 /**
- * Walks `root` and its ancestor directories looking for a lockfile — the
- * same walk-up-to-filesystem-root algorithm `doctor/checks/packageInstalled.ts`'s
- * `findInstalledPackageJson` already uses for `node_modules`, for the
- * identical reason: in a monorepo, the lockfile conventionally lives at
- * the WORKSPACE root, not inside the individual app/package directory a
- * user actually runs `kbach init`/`doctor` from. Checking only `root`
- * itself silently defaulted to npm for any monorepo on pnpm/yarn/bun —
- * confirmed as a real gap, not hypothetical, the same class of bug
- * `findInstalledPackageJson`'s own doc comment already describes.
- * Defaults to npm only once the walk reaches the filesystem root with no
- * lockfile found anywhere.
+ * The package manager whose lockfile is in `root` or a folder above it (a monorepo keeps it at the
+ * root). npm when there's none.
  */
 export function detectPackageManager(root: string): PackageManager {
   let dir = root;
@@ -59,13 +50,7 @@ const DEV_FLAG: Record<PackageManager, string> = {
 
 function runInstall(pm: PackageManager, args: string[], root: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    // On Windows, npm/pnpm/yarn/bun are .cmd shims — Node's spawn() can't
-    // exec those directly (EINVAL) without shell:true, unlike a real .exe.
-    const child = spawn(pm, args, {
-      cwd: root,
-      stdio: 'pipe',
-      shell: process.platform === 'win32',
-    });
+    const child = spawnTool(pm, args, { cwd: root, stdio: 'pipe' });
     let stderr = '';
     child.stderr?.on('data', (d) => { stderr += d.toString(); });
     child.on('error', reject);
@@ -76,6 +61,11 @@ function runInstall(pm: PackageManager, args: string[], root: string): Promise<v
   });
 }
 
+/** The command a person would type to add `pkg`: "pnpm add @kbach/react". */
+export function installCommand(pm: PackageManager, pkg: string, dev = false): string {
+  return [pm, ...INSTALL_ARGS[pm], pkg, ...(dev ? [DEV_FLAG[pm]] : [])].join(' ');
+}
+
 /** Shells out to `<pm> install <pkg>`, streaming output. Rejects on a non-zero exit code. */
 export function installPackage(pm: PackageManager, pkg: string, root: string): Promise<void> {
   return runInstall(pm, [...INSTALL_ARGS[pm], pkg], root);
@@ -84,4 +74,9 @@ export function installPackage(pm: PackageManager, pkg: string, root: string): P
 /** Same as `installPackage`, but as a devDependency — see each PM's own dev flag in `DEV_FLAG`. */
 export function installDevPackage(pm: PackageManager, pkg: string, root: string): Promise<void> {
   return runInstall(pm, [...INSTALL_ARGS[pm], pkg, DEV_FLAG[pm]], root);
+}
+
+/** How to run a package.json script: "npm run dev", "pnpm dev". */
+export function runScriptCommand(pm: PackageManager, script: string): string {
+  return pm === 'npm' || pm === 'bun' ? `${pm} run ${script}` : `${pm} ${script}`;
 }

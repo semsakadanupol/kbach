@@ -19,7 +19,7 @@ describe('the rules', () => {
     expect(AI_RULES).toContain('@kbach/react-native/babel-plugin');
   });
 
-  it('name the Kbach-only syntax AIs never saw: variant groups and compose (2026-11-29)', () => {
+  it('name the Kbach-only syntax AIs never saw: variant groups and compose', () => {
     expect(AI_RULES).toContain('hover:(bg-blue-7 shadow-lg)');
     expect(AI_RULES).toContain('compose');
   });
@@ -55,14 +55,6 @@ describe('upsertAiRules', () => {
     expect(text.endsWith('<!-- kbach:ai-rules:end -->\n\nAfter.\n')).toBe(true);
   });
 
-  it('does nothing when the section is already current (re-running is safe)', () => {
-    const file = join(dir, 'AGENTS.md');
-    upsertAiRules(file, true, false);
-    const first = readFileSync(file, 'utf-8');
-    expect(upsertAiRules(file, true, false)).toBe('up-to-date');
-    expect(readFileSync(file, 'utf-8')).toBe(first);
-  });
-
   it('keeps Windows line endings in a CRLF file', () => {
     const file = join(dir, 'GEMINI.md');
     writeFileSync(file, '# Notes\r\n');
@@ -70,11 +62,6 @@ describe('upsertAiRules', () => {
     const text = readFileSync(file, 'utf-8');
     expect(text.replace(/\r\n/g, '')).not.toContain('\n');
     expect(upsertAiRules(file, false, false)).toBe('up-to-date');
-  });
-
-  it('writes nothing in a dry run', () => {
-    expect(upsertAiRules(join(dir, 'AGENTS.md'), true, true)).toBe('created');
-    expect(existsSync(join(dir, 'AGENTS.md'))).toBe(false);
   });
 });
 

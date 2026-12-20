@@ -1,12 +1,10 @@
 /**
- * Text edits inside one class string, for the editor's refactors (2026-11-29):
+ * Edits inside one class string, for the editor's refactors:
  * - group: `hover:bg-blue-7 p-4 hover:shadow-lg` -> `hover:(bg-blue-7 shadow-lg) p-4`;
- * - ungroup: `hover:(bg-blue-7 dark:(text-white))` -> `hover:bg-blue-7 hover:dark:(text-white)`,
- *   one level at a time, so it's the exact reverse of a group;
+ * - ungroup: one level at a time, the exact reverse of grouping;
  * - remove one class (the conflict quick fix), and a group it leaves empty.
  *
- * Pure: offsets are into the class string's own text, and the caller adds where it starts.
- * Variant groups' syntax is root AGENTS.md §8.2 (core-engine/src/groups.rs).
+ * Offsets are into the class string; the caller adds where it starts.
  */
 
 export interface TextEdit {
@@ -88,9 +86,8 @@ const pieceAt = (pieces: Piece[], offset: number) => pieces.find((p) => offset >
 
 /**
  * Every piece of `text` with the same first variant as the one at `offset`, as one group in the
- * first one's place: flat classes lose the variant, groups of it give up their inside. Null when
- * there's no variant there, or nothing to group it with. An important group (`hover:(…)!`) is
- * never merged: its `!` would spread to the rest.
+ * first one's place. Null with no variant there, or nothing to group it with. An important group
+ * (`hover:(…)!`) is never merged: its `!` would spread to the rest.
  */
 export function groupVariantAt(text: string, offset: number): { variant: string; count: number; edit: TextEdit } | null {
   const pieces = topLevelPieces(text);
@@ -137,10 +134,7 @@ export function ungroupAt(text: string, offset: number): { prefix: string; edit:
   return { prefix: g.prefix, edit: { start: here.start, end: here.end, newText: classes.join(' ') } };
 }
 
-/**
- * Removes the class written at [start, end) and the whitespace on one side of it; if that empties
- * the group it was in (`hover:(p-4)` -> `hover:()`), the whole group goes.
- */
+/** Removes the class at [start, end) and the space on one side; a group it empties goes too. */
 export function removeClassAt(text: string, start: number, end: number): TextEdit {
   let from = start;
   let to = end;

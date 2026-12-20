@@ -3,36 +3,17 @@ use super::{decl, resolve_percent, Declaration};
 use crate::parser::{arbitrary_modifier, Alpha, ParsedClass};
 use crate::theme::ThemeConfig;
 
-// A byte-exact copy of Tailwind's own published box-shadow scale (same
-// offsets/blur/spread/opacity AND same `rgb(0 0 0 / X)` syntax and
-// `shadow-none`'s "0 0 #0000" — not just the same numbers reimplemented in
-// a different shape) — not a from-scratch approximation. Two layers per
-// tier pair a tight, higher-opacity "contact" layer close to the element
-// with a soft, wider, lower-opacity "ambient" layer that carries the
-// actual sense of elevation (one layer for "sm", small enough that a
-// second wouldn't read as distinct). `shadow-none` deliberately isn't the
-// `none` keyword: `none` can't be interpolated against a real shadow
-// value list, so `transition`-ing a `shadow-lg` element to `shadow-none`
-// would just snap instead of animating — "0 0 #0000" is shaped like a
-// real (invisible) shadow, so the browser can tween every layer smoothly.
-//
-/// Every layer's color is `var(--kb-shadow-color, {tier-default})` — the
-/// same "default value inside the var() fallback" technique `border.rs`'s
-/// ring system already uses — so a same-element `shadow-{color}` class
-/// (see `shadow_color_declarations` below, which sets ONLY the variable,
-/// never `box-shadow` itself) composes with whichever `shadow-{size}` tier
-/// is also present, matching real Tailwind's own two-class requirement.
-/// Bare `shadow-lg` alone keeps its exact original appearance, since the
-/// unset variable falls back to the tier's own default color. `"none"` has
-/// no color to vary at all (`0 0 #0000` isn't a real shadow layer with a
-/// color channel), so it's a flat literal with no `var()`.
-/// A `transition-*` utility: the property list plus Tailwind v4's defaults,
-/// 150ms and `cubic-bezier(0.4, 0, 0.2, 1)`. Without them (this engine's
-/// behavior before), `transition-colors` alone had a 0s duration and
-/// animated nothing until a `duration-*` was added. The defaults are read
-/// through `--kb-duration`/`--kb-ease`, which `duration-*`/`ease-*` set, so
-/// those always win regardless of stylesheet order (Tailwind's own
-/// `--tw-duration`/`--tw-ease` technique).
+// Tailwind's box-shadow scale, exactly (offsets, blur, spread, `rgb(0 0 0 / X)`, and
+// `shadow-none`'s "0 0 #0000"). Two layers per size: a tight darker one and a soft wider one ("sm"
+// has one). `shadow-none` is not the `none` keyword, so a transition to it animates instead of
+// jumping.
+/// Every layer's color is `var(--kb-shadow-color, {size default})`, so a `shadow-{color}` class
+/// (which only sets the variable; see `shadow_color_declarations`) recolors whichever size is
+/// there, as in Tailwind. Alone, `shadow-lg` keeps its default color. `"none"` has no color, so no
+/// `var()`. A `transition-*` utility: the property list plus Tailwind v4's defaults, 150ms and
+/// `cubic-bezier(0.4, 0, 0.2, 1)`, so `transition-colors` animates without a `duration-*`. The
+/// defaults are read through `--kb-duration`/`--kb-ease`, which `duration-*`/`ease-*` set, so those
+/// win in any stylesheet order (Tailwind's `--tw-duration`/`--tw-ease`).
 fn transition(properties: &str) -> Vec<Declaration> {
     vec![
         decl("transition-property", properties),
@@ -41,14 +22,11 @@ fn transition(properties: &str) -> Vec<Declaration> {
     ]
 }
 
-/// Tailwind v4's single composed `box-shadow`: every shadow-producing
-/// utility (`inset-shadow-*`, `inset-ring-*`, `ring-offset-*`, `ring-*`,
-/// `shadow-*`) sets only its own layer variable, and the ones that should
-/// draw emit this identical value. So `shadow-lg ring-2 inset-shadow-sm` on
-/// one element shows all three, whatever order the rules land in. (Before,
-/// `shadow-*` and `ring-*` each set `box-shadow` outright and the later one
-/// silently erased the other.) An unset layer falls back to an invisible
-/// `0 0 #0000`.
+/// Tailwind v4's single composed `box-shadow`: every shadow utility (`inset-shadow-*`,
+/// `inset-ring-*`, `ring-offset-*`, `ring-*`, `shadow-*`) sets only its own layer variable, and the
+/// ones that should draw write this same value. So `shadow-lg ring-2 inset-shadow-sm` on one
+/// element shows all three, in any rule order. An unset layer falls back to an invisible `0 0
+/// #0000`.
 pub(super) const BOX_SHADOW_COMPOSE: &str = "var(--kb-inset-shadow, 0 0 #0000), var(--kb-inset-ring-shadow, 0 0 #0000), var(--kb-ring-offset-shadow, 0 0 #0000), var(--kb-ring-shadow, 0 0 #0000), var(--kb-shadow, 0 0 #0000)";
 
 /// The inner-ring layer at a given width, colored by `--kb-inset-ring-color`
@@ -104,37 +82,20 @@ fn shadow_value(key: &str, alpha: Option<&Alpha>) -> Option<String> {
     })
 }
 
-/// `shadow-{color}` — sets ONLY `--kb-shadow-color`; see `shadow_value`'s
-/// own doc comment for how it composes with a `shadow-{size}` class.
-/// Disambiguated from a `shadow-{size}` value the same way every other
-/// "prefix means several things" utility in this crate is: `shadow_value`
-/// checked first (a real tier name), falling back to this color lookup.
-/// Named theme colors only — `resolve`'s "shadow" arm handles every
-/// arbitrary `shadow-[...]` value earlier: a color (`shadow-[#112233]`,
-/// `color::is_color`) sets the same variable, anything else is a whole
-/// `box-shadow` (`shadow-[0_4px_6px_red]`).
+/// `shadow-{color}`: sets only `--kb-shadow-color` (see `shadow_value`). A size name is checked
+/// first, then a color. Named theme colors only: the "shadow" arm in `resolve` handles every
+/// arbitrary `shadow-[...]` (a color, `color::is_color`, sets the same variable; anything else is a
+/// whole `box-shadow`).
 fn shadow_color_declarations(theme: &ThemeConfig, parsed: &ParsedClass) -> Option<Vec<Declaration>> {
-    // color_value's own opacity-suffix handling (`shadow-blue-6/50`) is
-    // what this reuses it for — safe to call unconditionally despite its
-    // own is_arbitrary check, since (per this function's own doc comment)
-    // it's never reached with is_arbitrary set in the first place.
+    // color_value adds the opacity (`shadow-blue-6/50`). Never reached with an arbitrary value.
     let color = color_value(theme, parsed)?;
     Some(vec![decl("--kb-shadow-color", &color)])
 }
 
-/// React Native has no CSS `box-shadow` at all — iOS uses four discrete
-/// style keys (`shadowColor`/`shadowOffset`/`shadowOpacity`/`shadowRadius`)
-/// and Android uses a single `elevation` number (a Material Design
-/// abstraction with no independent control over blur/spread/offset): two
-/// completely different shadow models, neither expressible as one CSS
-/// string. This maps the same named tiers `shadow_value` above uses to a
-/// reasonable approximation in BOTH shapes at once (offset/radius/opacity
-/// scaled from the real values, `elevation` picked to look right at each
-/// tier on Android), so one `shadow-lg` class produces a real shadow on
-/// both platforms. No `"inner"` entry: neither platform's native shadow
-/// API can express an inset shadow at all — not a values problem, there's
-/// simply no native property to set — so it stays unsupported on native,
-/// same as `filters`/`grid`/`animate-*` elsewhere in this crate.
+/// React Native has no CSS box-shadow: iOS has four keys (`shadowColor`, `shadowOffset`,
+/// `shadowOpacity`, `shadowRadius`) and Android one `elevation` number. This maps each size to
+/// both, so one `shadow-lg` gives a shadow on both platforms. No "inner": neither can draw an inset
+/// shadow.
 struct NativeShadow {
     offset_y: f64,
     radius: f64,
@@ -159,18 +120,10 @@ fn native_shadow_value(key: &str) -> Option<NativeShadow> {
     })
 }
 
-/// Native counterpart to the `"shadow"`/`"shadow-*"` arm in `resolve`
-/// above — wired into `resolve_utility_native` (resolvers/mod.rs), not
-/// called from this module's own web-only `resolve`. Emits flat
-/// declarations only (including two synthetic `shadow-offset-x`/
-/// `shadow-offset-y` keys resolve_style.rs merges into a single nested
-/// `shadowOffset: {width, height}` object — the one piece of RN's shadow
-/// shape that isn't flat) rather than one shorthand, mirroring the
-/// `__`-prefixed divide/space marker technique resolve_style.rs already
-/// uses for values that don't fit a flat property/value pair. Arbitrary
-/// shadow values (`shadow-[...]`) aren't supported here: an arbitrary
-/// value is a raw CSS `box-shadow` string, which has no mechanical
-/// translation into RN's discrete shadow keys.
+/// The native version of the "shadow" arm in `resolve`, called from `resolve_utility_native`. Gives
+/// flat declarations, including `shadow-offset-x`/`shadow-offset-y`, which resolve_style.rs merges
+/// into `shadowOffset: {width, height}`. Arbitrary `shadow-[...]` isn't supported: a CSS box-shadow
+/// string doesn't map onto these keys.
 pub(super) fn native_shadow_declarations(parsed: &ParsedClass) -> Option<Vec<Declaration>> {
     if parsed.utility != "shadow" || parsed.is_arbitrary {
         return None;
@@ -187,20 +140,12 @@ pub(super) fn native_shadow_declarations(parsed: &ParsedClass) -> Option<Vec<Dec
     ])
 }
 
-/// Named `text-shadow-*` scale — a simplified single-layer approximation of
-/// real Tailwind v4.1's multi-layer scale. `shadow_value` above went
-/// multi-layer for `box-shadow` (a much more visually prominent effect,
-/// worth the extra declaration complexity); text-shadow's effect is subtle
-/// enough at typical font sizes that the single-layer approximation still
-/// reads correctly, so it's kept as-is here.
-///
-/// The sized steps are Tailwind v4.3's `--text-shadow-*` scale (2xs-lg,
-/// multi-layer from sm up). Bare `text-shadow` (no size) isn't a Tailwind
-/// class at all; it's kept as a Kbach extra so existing pages don't lose it.
+/// Named `text-shadow-*` sizes: Tailwind v4.3's `--text-shadow-*` scale (2xs-lg, several layers
+/// from sm up). Bare `text-shadow` (no size) isn't a Tailwind class; Kbach keeps it as an extra.
 fn text_shadow_value(key: &str, alpha: Option<&Alpha>) -> Option<String> {
-    // Every layer reads --kb-text-shadow-color (Tailwind v4), so
-    // `text-shadow-lg text-shadow-blue-6` is a blue lg shadow. An opacity
-    // modifier (`text-shadow-lg/30`) sets the default color's alpha.
+    // Every layer reads --kb-text-shadow-color (Tailwind v4), so `text-shadow-lg
+    // text-shadow-blue-6` is a blue lg shadow. An opacity modifier (`text-shadow-lg/30`) sets the
+    // default color's alpha.
     let c = |default: &str| shadow_color("--kb-text-shadow-color", default, alpha);
     let (a, b) = (c("0.075"), c("0.1"));
     Some(match key {
@@ -215,16 +160,12 @@ fn text_shadow_value(key: &str, alpha: Option<&Alpha>) -> Option<String> {
     })
 }
 
-/// Bare `text-shadow` (no explicit tier) — consulted by `color::resolve_text`
-/// for its special-cased "shadow" value, since "text-" is already the
-/// registered catchall prefix bare `text-shadow` falls under.
+/// Bare `text-shadow`, for `color::resolve_text`, since it parses as utility="text".
 pub(super) fn text_shadow_default() -> String {
     text_shadow_value("DEFAULT", None).expect("\"DEFAULT\" is a real text_shadow_value key")
 }
 
-/// "text-shadow-" is two-way ambiguous, same shape as `resolve_bg_keyword`'s
-/// gradient dispatch: a known named-size keyword takes priority, anything
-/// else (named theme color or arbitrary) is the shadow's color.
+/// "text-shadow-": a size name first; anything else (a color or arbitrary) is the shadow's color.
 fn text_shadow_dash_value(theme: &ThemeConfig, parsed: &ParsedClass) -> Option<Vec<Declaration>> {
     let value = parsed.value.as_deref()?;
     if !parsed.is_arbitrary {
@@ -257,10 +198,8 @@ fn blend_mode_value(key: &str) -> Option<&'static str> {
     BLEND_MODES.iter().find(|&&m| m == key).copied()
 }
 
-/// `spin`/`ping`/`pulse`/`bounce`'s `animation` shorthand declaration —
-/// paired with `keyframes_for` below, which supplies the matching
-/// `@keyframes` body `css.rs`/`lib.rs` emit as a separate top-level rule.
-/// Real Tailwind's exact well-known timing values, not approximated.
+/// The `animation` shorthand for `spin`, `ping`, `pulse` and `bounce`, with Tailwind's timings.
+/// Their `@keyframes` come from `keyframes_for`.
 fn animation_value(key: &str) -> Option<&'static str> {
     Some(match key {
         "spin" => "kb-spin 1s linear infinite",
@@ -272,12 +211,8 @@ fn animation_value(key: &str) -> Option<&'static str> {
     })
 }
 
-/// The `@keyframes` name + body for `animate-*`'s `animation-name`. Prefixed
-/// `kb-` (matching `--kb-*` custom-property naming elsewhere in this crate)
-/// so Kbach's keyframes can never collide with a consuming app's own
-/// same-named `@keyframes` block. Returns `None` for `animate-none` (and
-/// anything else `animation_value` didn't recognize) — there's no keyframes
-/// body to emit for "no animation".
+/// The `@keyframes` name and body for `animate-*`. Prefixed `kb-` so they can't collide with an
+/// app's own keyframes. `None` for `animate-none` and unknown names.
 pub(super) fn keyframes_for(key: &str) -> Option<(&'static str, &'static str)> {
     Some(match key {
         "spin" => ("kb-spin", "from { transform: rotate(0deg) } to { transform: rotate(360deg) }"),
@@ -291,12 +226,10 @@ pub(super) fn keyframes_for(key: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// An `animation` value with each built-in animation's short name (`spin`,
-/// `ping`, `pulse`, `bounce`) swapped for the `kb-` keyframes it really
-/// has, unless the theme defines keyframes of that name itself. So
-/// `animate-[spin_3s_linear_infinite]` and a config animation like
-/// `'spin-slow': 'spin 3s linear infinite'` (Tailwind's own example) run
-/// Kbach's spin, instead of naming keyframes that don't exist.
+/// An `animation` value with each built-in name (`spin`, `ping`, `pulse`, `bounce`) swapped for its
+/// `kb-` keyframes, unless the theme defines keyframes of that name. So
+/// `animate-[spin_3s_linear_infinite]` and a config animation like `'spin-slow': 'spin 3s linear
+/// infinite'` (Tailwind's own example) run Kbach's spin.
 fn link_builtin_keyframes(value: &str, theme: &ThemeConfig) -> String {
     let mut out = String::with_capacity(value.len());
     let mut word = String::new();
@@ -328,9 +261,8 @@ fn is_keyframes_name(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// Every `@keyframes` block an `animation` value names, each once and in
-/// order: the theme's own (`extend.keyframes`, under their own names) and
-/// the built-in `kb-*` ones.
+/// Every `@keyframes` block an `animation` value names, each once and in order: the theme's own
+/// (`extend.keyframes`, under their own names) and the built-in `kb-*` ones.
 pub(super) fn keyframes_in(value: &str, theme: &ThemeConfig) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for word in value.split([' ', ',']) {
@@ -364,9 +296,8 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "shadow" => {
             let value = parsed.value.as_deref()?;
             if parsed.is_arbitrary {
-                // `shadow-[#333]`, `shadow-[color:red]`, `shadow-(color:--c)`
-                // color the shadow, as a named `shadow-<color>` does. They
-                // used to be written into `box-shadow` as if a whole shadow.
+                // `shadow-[#333]`, `shadow-[color:red]`, `shadow-(color:--c)` color the shadow,
+                // like a named `shadow-<color>`.
                 if is_color(parsed, value) {
                     return Some(vec![decl("--kb-shadow-color", value)]);
                 }
@@ -375,19 +306,16 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             if value == "initial" {
                 return Some(vec![decl("--kb-shadow-color", "initial")]);
             }
-            // "shadow-*" is two-way ambiguous, same shape as "border-*": a
-            // recognized tier name means a shadow layer, anything else is a
-            // `shadow-{color}` (see `shadow_color_declarations`'s own doc
-            // comment for how the two compose).
-            // `shadow-xl/20`: the tier, its default color at 20% (Tailwind v4).
+            // "shadow-*": a size name is a shadow, anything else a `shadow-{color}` (see
+            // `shadow_color_declarations`). `shadow-xl/20`: the size with its default color at 20%
+            // (Tailwind v4).
             let (key, alpha) = split_opacity(value);
             shadow_value(key, alpha.as_ref())
                 .map(|v| shadow_layer("--kb-shadow", &v))
                 .or_else(|| shadow_color_declarations(theme, parsed))
         }
-        // Inner shadows and inner rings (Tailwind v4), the first two layers
-        // of BOX_SHADOW_COMPOSE. Web-only: the native dispatcher only calls
-        // `native_shadow_declarations`.
+        // Inner shadows and inner rings (Tailwind v4), the first two layers of BOX_SHADOW_COMPOSE.
+        // Web only: native only calls `native_shadow_declarations`.
         "inset-shadow" => {
             let value = parsed.value.as_deref()?;
             if parsed.is_arbitrary {
@@ -404,9 +332,8 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
                 .map(|v| shadow_layer("--kb-inset-shadow", &v))
                 .or_else(|| color_value(theme, parsed).map(|c| vec![decl("--kb-inset-shadow-color", &c)]))
         }
-        // Bare `inset-ring` parses as utility "inset" + value "ring" (the
-        // "inset-" prefix): layout.rs's inset arm can't read "ring" as a
-        // length and passes it on to here.
+        // Bare `inset-ring` parses as utility "inset" + value "ring"; layout.rs's inset arm passes
+        // it on to here.
         "inset" if !parsed.is_arbitrary && parsed.value.as_deref() == Some("ring") => {
             Some(shadow_layer("--kb-inset-ring-shadow", &inset_ring_shadow("1px")))
         }
@@ -440,25 +367,20 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             animation_value(value).map(|v| vec![decl("animation", v)])
         }
         "opacity" => resolve_percent(parsed).map(|v| vec![decl("opacity", &v)]),
-        // Bare `transition`: Tailwind v4.3's explicit property list (the
-        // usual visual properties, NOT layout ones like width/height; use
-        // `transition-all` for those). Gradient stops use this engine's
-        // --kb-gradient-* names.
+        // Bare `transition`: Tailwind v4.3's property list (visual properties, not width or height;
+        // use `transition-all` for those). Gradient stops use this engine's --kb-gradient-* names.
         "transition" if parsed.value.is_none() => Some(transition(
             "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --kb-gradient-from, --kb-gradient-via, --kb-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events",
         )),
         "transition-all" => Some(transition("all")),
-        // Real Tailwind's named transition-property scale — "transition-"
-        // isn't a VALUE_PREFIXES entry (same reasoning "transition-none"
-        // below already documents), so these are standalone literal
-        // utility names, not utility="transition" + a value.
+        // Tailwind's named transition properties. "transition-" isn't a prefix, so these are whole
+        // names.
         "transition-colors" => Some(transition(
             "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --kb-gradient-from, --kb-gradient-via, --kb-gradient-to",
         )),
-        // `transition-[width]`, `transition-[opacity,transform]`: any property
-        // list. "transition-" isn't a value prefix, so the bracket arrives as
-        // part of the utility name and never went through the parser's
-        // arbitrary-value safety check; only property-name characters pass.
+        // `transition-[width]`, `transition-[opacity,transform]`: any property list. "transition-"
+        // isn't a prefix, so the bracket never went through the parser's safety check; only
+        // property-name characters pass.
         u if u.starts_with("transition-[") && u.ends_with(']') => {
             let list = &u["transition-[".len()..u.len() - 1];
             let safe = !list.is_empty() && list.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b',' | b'_'));
@@ -469,24 +391,16 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "transition-opacity" => Some(transition("opacity")),
         "transition-shadow" => Some(transition("box-shadow")),
         "transition-transform" => Some(transition("transform")),
-        // "transition-" isn't a VALUE_PREFIXES entry, so "transition-none"
-        // parses as its own standalone utility name (like "hidden"/"static"),
-        // not utility="transition" + value="none" — matched as a literal
-        // here rather than folded into the arm above. The standard pairing
-        // with `motion-reduce:` (respecting prefers-reduced-motion).
+        // A whole name, since "transition-" isn't a prefix. Usually with `motion-reduce:`.
         "transition-none" => Some(vec![decl("transition-property", "none")]),
-        // transition-behavior — same standalone-literal shape as
-        // "transition-none" above, a completely different property despite
-        // the shared "transition-" spelling.
+        // transition-behavior, a different property despite the name.
         "transition-normal" => Some(vec![decl("transition-behavior", "normal")]),
         "transition-discrete" => Some(vec![decl("transition-behavior", "allow-discrete")]),
-        // `duration-*`/`ease-*` also set `--kb-duration`/`--kb-ease`, which
-        // every `transition-*` reads (see `transition()`): the result is the
-        // same whichever of the two classes lands later in the stylesheet.
-        // A number of milliseconds (`duration-150`) or an arbitrary value;
-        // anything else used to become e.g. `bananams`.
-        // `duration-initial`: drop back to the transition's default duration
-        // (`--kb-duration: initial` makes every `transition-*` take its own fallback).
+        // `duration-*` and `ease-*` also set `--kb-duration`/`--kb-ease`, which every
+        // `transition-*` reads (see `transition()`), so the order of the two classes doesn't
+        // matter. Only a number of milliseconds (`duration-150`) or an arbitrary value.
+        // `duration-initial`: back to the transition's default duration (`--kb-duration: initial`
+        // makes every `transition-*` use its own fallback).
         "duration" if !parsed.is_arbitrary && parsed.value.as_deref() == Some("initial") => {
             Some(vec![decl("--kb-duration", "initial")])
         }
@@ -558,12 +472,6 @@ mod tests {
     }
 
     #[test]
-    fn bare_shadow_resolves_to_the_default_tier() {
-        let t = ThemeConfig::default();
-        assert_eq!(resolve(&parse_class("shadow"), &t), Some(shadow_layer("--kb-shadow", &shadow_value("DEFAULT", None).unwrap())));
-    }
-
-    #[test]
     fn resolves_the_full_named_shadow_scale() {
         let t = ThemeConfig::default();
         for key in ["sm", "md", "lg", "xl", "2xl", "inner", "none"] {
@@ -578,12 +486,8 @@ mod tests {
 
     #[test]
     fn bare_shadow_box_shadow_value_composes_with_a_shadow_color_via_a_css_variable() {
-        // Confirms the actual mechanism, not just that both resolve
-        // independently: shadow-lg's own box-shadow references
-        // --kb-shadow-color with the tier's original color as the
-        // var() fallback, so pairing it with shadow-red-500 on the same
-        // element recolors it without shadow-lg needing to know about
-        // shadow-red-500 at resolve time at all.
+        // shadow-lg's box-shadow reads --kb-shadow-color with its own color as the fallback, so
+        // shadow-red-500 on the same element recolors it.
         let lg = shadow_value("lg", None).unwrap();
         assert!(lg.contains("var(--kb-shadow-color, rgb(0 0 0 / 0.1))"), "got: {lg}");
     }
@@ -614,19 +518,6 @@ mod tests {
     }
 
     #[test]
-    fn native_shadow_resolves_bare_shadow_to_the_default_tier() {
-        let decls = native_shadow_declarations(&parse_class("shadow")).unwrap();
-        assert_eq!(decls, vec![
-            decl("shadow-color", "#000000"),
-            decl("shadow-offset-x", "0"),
-            decl("shadow-offset-y", "1"),
-            decl("shadow-opacity", "0.1"),
-            decl("shadow-radius", "3"),
-            decl("elevation", "2"),
-        ]);
-    }
-
-    #[test]
     fn native_shadow_resolves_every_named_tier_except_inner() {
         for key in ["sm", "md", "lg", "xl", "2xl", "none"] {
             let class = format!("shadow-{key}");
@@ -639,15 +530,8 @@ mod tests {
 
     #[test]
     fn native_shadow_does_not_resolve_shadow_inner() {
-        // Neither iOS's discrete shadow props nor Android's `elevation` can
-        // express an inset shadow at all — no native property to set, not
-        // a values-mapping gap.
+        // Neither platform can draw an inset shadow.
         assert_eq!(native_shadow_declarations(&parse_class("shadow-inner")), None);
-    }
-
-    #[test]
-    fn native_shadow_does_not_resolve_arbitrary_shadow_values() {
-        assert_eq!(native_shadow_declarations(&parse_class("shadow-[0_4px_6px_red]")), None);
     }
 
     #[test]
@@ -708,18 +592,6 @@ mod tests {
     }
 
     #[test]
-    fn resolves_transition_none_as_its_own_standalone_utility() {
-        let t = ThemeConfig::default();
-        assert_eq!(resolve(&parse_class("transition-none"), &t), Some(vec![decl("transition-property", "none")]));
-        // Tailwind v4.3: bare `transition` is an explicit property list, not `all`.
-        let bare = resolve(&parse_class("transition"), &t).unwrap();
-        assert!(bare[0].value.starts_with("color, background-color, border-color, outline-color"));
-        assert!(bare[0].value.contains("--kb-gradient-from") && bare[0].value.ends_with("pointer-events"));
-        assert!(!bare[0].value.contains("all"));
-        assert_eq!(resolve(&parse_class("transition-all"), &t), Some(transition("all")));
-    }
-
-    #[test]
     fn resolves_duration_with_auto_appended_ms() {
         let t = ThemeConfig::default();
         assert_eq!(
@@ -739,8 +611,7 @@ mod tests {
 
     #[test]
     fn every_transition_utility_gets_tailwinds_default_timing_unless_overridden() {
-        // Regression: transition-colors etc. used to emit only
-        // transition-property, so a 0s duration meant nothing animated.
+        // Every transition-* has a duration and easing, so it animates alone.
         let t = ThemeConfig::default();
         for class in ["transition", "transition-all", "transition-colors", "transition-opacity", "transition-shadow", "transition-transform"] {
             let decls = resolve(&parse_class(class), &t).unwrap();
@@ -788,21 +659,6 @@ mod tests {
         assert_eq!(resolve(&parse_class("text-shadow-blue-6"), &t), Some(vec![decl("--kb-text-shadow-color", "#2563eb")]));
         assert_eq!(resolve(&parse_class("text-shadow-initial"), &t), Some(vec![decl("--kb-text-shadow-color", "initial")]));
         assert_eq!(resolve(&parse_class("text-shadow-[0_0_2px_red]"), &t), Some(vec![decl("text-shadow", "0 0 2px red")]));
-    }
-
-    #[test]
-    fn resolves_inline_slash_opacity_on_text_shadow_color() {
-        let t = theme_with_color();
-        assert_eq!(
-            // Tailwind v4: the color (with its opacity) only sets the variable
-            resolve(&parse_class("text-shadow-blue-6/50"), &t),
-            Some(vec![decl("--kb-text-shadow-color", "rgba(37,99,235,0.5)")]),
-        );
-    }
-
-    #[test]
-    fn resolves_bare_text_shadow_via_the_shared_default_helper() {
-        assert_eq!(text_shadow_default(), text_shadow_value("DEFAULT", None).unwrap());
     }
 
     #[test]

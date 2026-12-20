@@ -1,20 +1,19 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { KbachConfig } from './kbachConfigResolve';
 
 /**
- * A plain HTML page (`@kbach/browser`, the CDN script) takes its config from
- * `window.kbachConfig`, set before the script loads, either inline:
+ * A plain HTML page takes its config from `window.kbachConfig`, set before the CDN script, either
+ * inline:
  *
  *   <script>window.kbachConfig = { extend: { colors: { brand: '#ff6b35' } } };</script>
  *
- * or in a file of its own that the page loads first:
+ * or in its own file, loaded first:
  *
  *   <script src="kbach.config.js"></script>   // window.kbachConfig = { … };
  *
- * Neither is a module, so `require()` can't read them (`window is not defined`). Both are run here
- * in a sandbox with a `window` (2026-12-06, with the extension's HTML support).
+ * Neither is a module that `require()` can read, so both run here in a sandbox with a `window`.
  */
 
 /** Runs a script that sets `window.kbachConfig` (or `module.exports`) and returns that config; throws when it sets neither. */
@@ -97,25 +96,12 @@ export function loadHtmlConfig(source: Exclude<HtmlConfigSource, null>, document
 }
 
 /**
- * Whether an HTML page is styled by Kbach, from the page itself: it loads `@kbach/browser` (or a
- * copy named kbach.js), sets `window.kbachConfig`, or loads a kbach.config.js. The extension
- * starts for every .html file, and a page on other CSS (Bootstrap, its own stylesheet) would
- * otherwise get every class flagged as unknown. `projectUsesKbach` (extension.ts) covers a page
- * whose project has Kbach some other way (a kbach.config.*, an @kbach/* dependency).
+ * Whether the page itself uses Kbach: it loads @kbach/browser (or a kbach.js), sets
+ * `window.kbachConfig`, or loads a kbach.config.js. Otherwise a page with other CSS would get every
+ * class flagged.
  */
 export function pageLoadsKbach(html: string): boolean {
   const page = html.replace(/<!--[\s\S]*?-->/g, '');
   if (/<script\b[^>]*\bsrc\s*=\s*["'][^"']*(?:@kbach\/browser|\/kbach(?:\.min)?\.js)/i.test(page)) return true;
   return inlineConfigScript(page) !== null || configScriptSources(page).length > 0;
-}
-
-/** Whether a project root has Kbach: a kbach.config.* of its own, or an @kbach/* package in its package.json. */
-export function projectHasKbach(root: string): boolean {
-  if (['kbach.config.js', 'kbach.config.cjs', 'kbach.config.mjs'].some((f) => existsSync(join(root, f)))) return true;
-  try {
-    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf-8')) as Record<string, Record<string, string> | undefined>;
-    return ['dependencies', 'devDependencies', 'peerDependencies'].some((k) => Object.keys(pkg[k] ?? {}).some((d) => d.startsWith('@kbach/')));
-  } catch {
-    return false;
-  }
 }

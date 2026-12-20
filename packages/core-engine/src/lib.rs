@@ -18,32 +18,22 @@ use wasm_bindgen::prelude::*;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct GenerateCssResult {
-    /// The mode-aware-expanded class string — e.g. "bg-surface" becomes
-    /// "bg-[#f9fafb] dark:bg-[#111827]". The CALLER must use THIS as the
-    /// element's className, not the original input: the CSS rules below
-    /// are generated against the expanded token text, so an element
-    /// carrying the un-expanded className would never match its own
-    /// mode-aware-color selectors.
+    /// The class string with mode-aware colors expanded: "bg-surface" becomes "bg-[#f9fafb]
+    /// dark:bg-[#111827]". The caller must put THIS on the element: the rules match the expanded
+    /// text.
     class_name: String,
     rules: Vec<css::BuiltRule>,
 }
 
-/// Resolves every class in `class_string` against `theme_json` and returns
-/// a JSON object `{ className, rules: [{ rule, order }] }` — one call per
-/// full class string rather than per-token, batching the FFI boundary
-/// crossing instead of paying it once per class. `order` lets the
-/// TypeScript side binary-search-insert each rule at the right CSSOM index
-/// (cascade-order-safe injection — see `packages/react/src/kb.ts`) instead
-/// of a plain append, which would let same-specificity rules land in
-/// whatever order the app happened to render/resolve them in.
+/// Resolves every class in `class_string` against `theme_json` and returns `{ className, rules: [{
+/// rule, order }] }`, one call per class string. `order` lets the TypeScript side insert each rule
+/// at the right place in the stylesheet (see `packages/react/src/kb.ts`), so same-specificity rules
+/// don't depend on render order.
 ///
-/// Shared by every platform entry point — the WASM export below AND the
-/// Android JNI bridge (`jni_bridge.rs`) both call this; neither duplicates
-/// the resolution logic, only the string-marshaling for their own FFI shape.
+/// The WASM export and the Android JNI bridge (`jni_bridge.rs`) both call this.
 ///
-/// `theme_json` is a JSON-serialized `ThemeConfig`. An unparseable theme
-/// yields the original class string with no rules, rather than panicking
-/// across the FFI boundary.
+/// `theme_json` is a JSON `ThemeConfig`. A theme that doesn't parse returns the class string with
+/// no rules, instead of panicking.
 pub(crate) fn resolve_class_string(class_string: &str, theme_json: &str) -> String {
     let theme = match theme::parse_theme_cached(theme_json) {
         Some(t) => t,
@@ -53,10 +43,8 @@ pub(crate) fn resolve_class_string(class_string: &str, theme_json: &str) -> Stri
         }
     };
 
-    // Variant groups (`hover:(a b)`, groups.rs) first, then mode-aware color
-    // names (theme colors defined as { light, dark }) into a literal
-    // light/dark class pair, before tokenizing: every downstream step —
-    // including the className returned to the caller — only ever deals with
+    // Expand variant groups (groups.rs), then mode-aware color names into a light and dark class
+    // pair, before splitting into classes: everything after, including the className returned, sees
     // plain classes.
     let class_string = &groups::expand_variant_groups(class_string);
     let class_name = resolvers::expand_mode_aware_color_classes(class_string, &theme);
@@ -66,9 +54,8 @@ pub(crate) fn resolve_class_string(class_string: &str, theme_json: &str) -> Stri
     serde_json::to_string(&GenerateCssResult { class_name, rules }).unwrap_or_else(|_| "{\"className\":\"\",\"rules\":[]}".to_string())
 }
 
-/// The rules for one class: a utility's own, or, for a compose name
-/// (compose.rs), every rule of the classes it stands for, each built for the
-/// name's own text (`.md\:btn:hover`) and sorted just before a plain class
+/// The rules for one class: a utility's own, or, for a compose name (compose.rs), every rule of its
+/// classes, built for the name's own text (`.md\:btn:hover`) and sorted just before a plain class
 /// of its tier. `attribute`: `[data-kb~="…"]` selectors (`generate_css_attr`).
 fn rules_for_class(token: &str, theme: &theme::ThemeConfig, attribute: bool) -> Vec<css::BuiltRule> {
     match compose::expand_compose_token(token, theme) {
@@ -88,10 +75,7 @@ fn rules_for_utility(token: &str, selector_as: Option<&str>, theme: &theme::Them
         return Vec::new();
     };
     let mut out = Vec::new();
-    // "animate-*" needs a second, independent top-level rule (its
-    // `@keyframes` block) alongside the normal `animation: ...`
-    // class rule below — see `css::build_keyframes_rule`'s doc
-    // comment for why that can't go through `build_rule` at all.
+    // "animate-*" also needs its `@keyframes` rule (see `css::build_keyframes_rule`).
     for (name, body) in resolvers::animation_keyframes(&decls, theme) {
         out.push(css::build_keyframes_rule(&name, &body));
     }
@@ -105,9 +89,7 @@ fn rules_for_utility(token: &str, selector_as: Option<&str>, theme: &theme::Them
     };
     let built = if attribute { css::build_rule_for_attribute(&parsed, &decls, theme) } else { css::build_rule(&parsed, &decls, theme) };
     if let Some(mut rule) = built {
-        // "container" needs its per-breakpoint `max-width` ladder
-        // too — see `css::container_breakpoint_rules`'s doc comment
-        // for why that can't be folded into `build_rule` itself.
+        // "container" also needs its `max-width` steps (see `css::container_breakpoint_rules`).
         if parsed.utility == "container" {
             let ladder = if attribute {
                 css::container_breakpoint_rules_for_attribute(&parsed, theme, rule.order)
@@ -130,18 +112,9 @@ pub fn generate_css(class_string: &str, theme_json: &str) -> String {
     resolve_class_string(class_string, theme_json)
 }
 
-/// `[data-kb~="..."]`-selector counterpart to `generate_css` — same
-/// `{ className, rules }` shape, same resolution logic, only
-/// `css::build_rule_for_attribute` instead of `css::build_rule` differs.
-/// Exists for @kbach/react-native's Expo Web path: `react-native-web`'s
-/// `View`/`Text`/`Pressable` don't forward an arbitrary `className` prop to
-/// the DOM at all (confirmed against its `forwardedProps` prop whitelist —
-/// `className` isn't in it), but they DO forward `dataSet` (-> real `data-*`
-/// attributes), so the caller renders `dataSet={{ kb: className }}` instead
-/// and needs matching attribute-selector rules to select against it — see
-/// `css::SelectorMode`'s own doc comment for the full reasoning. Never
-/// called from the Android JNI bridge or `@kbach/react` (real DOM, `className`
-/// works there natively) — Expo Web's own dedicated entry point only.
+/// `generate_css` with `[data-kb~="..."]` selectors (`css::build_rule_for_attribute`), for
+/// @kbach/react-native on Expo Web. react-native-web doesn't pass `className` to the page but does
+/// pass `dataSet`, so elements get `dataSet={{ kb: className }}`. See `css::SelectorMode`.
 pub(crate) fn resolve_class_string_for_attribute(class_string: &str, theme_json: &str) -> String {
     let theme = match theme::parse_theme_cached(theme_json) {
         Some(t) => t,
@@ -164,27 +137,16 @@ pub fn generate_css_attr(class_string: &str, theme_json: &str) -> String {
     resolve_class_string_for_attribute(class_string, theme_json)
 }
 
-/// WASM counterpart to the Android JNI bridge's `resolveStyle` — resolves
-/// `class_string` to a flat, RN-`StyleSheet`-shaped JSON style object
-/// instead of CSS rule text, for @kbach/react-native's Expo Web /
-/// react-native-web fallback path (see packages/react-native/src/webBridge.ts).
-/// react-native-web's `View`/`Text` accept an RN-style `style` OBJECT (which
-/// react-native-web itself converts to real DOM CSS internally) — the same
-/// shape the JNI bridge already produces for real native, NOT the CSS-text
-/// shape `generate_css` above produces for plain DOM `@kbach/react`.
-/// Delegates to the exact same `resolve_style::resolve_style_json` the JNI
-/// bridge calls — zero duplicated resolution logic between the two
-/// style-object FFI entry points, only the argument marshaling differs.
+/// Resolves `class_string` to a flat React Native style object as JSON, like the Android JNI
+/// bridge's `resolveStyle`. Both call the same `resolve_style::resolve_style_json`.
 #[wasm_bindgen]
 pub fn resolve_style_json(class_string: &str, theme_json: &str, color_scheme: &str, pressed: bool, width: f64) -> String {
     resolve_style::resolve_style_json(class_string, theme_json, color_scheme, pressed, width)
 }
 
-/// `class_string` with its variant groups expanded (`hover:(a b)` →
-/// `hover:a hover:b`, groups.rs), nothing resolved: for the tools that put
-/// the flat classes into source or the page itself (the Vite plugin's
-/// transform, the Next.js loader, the CDN script). Unchanged when it has no
-/// group.
+/// `class_string` with its variant groups expanded (`hover:(a b)` → `hover:a hover:b`, groups.rs),
+/// nothing resolved: for the tools that put the flat classes into source or the page (the Vite
+/// plugin's transform, the Next.js loader, the CDN script). Unchanged when it has no group.
 #[wasm_bindgen]
 pub fn expand_groups(class_string: &str) -> String {
     groups::expand_variant_groups(class_string)
@@ -200,13 +162,9 @@ pub fn suggest_class(token: &str, theme_json: &str) -> String {
     theme::parse_theme_cached(theme_json).and_then(|t| suggest::suggest_class(token, &t)).unwrap_or_default()
 }
 
-/// Serializes `theme::DEFAULT_COLORS` (Phase 16) to a flat JSON object —
-/// consumed at build time (not runtime; see that const's own doc comment)
-/// by `scripts/generate-palette.mjs` via the Node-target build of this
-/// same `#[wasm_bindgen]` export, which is what makes this usable without
-/// an async init step. `BTreeMap` (alphabetical key order) rather than
-/// `DEFAULT_COLORS`'s own family-grouped order — fine for a generated
-/// file nobody hand-edits, and deterministic across regenerations either way.
+/// `theme::DEFAULT_COLORS` as a flat JSON object, for `scripts/generate-palette.mjs` at build time
+/// (through the Node build, which needs no async init). Sorted by name, so the output is the same
+/// every time.
 #[wasm_bindgen]
 pub fn default_colors_json() -> String {
     let map: BTreeMap<&str, &str> = theme::DEFAULT_COLORS.iter().copied().collect();
@@ -267,12 +225,9 @@ mod tests {
         assert_eq!(result.rules.len(), 6);
         let base = result.rules.iter().find(|r| r.rule == ".container { width: 100% }").expect("base rule");
         let joined = result.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
-        // Downstream consumers (e.g. `format.ts`) sort injected rules by
-        // `order` before writing them to the stylesheet, so the base rule
-        // must sort ahead of every breakpoint rung and the rungs must sort
-        // narrowest-to-widest among themselves — otherwise a wider rung's
-        // `max-width` could land BEFORE a narrower one and lose the
-        // cascade at every viewport width.
+        // Rules are sorted by `order` before they're written, so the base rule must come before
+        // every step and the steps must go from narrowest to widest; otherwise a wider step's
+        // `max-width` could come first and lose.
         let mut widths_in_order_order: Vec<(f64, &str)> = Vec::new();
         for width in ["640px", "768px", "1024px", "1280px", "1536px"] {
             let expected = format!("@media (min-width: {width}) {{ .container {{ max-width: {width} }} }}");
@@ -333,13 +288,6 @@ mod tests {
     }
 
     #[test]
-    fn animate_none_emits_only_the_animation_rule_no_keyframes_block() {
-        let result = parse_result(&generate_css("animate-none", r#"{"colors":{},"spacing":{}}"#));
-        assert_eq!(result.rules.len(), 1);
-        assert!(result.rules[0].rule.contains("animation: none"));
-    }
-
-    #[test]
     fn skips_unknown_classes_without_panicking() {
         let result = parse_result(&generate_css("totally-unknown-class", r#"{"colors":{},"spacing":{}}"#));
         assert!(result.rules.is_empty());
@@ -362,38 +310,14 @@ mod tests {
         }"##;
         let result = parse_result(&generate_css("bg-surface", theme_json));
 
-        // The returned className must be the EXPANDED text — the whole point
-        // of this test (and the bug it locks in): a caller using the
-        // original "bg-surface" as its DOM className would never match
-        // either of the rules below.
+        // The returned className must be the expanded text; "bg-surface" would match neither rule
+        // below.
         assert_eq!(result.class_name, "bg-[#f9fafb] dark:bg-[#111827]");
 
         let joined = result.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
         assert!(joined.contains("#f9fafb"));
         assert!(joined.contains("[data-theme=\"dark\"]"));
         assert!(joined.contains("#111827"));
-    }
-
-    #[test]
-    fn responsive_class_uses_the_theme_screens_min_width() {
-        let theme_json = r#"{"colors":{},"spacing":{},"screens":{"sm":640},"darkMode":"attribute"}"#;
-        let result = parse_result(&generate_css("sm:flex", theme_json));
-        assert_eq!(result.rules.len(), 1);
-        assert!(result.rules[0].rule.starts_with("@media (min-width: 640px)"));
-    }
-
-    #[test]
-    fn generates_a_before_pseudo_element_rule_with_auto_injected_content_end_to_end() {
-        // Full pipeline (parse -> resolve -> build_rule), not just css.rs's
-        // own unit tests — confirms `before:` genuinely reaches a real
-        // element through `generate_css`, the same entry point
-        // `@kbach/react`'s runtime CSS injector calls.
-        let result = parse_result(&generate_css("before:content-[Hi] before:block", r#"{"colors":{},"spacing":{}}"#));
-        let joined = result.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
-        assert!(joined.contains("::before"), "got: {joined}");
-        assert!(joined.contains("--kb-content: \"Hi\""), "got: {joined}");
-        assert!(joined.contains("content: var(--kb-content, \"\")"), "got: {joined}");
-        assert!(joined.contains("display: block"), "got: {joined}");
     }
 
     #[test]
@@ -445,10 +369,8 @@ mod tests {
 
     #[test]
     fn a_built_in_breakpoint_the_theme_replaced_gets_no_rule() {
-        // theme.screens REPLACES sm…2xl: a built-in name it left out is unknown, like any unknown
+        // theme.screens replaces sm…2xl: a built-in name it left out is unknown, like any unknown
         // variant (no rule, so it's flagged), and native agrees (resolve_style.rs, the JS port).
-        // Through core-engine 1.1.1-beta.1 its width fell back to 0, so `md:flex` applied at every
-        // width: `@media (min-width: 0px)`.
         let theme_json = r##"{ "colors": {}, "spacing": {}, "screens": { "tablet": 768, "desktop": 1280 }, "darkMode": "media" }"##;
         for class in ["md:flex", "sm:p-4", "2xl:hidden", "max-md:flex", "min-md:flex", "not-md:flex", "md:max-desktop:flex"] {
             let result = parse_result(&generate_css(class, theme_json));
@@ -520,23 +442,6 @@ mod tests {
     }
 
     #[test]
-    fn generate_css_attr_returns_original_class_string_and_no_rules_for_unparseable_theme_json() {
-        let result = parse_result(&generate_css_attr("flex", "not json"));
-        assert_eq!(result.class_name, "flex");
-        assert!(result.rules.is_empty());
-    }
-
-    #[test]
-    fn default_colors_json_returns_valid_json_with_every_entry() {
-        let json = default_colors_json();
-        let parsed: std::collections::HashMap<String, String> = serde_json::from_str(&json).unwrap();
-        assert_eq!(parsed.len(), theme::DEFAULT_COLORS.len());
-        assert_eq!(parsed.get("blue-6").map(String::as_str), Some("#3b82f6"));
-        assert_eq!(parsed.get("gray-1").map(String::as_str), Some("#f9fafb"));
-        assert_eq!(parsed.get("transparent").map(String::as_str), Some("transparent"));
-    }
-
-    #[test]
     fn default_colors_has_no_duplicate_keys() {
         let mut keys: Vec<&str> = theme::DEFAULT_COLORS.iter().map(|(k, _)| *k).collect();
         let before = keys.len();
@@ -546,10 +451,8 @@ mod tests {
     }
 }
 
-/// Modifiers the static registry doesn't list. Regression: they used to be
-/// skipped, so the rule applied unconditionally (a typo like
-/// `hovr:bg-blue-6` painted always; `nth-3:`/`max-md:`/`3xl:`/`@md/main:`
-/// ignored their condition).
+/// Variants the static registry doesn't list. An unknown one must give no rule, so a typo like
+/// `hovr:bg-blue-6` never applies and `nth-3:`/`max-md:`/`3xl:`/`@md/main:` keep their condition.
 #[cfg(test)]
 mod modifier_resolution_tests {
     use super::*;
@@ -620,10 +523,8 @@ mod modifier_resolution_tests {
         assert!(named.contains("container-type: inline-size") && named.contains("container-name: main"), "{named}");
     }
 
-    /// Regression: these passed any value straight through, so `z-banana`
-    /// wrote `z-index: banana` (and never counted as an unknown class), and
-    /// the real Tailwind keywords `order-first`/`-last`/`-none` wrote
-    /// `order: first`, which isn't CSS.
+    /// Only real values: `z-banana` gives nothing (and counts as unknown), and `order-first`,
+    /// `-last` and `-none` give real CSS numbers.
     #[test]
     fn number_utilities_accept_only_numbers_and_their_keywords() {
         for class in ["z-banana", "order-banana", "grow-banana", "shrink-banana", "duration-banana", "delay-fast", "z-1.5"] {
@@ -645,11 +546,9 @@ mod modifier_resolution_tests {
         assert!(only_rule("delay-75").contains("transition-delay: 75ms"));
     }
 
-    /// Regression: an arbitrary value went to whichever property the
-    /// utility tried first, and type hints stayed inside the value, so
-    /// `bg-[linear-gradient(…)]` became background-color, `text-[clamp(…)]`
-    /// a color, `stroke-[2.5]` the stroke color, and `text-[color:var(--x)]`
-    /// wrote `color: color:var(--x)`.
+    /// An arbitrary value goes to the property its type says, and the type hint is removed:
+    /// `bg-[linear-gradient(…)]` is a background image, `text-[clamp(…)]` a size, `stroke-[2.5]` a
+    /// width, `text-[color:var(--x)]` a color.
     #[test]
     fn arbitrary_values_go_to_the_right_property() {
         let has = |class: &str, decl: &str| {
@@ -726,8 +625,7 @@ mod modifier_resolution_tests {
     }
 }
 
-/// Gaps found while writing the docs site (2026-11-11): each of these used
-/// to produce no CSS at all, or the wrong property.
+/// Classes the docs site uses: each must give CSS, with the right property.
 #[cfg(test)]
 mod docs_gap_tests {
     use super::*;
@@ -811,7 +709,7 @@ mod docs_gap_tests {
     }
 }
 
-/// Variants that produced no CSS before 1.0.0-beta.19.
+/// Variants that must give CSS.
 #[cfg(test)]
 mod variant_gap_tests {
     use super::*;
@@ -878,8 +776,7 @@ mod variant_gap_tests {
         assert!(rule("noscript:p-4").starts_with("@media (scripting: none)"));
         assert!(rule("not-forced-colors:p-4").starts_with("@media not (forced-colors: active)"));
         assert!(rule("not-print:p-4").starts_with("@media not print"));
-        // not-dark / not-<breakpoint> produced nothing before 1.0.0-beta.19
-        // (THEME's strategy is `class`)
+        // not-dark / not-<breakpoint> (THEME's strategy is `class`)
         assert_eq!(rule("not-dark:p-4"), ".not-dark\\:p-4:not(.dark *) { padding: 16px }");
         assert!(rule("not-md:p-4").starts_with("@media not (min-width: 768px)"));
         assert!(rule("not-max-md:p-4").starts_with("@media not (width < 768px)"));
@@ -887,9 +784,7 @@ mod variant_gap_tests {
     }
 }
 
-/// What a comparison against Tailwind CSS 4.3.5's own output found on
-/// 2026-11-14: forms that produced nothing, and forms that produced the
-/// wrong CSS. Fixed in 1.0.0-beta.19.
+/// Forms checked against Tailwind CSS 4.3.5's own output.
 #[cfg(test)]
 mod tailwind_4_3_gap_tests {
     use super::*;

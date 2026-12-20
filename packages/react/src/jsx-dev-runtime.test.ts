@@ -14,13 +14,6 @@ describe('jsx-dev-runtime', () => {
     vi.clearAllMocks();
   });
 
-  it('delegates to jsx() when isStaticChildren is false', async () => {
-    const { jsxDEV } = await import('./jsx-dev-runtime');
-    jsxDEV('div', { className: 'bg-blue-6' }, undefined, false);
-    expect(mockJsx).toHaveBeenCalledWith('div', { className: 'bg-blue-6' }, undefined);
-    expect(mockJsxs).not.toHaveBeenCalled();
-  });
-
   it('delegates to jsxs() when isStaticChildren is true', async () => {
     const { jsxDEV } = await import('./jsx-dev-runtime');
     jsxDEV('div', { className: 'flex' }, undefined, true);

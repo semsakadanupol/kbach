@@ -1,17 +1,14 @@
-//! Theme shape passed in as a JSON string from the TypeScript side — kept as
-//! plain maps (not hardcoded in Rust) so the theme stays configurable
-//! without recompiling the engine.
+//! The theme, passed in as JSON from TypeScript: plain maps, so the theme can change without
+//! rebuilding the engine.
 
 use serde::Deserialize;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-/// A theme color entry — either a plain hex value, or a mode-aware pair that
-/// resolves to a different hex depending on light/dark mode. Mode-aware
-/// colors are expanded into a literal light/dark class pair before parsing
-/// (see `resolvers::color::expand_mode_aware_color_classes`), mirroring
-/// `old-kbach/src/core/modeAwareColors.ts`.
+/// A theme color: a hex value, or a pair with a light and a dark hex. Pairs are expanded into a
+/// light and dark class pair before parsing (see
+/// `resolvers::color::expand_mode_aware_color_classes`).
 #[derive(Debug, Deserialize, Clone, PartialEq)]
 #[serde(untagged)]
 pub enum ColorValue {
@@ -28,13 +25,9 @@ pub enum DarkModeStrategy {
     Media,
 }
 
-/// Real Tailwind's `theme.container` config — the piece `resolvers::layout`'s
-/// bare `"container"` arm and `css::container_breakpoint_rules`'s
-/// per-breakpoint ladder both read from, alongside `screens`. `padding` is a
-/// single uniform value (applied at every breakpoint, including below the
-/// smallest one) rather than real Tailwind's optional per-breakpoint object
-/// form — the common case in practice, and simpler to reason about; a
-/// per-breakpoint padding map is a natural follow-up if ever needed.
+/// Tailwind's `theme.container`, read by the "container" arm in `resolvers::layout` and by
+/// `css::container_breakpoint_rules`, along with `screens`. `padding` is one value for every
+/// breakpoint, not Tailwind's per-breakpoint form.
 #[derive(Debug, Deserialize, Default, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ContainerConfig {
@@ -55,70 +48,49 @@ pub struct ThemeConfig {
     /// e.g. "sm" -> 640.0 (min-width px)
     #[serde(default)]
     pub screens: HashMap<String, f64>,
-    /// e.g. "sans" -> "ui-sans-serif, system-ui, ...". Empty is valid (and
-    /// the JS side's own `defaultTheme` never sends an empty map — see
-    /// `resolvers::typography::font_family_value`'s own doc comment for why
-    /// Rust still carries a hardcoded fallback for the three usual names
-    /// regardless): a caller-supplied theme JSON that omits this field
-    /// entirely (an old cached theme, a minimal test fixture) still
-    /// resolves `font-sans`/`font-serif`/`font-mono` correctly.
+    /// e.g. "sans" -> "ui-sans-serif, system-ui, ...". May be missing or empty: the three usual
+    /// names still resolve through `resolvers::typography::font_family_value`'s defaults.
     #[serde(default)]
     pub font_family: HashMap<String, String>,
     #[serde(default)]
     pub dark_mode: DarkModeStrategy,
     #[serde(default)]
     pub container: ContainerConfig,
-    /// Custom `@keyframes` (`kbach.config.js`'s `extend.keyframes`): name ->
-    /// the block's body as CSS text, e.g. `"0%, 100% { transform:
-    /// rotate(-3deg) } 50% { transform: rotate(3deg) }"`. The JS side
-    /// (`@kbach/react`'s `resolveKbachConfig`) turns the config's object
-    /// form into this text. Emitted, under its own name, by any `animation`
-    /// that names it. Web only, like every keyframes animation.
+    /// Custom `@keyframes` (`kbach.config.js`'s `extend.keyframes`): name -> the block's body as
+    /// CSS, e.g. `"0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) }"`.
+    /// `@kbach/react`'s `resolveKbachConfig` turns the config's object form into this text.
+    /// Written, under its own name, by any `animation` that names it. Web only.
     #[serde(default)]
     pub keyframes: HashMap<String, String>,
-    /// Named animations (`extend.animation`): name -> an `animation` value,
-    /// used as `animate-<name>`, e.g. `"wiggle" -> "wiggle 1s ease-in-out
-    /// infinite"`. A name here wins over a built-in one (`spin`…).
+    /// Named animations (`extend.animation`): name -> an `animation` value, used as
+    /// `animate-<name>`, e.g. `"wiggle" -> "wiggle 1s ease-in-out infinite"`. A name here wins over
+    /// a built-in one (`spin` …).
     #[serde(default)]
     pub animation: HashMap<String, String>,
-    /// Named class bundles (`kbach.config.js`'s top-level `compose`,
-    /// 2026-11-29): name -> the classes it stands for, e.g. `"btn" -> "px-4
-    /// py-2 rounded-lg hover:(bg-blue-7)"`. A value can use variant groups and
-    /// other compose names. compose.rs expands them; a name here wins over a
-    /// utility of the same name.
+    /// Named class sets (`kbach.config.js`'s top-level `compose`): name -> the classes it stands
+    /// for, e.g. `"btn" -> "px-4 py-2 rounded-lg hover:(bg-blue-7)"`. A value can use variant
+    /// groups and other names. compose.rs expands them; a name here wins over a utility of the same
+    /// name.
     #[serde(default)]
     pub compose: HashMap<String, String>,
 }
 
 thread_local! {
-    // Holds the most recently parsed (theme_json, ThemeConfig) pair for this
-    // thread. `Rc`, not a plain owned `ThemeConfig`, so `parse_theme_cached`
-    // can hand out a cheap-to-clone handle without the caller needing to
-    // borrow from (and be lifetime-tied to) this thread_local's own RefCell.
+    // The last parsed (theme_json, ThemeConfig) pair on this thread. `Rc`, so `parse_theme_cached`
+    // can return a cheap handle without borrowing from the RefCell.
     //
-    // clippy's `missing_const_for_thread_local` misfires on this item
-    // (confirmed on clippy 0.1.97): the initializer is already the exact
-    // `const { RefCell::new(None) }` form the lint itself asks for, and
-    // clippy still flags it — a false positive, not a real fix to apply.
+    // The clippy allow is for a false positive: the initializer already is the `const { ... }` form
+    // `missing_const_for_thread_local` asks for.
     #[allow(clippy::missing_const_for_thread_local)]
     static THEME_CACHE: RefCell<Option<(String, Rc<ThemeConfig>)>> = const { RefCell::new(None) };
 }
 
-/// Parses `theme_json` into a `ThemeConfig`, reusing the previous parse on
-/// this thread when the JSON text is byte-for-byte identical to the last
-/// call — the common case: every render/style-resolve call on a given
-/// platform passes `getThemeJson()`'s output, which only actually changes
-/// when the app calls `setTheme()`, while `resolveStyle()`/`generateCss()`
-/// themselves are invoked on every single element render. Without this, the
-/// full theme (including the ~280-entry default color palette) gets
-/// deserialized from scratch on every one of those calls — real, wasted
-/// per-render cost this avoids for the overwhelmingly common
-/// unchanged-theme case, at the price of one string comparison per call
-/// (cheap relative to a full `serde_json` parse).
+/// Parses `theme_json`, reusing the last result on this thread when the text is the same. The theme
+/// JSON only changes on `setTheme()`, while resolve calls happen on every render, and parsing the
+/// full theme (about 280 colors) each time is wasted work; a string compare is cheap.
 ///
-/// Returns `None` for unparseable JSON, same as a direct
-/// `serde_json::from_str` would — deliberately NOT cached, so a transient
-/// bad string can't poison resolution for a later, valid one.
+/// JSON that doesn't parse returns `None` and is not cached, so one bad string can't affect a later
+/// good one.
 pub fn parse_theme_cached(theme_json: &str) -> Option<Rc<ThemeConfig>> {
     THEME_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
@@ -134,23 +106,12 @@ pub fn parse_theme_cached(theme_json: &str) -> Option<Rc<ThemeConfig>> {
     })
 }
 
-/// Kbach's default color palette (Phase 16) — NOT part of `ThemeConfig`
-/// deserialization above (a caller's *actual* theme stays arbitrary,
-/// fully-configurable JSON, per this module's own opening doc comment).
-/// This is the separate, single-source-of-truth *starter* palette every
-/// platform's `defaultTheme` ships with — 26 families x 12 shades
-/// (1 = lightest, 12 = darkest), ported from
-/// `old-kbach/packages/ui/src/core/theme.ts`'s `defaultColors`, plus a
-/// small hand-picked "metals & materials" set (coal/gold/silver/bronze/
-/// copper) — standalone flat accent colors like `black`/`white` below, not
-/// full 12-shade families (there's no Tailwind/Radix convention for those
-/// names to follow the way the 26 families do). Consumed via `lib.rs`'s
-/// `default_colors_json()` WASM export by
-/// `packages/core-engine/scripts/generate-palette.mjs`, which writes it
-/// into `packages/react/src/generatedPalette.ts` and
-/// `packages/react-native/src/generatedPalette.ts` — those two files used
-/// to be hand-duplicated copies of this same data; this is now the one
-/// place it's hand-maintained.
+/// Kbach's default palette. Not part of `ThemeConfig` (a real theme is any JSON); this is the
+/// starter palette every platform's `defaultTheme` uses: 26 families × 12 shades (1 = lightest, 12
+/// = darkest), plus single colors like `black`, `white` and the metals (coal, gold, silver, bronze,
+/// copper). `scripts/generate-palette.mjs` writes it into `packages/react/src/generatedPalette.ts`
+/// and `packages/react-native/src/generatedPalette.ts` through `lib.rs`'s `default_colors_json()`.
+/// Edit colors here only.
 pub const DEFAULT_COLORS: &[(&str, &str)] = &[
     ("transparent", "transparent"),
     ("current", "currentColor"),

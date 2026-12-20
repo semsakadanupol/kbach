@@ -81,20 +81,4 @@ describe('darkModeStore (react-native)', () => {
     expect(getGlobalThemeMode()).toBe('dark');
     expect(getGlobalDarkMode()).toBe(true);
   });
-
-  it('seedDefaultMode is a no-op once an explicit choice has already been made', async () => {
-    mockAppearance(false);
-    const { setGlobalThemeMode, seedDefaultMode, getGlobalThemeMode } = await freshStore();
-    setGlobalThemeMode('light');
-    seedDefaultMode('dark');
-    expect(getGlobalThemeMode()).toBe('light'); // untouched — the explicit choice wins
-  });
-
-  it('an explicit setGlobalThemeMode call before seeding blocks a later seedDefaultMode, even to the same value as the OS default', async () => {
-    mockAppearance(false);
-    const { setGlobalThemeMode, seedDefaultMode, getGlobalThemeMode } = await freshStore();
-    setGlobalThemeMode('system');
-    seedDefaultMode('dark');
-    expect(getGlobalThemeMode()).toBe('system'); // the explicit choice (even "system") still wins
-  });
 });

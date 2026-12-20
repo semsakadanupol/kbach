@@ -6,14 +6,9 @@ export type PatchResult =
   | { ok: false; reason: string };
 
 /**
- * Locates the object literal a `babel.config.js` actually exports, across
- * the two shapes this CLI's targets use (see packages/react-native/AGENTS.md
- * §1): Expo's `module.exports = function (api) { api.cache(true); return
- * {...}; }` (also handles the arrow-function / concise-body variants some
- * hand-edited configs use), and React Native CLI's plain `module.exports =
- * {...}`. Returns null — not a guess — for anything else (a config built
- * from a spread/variable, an unexpected export shape), so the caller can
- * fall back to printing the manual snippet instead.
+ * The object a `babel.config.js` exports: Expo's `module.exports = function (api) { …; return {…}
+ * }` (arrow functions too), or React Native CLI's `module.exports = {…}`. Anything else is null, so
+ * the caller prints the snippet to paste instead of guessing.
  */
 function findExportedConfigObject(ast: any): any {
   const n = recast.types.namedTypes;
@@ -54,10 +49,8 @@ function findExportedConfigObject(ast: any): any {
 }
 
 /**
- * Adds `pluginEntry` (e.g. `'@kbach/react-native/babel-plugin'`) to the
- * exported config's `plugins` array — creating the array if the config has
- * none yet. Idempotent: a re-run against an already-patched file reports
- * `changed: false` rather than adding a duplicate entry.
+ * Adds `pluginEntry` to the config's `plugins`, creating the array if needed. Running it again
+ * changes nothing.
  */
 export function patchBabelConfigPlugin(source: string, pluginEntry: string): PatchResult {
   let ast: any;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { patchBabelConfigPlugin, isBabelPluginWired } from './babelConfig';
+import { patchBabelConfigPlugin } from './babelConfig';
 
 const PLUGIN = '@kbach/react-native/babel-plugin';
 
@@ -61,14 +61,5 @@ describe('patchBabelConfigPlugin', () => {
     const source = `const config = require('./shared-babel-config');\nmodule.exports = config;\n`;
     const result = patchBabelConfigPlugin(source, PLUGIN);
     expect(result.ok).toBe(false);
-  });
-});
-
-describe('isBabelPluginWired', () => {
-  it('is false before patching and true after', () => {
-    expect(isBabelPluginWired(RN_CLI_OBJECT_FORM, PLUGIN)).toEqual({ ok: true, wired: false });
-    const patched = patchBabelConfigPlugin(RN_CLI_OBJECT_FORM, PLUGIN);
-    if (!patched.ok) throw new Error('expected ok');
-    expect(isBabelPluginWired(patched.code, PLUGIN)).toEqual({ ok: true, wired: true });
   });
 });

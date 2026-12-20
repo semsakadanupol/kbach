@@ -1,31 +1,26 @@
-//! Named class bundles (2026-11-29): `kbach.config.js`'s top-level `compose`,
-//! `{ btn: 'px-4 py-2 rounded-lg', 'btn-primary': 'btn bg-blue-6 hover:(bg-blue-7)' }`.
+//! Named class sets: `kbach.config.js`'s top-level `compose`, `{ btn: 'px-4 py-2 rounded-lg',
+//! 'btn-primary': 'btn bg-blue-6 hover:(bg-blue-7)' }`.
 //!
-//! A compose name is used like any class, variants and `!` included
-//! (`btn-primary`, `md:btn`, `hover:(btn)`, `btn!`). Unlike a variant group it
-//! is NOT rewritten out of the source or the page: it's an ordinary word
-//! (`btn` may be an id or a translation key elsewhere), so the name stays on
-//! the element and:
-//! - on the web, the name gets every rule of the classes it stands for, with
-//!   its own selector (`.btn-primary:hover`, `@media … { .md\:btn … }`):
-//!   `lib.rs` resolves each class and builds its rule for the name's text;
-//! - on native, the classes it stands for go in front of the element's own
-//!   (`resolve_style.rs`), so the element's own classes win a tie, the way
-//!   the web orders a compose rule just before a plain class in its tier.
+//! A name is used like any class, with variants and `!` (`btn-primary`, `md:btn`, `hover:(btn)`,
+//! `btn!`). Unlike a variant group it is not rewritten in the source or the page: it's an ordinary
+//! word (`btn` may be an id or a translation key elsewhere), so the name stays on the element and:
+//! - on the web, the name gets every rule of its classes, with its own selector
+//!   (`.btn-primary:hover`, `@media … { .md\:btn … }`): `lib.rs` resolves each class and builds its
+//!   rule for the name;
+//! - on native, its classes go before the element's own (`resolve_style.rs`), so the element's own
+//!   win a tie, as on the web, where a compose rule sorts just before a plain class of its tier.
 //!
-//! A value can use variant groups and other compose names (expanded
-//! recursively, at most `MAX_DEPTH` deep; a name that refers back to itself is
-//! left as written, which then resolves to nothing). A compose name wins over
-//! a utility of the same name.
+//! A value can use variant groups and other names (at most `MAX_DEPTH` deep; a name that refers
+//! back to itself stays as written and resolves to nothing). A name wins over a utility with the
+//! same name.
 
 use crate::theme::ThemeConfig;
 
 const MAX_DEPTH: usize = 8;
 
-/// How far below a plain class's rule in the same variant tier a compose
-/// rule sorts, so `<b class="btn px-8">` gets px-8 over btn's own padding
-/// whichever is written first. Below css.rs's smallest tie-break step (the
-/// third tier, ~1e-11 apart), so it never reorders two different tiers.
+/// How far below a plain class's rule in the same tier a compose rule sorts, so `<b class="btn
+/// px-8">` gets px-8 over btn's padding in either order. Smaller than css.rs's smallest tie-break
+/// step (~1e-11), so it never crosses a tier.
 pub const ORDER_OFFSET: f64 = 1e-12;
 
 /// `token` split into its variants (`md:hover:`) and the rest (`btn!`), at
@@ -98,9 +93,8 @@ pub fn expand_compose_token(token: &str, theme: &ThemeConfig) -> Option<Vec<Stri
     Some(out)
 }
 
-/// `class_string` (groups already expanded) for the native resolver: every
-/// compose token's classes first, in order, then the element's own classes,
-/// so they win a tie the way they do on the web. Unchanged without compose.
+/// `class_string` (groups already expanded) for the native resolver: every name's classes first, in
+/// order, then the element's own, so those win a tie as on the web. Unchanged without compose.
 pub fn expand_compose_classes(class_string: &str, theme: &ThemeConfig) -> String {
     if theme.compose.is_empty() {
         return class_string.to_string();

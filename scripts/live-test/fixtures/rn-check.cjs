@@ -1,6 +1,5 @@
-// The published @kbach/react-native (its dist/, with the react-native stub): variant groups and
-// compose through its real JSX runtime, on Expo Go's JS engine (`js`) or the native path (`native`:
-// the TurboModule backed by the engine's Node build, the same Rust the Android .so is built from).
+// The published @kbach/react-native's JSX runtime, with the react-native stub: groups and compose
+// on Expo Go's JS engine (`js`) or the native path (`native`, the engine's Node build).
 //   node rn-check.cjs js|native
 const path = require('node:path');
 const { act } = require('react');
@@ -56,7 +55,7 @@ act(() => RN.__setWidth(400));
   same('hover: group, hovered', JSON.stringify(hostOf(g).props.style), JSON.stringify(hostOf(f).props.style));
 }
 {
-  // a variant written first inside a group keeps its reactivity (fixed in 1.1.1-beta.1)
+  // a variant written first inside a group keeps its reactivity
   light();
   const r = mount(RN.View, { className: 'p-4 disabled:(dark:rounded-xl)', disabled: true });
   const before = JSON.stringify(hostOf(r).props.style);

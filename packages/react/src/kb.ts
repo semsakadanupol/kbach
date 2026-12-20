@@ -10,22 +10,16 @@ interface RuleEntry {
 
 interface GenerateCssResult {
   /**
-   * The mode-aware-expanded class string (e.g. "bg-surface" ->
-   * "bg-[#f9fafb] dark:bg-[#111827]") — MUST be used as the element's
-   * className, not the original input: the CSS rules are generated against
-   * the expanded token text, so an element carrying the un-expanded
-   * className would never match its own mode-aware-color selectors.
+   * The className to use, which may differ from the input: a light/dark color that isn't hex is
+   * expanded (`bg-surface` -> `bg-[#f9fafb] dark:bg-[#111827]`), and the rules match that text.
    */
   className: string;
   rules: RuleEntry[];
 }
 
-// When a static kbach.css (see vite-plugin/index.ts) already provides every
-// rule (the jsx-runtime path over a fully scanned app), runtime injection
-// is redundant — call disableRuntimeCSS() once at startup to skip it. kb()
-// still calls the engine for the returned className; only the
-// sheet.insertRule side effect is skipped. Without it, kb() already skips
-// the classes the static sheet defines (see `staticClasses`).
+// With a static kbach.css that has every rule, call `disableRuntimeCSS()` once to skip injecting.
+// `kb()` still returns the className. Without it, kb() still skips classes kbach.css defines (see
+// `staticClasses`).
 let runtimeCSSDisabled = false;
 
 export function disableRuntimeCSS(): void {
@@ -38,12 +32,8 @@ export function isRuntimeCSSDisabled(): boolean {
 
 let styleEl: HTMLStyleElement | null = null;
 
-// Mirrors the live <style> sheet's rule order exactly — kept sorted by
-// `order` at all times (a stable sort: same-order rules keep insertion
-// order), so a rule's position — and therefore which same-specificity rule
-// wins a cascade tie — depends on its registry-defined order, not on
-// whichever kb() call happened to resolve it first. Port of old-kbach's
-// core/resolver.ts injector (`_sheetKeys`/`_ruleOrderByKey`/`findInsertionIndex`).
+// The live sheet's rules, kept sorted by `order` (stable), so which rule wins a tie depends on the
+// utility, not on which kb() call came first.
 const sheetKeys: string[] = [];
 const ruleOrderByKey = new Map<string, number>();
 
@@ -85,14 +75,8 @@ function injectRule(rule: string, order: number): void {
   ruleOrderByKey.set(rule, order);
 }
 
-// Checked once, on the first kb() call that actually injects — not a plain
-// <style data-kbach> rule (it has no `order`, isn't a utility class rule,
-// and always needs to sit before every utility rule regardless of any of
-// their orders), so it gets its own element rather than going through
-// injectRule/findInsertionIndex. Skipped if <KbachReset/> (or a static
-// kbach.css, which also inlines BASE_RESET) already rendered the same id —
-// checked via the DOM, not just a local flag, since either of those can
-// exist before this module's own state does (e.g. SSR).
+// The reset goes in its own `<style>`, before every rule, once. Skipped when `<KbachReset/>` or
+// kbach.css already put it on the page.
 let resetChecked = false;
 
 function ensureResetInjected(): void {
@@ -106,30 +90,15 @@ function ensureResetInjected(): void {
   document.head.insertBefore(el, document.head.firstChild);
 }
 
-// generateCss()'s result is a pure function of (classString, the active
-// theme) — kb() is meant to be called on every render of a component using
-// dynamic classes, though, so without this, the same className crossing the
-// WASM boundary and getting fully re-resolved (and re-JSON.parsed) on every
-// single render would be the norm, not the exception, for any component
-// that calls kb() at all. injectRule() below is already a cheap no-op for a
-// rule it's seen before, but reaching that point still required the full
-// resolve first — this cache skips resolving at all on a repeat call.
-// Cleared wholesale once it exceeds KB_CACHE_MAX, same bounded-not-evicted
-// tradeoff `resolveStyle()`'s cache in @kbach/react-native's nativeBridge.ts
-// makes, for the same reason: bounds memory for an app that builds many
-// distinct/one-off class strings, at the cost of an occasional full miss.
+// kb() runs on every render, so a class string resolves once and is cached. Cleared when it grows
+// past KB_CACHE_MAX, which keeps memory bounded.
 const KB_CACHE_MAX = 500;
 const kbCache = new Map<string, GenerateCssResult>();
-// Reference, not content — getThemeJson() returns the SAME string instance
-// until setTheme() reassigns it (see theme.ts), so comparing references is
-// enough to detect "the theme changed since the cache was built" for free.
+// getThemeJson() returns the same string until the theme changes, so comparing references is
+// enough.
 let cachedForThemeJson: string | null = null;
-// The theme the engine actually gets: mode-aware colors as their
-// `rgb(var(--kb-color-<name>))` variable (withColorVariables), the same form
-// the static kbach.css uses. So `kb('bg-surface')` styles `.bg-surface`
-// itself and returns it unchanged, rather than expanding it into per-mode
-// classes the static CSS doesn't have. `hasModeAware` says whether the
-// variables need injecting.
+// The theme the engine gets: light/dark colors as their CSS variables, as kbach.css has them. So
+// `kb('bg-surface')` styles `.bg-surface` itself and returns it unchanged.
 let engineThemeJson = '';
 let hasModeAware = false;
 
@@ -140,14 +109,9 @@ function refreshEngineTheme(): void {
   engineThemeJson = hasModeAware ? JSON.stringify(withVars) : getThemeJson();
 }
 
-// The class names the page's static kbach.css (from the Vite/PostCSS
-// plugin) already defines. kb() leaves those to it: if a class's rules were
-// in BOTH sheets, the runtime sheet (always later in the document) would win
-// every tie, so a runtime `.grid` from one element beat the static
-// `@media (min-width: 1024px) { .lg\:hidden }` on another, and responsive
-// classes broke as soon as kb() ran. Recognized by the `--kb-dark-mode`
-// declaration the plugin always writes on :root. Rebuilt when that sheet is
-// replaced (dev-server hot update) or its rule count changes.
+// The classes the page's kbach.css already defines, which kb() leaves to it: in both sheets, the
+// later runtime sheet would win every tie (a runtime `.grid` beat a static `lg:hidden`). kbach.css
+// is found by the `--kb-dark-mode` it writes on :root, and read again when it's replaced or grows.
 let staticOwner: Node | null = null;
 let staticSheet: CSSStyleSheet | null = null;
 let staticRuleCount = -1;
@@ -197,17 +161,11 @@ function staticClasses(): Set<string> {
 }
 
 /**
- * Resolves a Kbach class string via the Rust/WASM engine, cascade-order-safe
- * injects the resulting CSS rules into a single `<style data-kbach>` tag,
- * and returns the class string to use as `className` (the input, except
- * for a mode-aware color whose values aren't hex, which the engine still
- * expands into per-mode classes).
+ * Resolves a class string with the engine, adds its rules to one `<style data-kbach>` in cascade
+ * order, and returns the className to use (the input, unless a light/dark color that isn't hex was
+ * expanded). Classes kbach.css defines are left to it.
  *
- * Classes the page's static kbach.css already defines are left to it (see
- * `staticClasses`), and mode-aware colors use the same CSS variables as the
- * static build (see `refreshEngineTheme`), so kb() and kbach.css agree.
- *
- * Must be called after `await initKbach()` resolves — see wasmLoader.ts.
+ * Call it after `await initKbach()` (wasmLoader.ts).
  */
 export function kb(classString: string): string {
   const themeJson = getThemeJson();

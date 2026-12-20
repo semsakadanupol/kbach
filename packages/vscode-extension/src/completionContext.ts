@@ -1,10 +1,6 @@
 /**
- * Decides whether offering className completions at the cursor makes
- * sense at all — a much lower-stakes question than `scanTokens.ts`'s
- * diagnostic scanning: a false positive here just means completions pop
- * up somewhere unhelpful (dismissed by typing anything else), never a
- * visible, misleading error marker. So this is deliberately a looser
- * heuristic, bounded to a lookback window for cost, not a real parser.
+ * Whether to offer class completions at the cursor. Looser than the checks in scanTokens.ts, since
+ * a completion list in the wrong place costs nothing; it only looks back a limited way.
  */
 
 import { readHtmlTag } from './scanTokens';
@@ -48,10 +44,8 @@ export function isInsideClassNameContext(textBeforeCursor: string): boolean {
 const CLASS_LIST_CALL_RE = /\bclassList\s*\.\s*(?:add|remove|toggle|replace)\s*\(\s*(?:(["'])[^"'\n]*\1\s*,\s*)*(["'])[^"'\n]*$/;
 
 /**
- * The same question for an HTML page (2026-12-06). Its text isn't JS: an apostrophe in prose
- * ("Don't") would open a "string" for the scan above, so a page is read as tags instead. Yes when
- * the cursor is inside the value of a tag's `class` attribute (`<div class="p-4 |`), or, inside an
- * inline `<script>`, in a JS class context or a `classList.add('` call. Never in a comment.
+ * The same for an HTML page, read as tags (an apostrophe in prose would open a "string"): yes
+ * inside a `class` value, and in an inline `<script>`'s class contexts and `classList.add('` calls.
  */
 export function isInsideHtmlClassContext(textBeforeCursor: string): boolean {
   const lower = textBeforeCursor.toLowerCase();

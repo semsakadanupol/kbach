@@ -1,12 +1,6 @@
 import type { DarkModeStrategy, ThemeConfig } from './theme';
 
-/**
- * Parses a `#rgb`/`#rrggbb` hex string into `[r, g, b]` (0–255 each), or
- * `null` if `hex` isn't that shape — `useColors.ts` and this module both
- * need it (once for deciding whether a mode-aware color can use the CSS-
- * variable path at all, once for the actual root-variable values), kept
- * here as the one shared implementation rather than duplicated.
- */
+/** `#rgb` or `#rrggbb` as `[r, g, b]` (0–255), or `null`. */
 export function parseHexRgb(hex: string): [number, number, number] | null {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
@@ -31,8 +25,8 @@ function wrapDarkDecls(strategy: DarkModeStrategy, decls: string): string {
 }
 
 /**
- * Each mode-aware hex color's channels for light and dark, as
- * `--kb-color-<name>` declarations: every one, or only the names in `used`.
+ * Each light/dark hex color's channels as `--kb-color-<name>` declarations: all of them, or only
+ * the names in `used`.
  */
 function modeAwareDecls(theme: ThemeConfig, used?: Set<string>): { light: string[]; dark: string[] } {
   const light: string[] = [];
@@ -49,11 +43,9 @@ function modeAwareDecls(theme: ThemeConfig, used?: Set<string>): { light: string
 }
 
 /**
- * The CSS that defines every mode-aware color's `--kb-color-<name>`
- * variable: the light values on `:root`, the dark ones under the theme's
- * dark-mode selector. Empty when the theme has no mode-aware hex colors.
- * Written into kbach.css by the static plugins, and injected at runtime by
- * `ensureColorVariablesInjected`, so both define the variables the same way.
+ * Defines each light/dark color's `--kb-color-<name>`: the light values on `:root`, the dark ones
+ * under the theme's dark-mode selector. Empty without such colors. The static plugins write it into
+ * kbach.css; `ensureColorVariablesInjected` injects it at run time.
  */
 export function colorVariablesCss(theme: ThemeConfig): string {
   const { light, dark } = modeAwareDecls(theme);
@@ -62,12 +54,9 @@ export function colorVariablesCss(theme: ThemeConfig): string {
 }
 
 /**
- * For kbach.css: the light `--kb-color-<name>` declarations, to go in its
- * one `:root` with the other variables, and the dark ones wrapped in the
- * theme's dark-mode selector (empty when there are none). Only the colors in
- * `used`, the ones its rules reference: `kb()` and `useColors()` inject every
- * one at runtime themselves (`ensureColorVariablesInjected`), so a color no
- * class uses needs nothing in the static file.
+ * For kbach.css: the light declarations (for its one `:root`) and the dark ones wrapped in the
+ * dark-mode selector. Only the colors its rules use: at run time `kb()` and `useColors()` inject
+ * all of them.
  */
 export function colorVariableParts(theme: ThemeConfig, used: Set<string>): { light: string[]; dark: string } {
   const { light, dark } = modeAwareDecls(theme, used);
@@ -75,26 +64,14 @@ export function colorVariableParts(theme: ThemeConfig, used: Set<string>): { lig
 }
 
 /**
- * The theme to hand the engine when the class names on the page can't be
- * rewritten: every mode-aware color (`surface: { light, dark }`) with hex
- * on both sides becomes a plain `rgb(var(--kb-color-<name>))` reference.
+ * The theme for the engine when class names can't be rewritten: each `{ light, dark }` color with
+ * hex on both sides becomes `rgb(var(--kb-color-<name>))`.
  *
- * Why: for a `{ light, dark }` pair the engine EXPANDS the class
- * (`bg-surface` -> `bg-[#f9fafb] dark:bg-[#111827]`) and generates rules
- * only for the expanded text. `kb()` copes by returning the expanded string
- * as the new `className`, but a class written in source (static kbach.css)
- * or in a page's own HTML (@kbach/browser) stays `bg-surface`, so it would
- * get no rule at all. With a variable as the value, the engine emits
- * `.bg-surface { background-color: rgb(var(--kb-color-surface)) }` for the
- * class as written, and `colorVariablesCss` supplies the light and dark
- * values of that variable.
- *
- * Only for pairs where both sides parse as hex, the same rule
- * `colorVariablesCss` uses, so a reference is never emitted for a variable
- * that isn't defined. Anything else is left as it is and falls back to the
- * engine's normal expansion. Opacity suffixes (`bg-surface/50`) work: the
- * engine applies them to non-hex colors through `color-mix()`
- * (core-engine 1.0.0-beta.17+).
+ * For a pair, the engine would rewrite the class (`bg-surface` -> `bg-[#f9fafb] dark:bg-[#111827]`)
+ * and style only the rewritten text. `kb()` can hand that back as the className, but a class in
+ * source (kbach.css) or in a page's HTML (the CDN script) stays `bg-surface`. With a variable,
+ * `.bg-surface` itself gets a rule, and `colorVariablesCss` defines both sides. Opacity suffixes
+ * (`bg-surface/50`) work, through `color-mix()`.
  */
 export function withColorVariables(theme: ThemeConfig): ThemeConfig {
   let changed = false;
@@ -112,32 +89,16 @@ export function withColorVariables(theme: ThemeConfig): ThemeConfig {
 
 const STYLE_ID = 'kbach-colors';
 
-// Tracks the exact theme object last injected for — a plain reference
-// check, not a deep comparison: `setTheme()` always replaces the whole
-// object (see theme.ts), so a new call means a new object, and repeated
-// calls with the SAME object (the common case — every useColors() render)
-// are free no-ops rather than re-parsing/re-writing the DOM every time.
+// The theme last injected for. A new theme is always a new object, so comparing references is
+// enough, and the same theme again costs nothing.
 let injectedForTheme: ThemeConfig | null = null;
 
 /**
- * Injects a `:root { --kb-color-name: r,g,b; }` / dark-selector-wrapped
- * pair of rules — ONE variable per MODE-AWARE color in `theme.colors`
- * (plain colors need no variable at all; they're just used literally).
- * This is what lets `useColors()` hand out a `rgb(var(--kb-color-name))`
- * reference for a mode-aware color instead of a color collapsed to a fixed
- * hex at hook-call time — the browser's own cascade (this rule pair) keeps
- * it correct across light/dark with zero re-render, the same way the
- * generated CSS's own `dark:` utility rules already do for regular
- * classes. Stored as comma-separated R,G,B channel numbers, not a hex
- * string, so both plain use (`rgb(var(--x))`) and opacity-blended use
- * (`rgba(var(--x), 0.5)`, see useColors.ts's `alpha()`) read the exact
- * same variable.
+ * Injects `--kb-color-<name>: r,g,b` for each light/dark color, on `:root` and under the dark-mode
+ * selector. `useColors()` then hands out `rgb(var(--kb-color-<name>))`, which follows the mode with
+ * no re-render. Channels, not hex, so `rgba(var(--x), 0.5)` works too.
  *
- * A mode-aware color whose light/dark values aren't parseable hex (rare —
- * every color in this engine's own generated palette is hex, but a
- * theme.extend.colors override technically isn't required to be) simply
- * gets no variable; useColors.ts falls back to resolving it directly
- * against the live `isDark` state instead, same as it always did.
+ * A pair that isn't hex gets no variable; useColors() resolves it from `isDark` instead.
  */
 export function ensureColorVariablesInjected(theme: ThemeConfig): void {
   if (typeof document === 'undefined') return;

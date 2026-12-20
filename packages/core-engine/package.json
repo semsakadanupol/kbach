@@ -1,14 +1,18 @@
 {
   "name": "@kbach/core-engine",
-  "version": "1.1.2-beta.1",
+  "version": "0.0.1-beta.0",
   "description": "Rust/WASM utility-class resolution engine powering @kbach/react and @kbach/react-native.",
   "keywords": [
+    "kbach",
     "css",
-    "wasm",
-    "rust",
-    "tailwind",
     "utility-first",
-    "styling"
+    "utility-classes",
+    "atomic-css",
+    "tailwind",
+    "css-engine",
+    "wasm",
+    "webassembly",
+    "rust"
   ],
   "license": "MIT",
   "author": "semsakadanupol",

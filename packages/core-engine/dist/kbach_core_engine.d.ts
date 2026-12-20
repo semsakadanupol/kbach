@@ -2,22 +2,16 @@
 /* eslint-disable */
 
 /**
- * Serializes `theme::DEFAULT_COLORS` (Phase 16) to a flat JSON object —
- * consumed at build time (not runtime; see that const's own doc comment)
- * by `scripts/generate-palette.mjs` via the Node-target build of this
- * same `#[wasm_bindgen]` export, which is what makes this usable without
- * an async init step. `BTreeMap` (alphabetical key order) rather than
- * `DEFAULT_COLORS`'s own family-grouped order — fine for a generated
- * file nobody hand-edits, and deterministic across regenerations either way.
+ * `theme::DEFAULT_COLORS` as a flat JSON object, for `scripts/generate-palette.mjs` at build time
+ * (through the Node build, which needs no async init). Sorted by name, so the output is the same
+ * every time.
  */
 export function default_colors_json(): string;
 
 /**
- * `class_string` with its variant groups expanded (`hover:(a b)` →
- * `hover:a hover:b`, groups.rs), nothing resolved: for the tools that put
- * the flat classes into source or the page itself (the Vite plugin's
- * transform, the Next.js loader, the CDN script). Unchanged when it has no
- * group.
+ * `class_string` with its variant groups expanded (`hover:(a b)` → `hover:a hover:b`, groups.rs),
+ * nothing resolved: for the tools that put the flat classes into source or the page (the Vite
+ * plugin's transform, the Next.js loader, the CDN script). Unchanged when it has no group.
  */
 export function expand_groups(class_string: string): string;
 
@@ -26,17 +20,8 @@ export function generate_css(class_string: string, theme_json: string): string;
 export function generate_css_attr(class_string: string, theme_json: string): string;
 
 /**
- * WASM counterpart to the Android JNI bridge's `resolveStyle` — resolves
- * `class_string` to a flat, RN-`StyleSheet`-shaped JSON style object
- * instead of CSS rule text, for @kbach/react-native's Expo Web /
- * react-native-web fallback path (see packages/react-native/src/webBridge.ts).
- * react-native-web's `View`/`Text` accept an RN-style `style` OBJECT (which
- * react-native-web itself converts to real DOM CSS internally) — the same
- * shape the JNI bridge already produces for real native, NOT the CSS-text
- * shape `generate_css` above produces for plain DOM `@kbach/react`.
- * Delegates to the exact same `resolve_style::resolve_style_json` the JNI
- * bridge calls — zero duplicated resolution logic between the two
- * style-object FFI entry points, only the argument marshaling differs.
+ * Resolves `class_string` to a flat React Native style object as JSON, like the Android JNI
+ * bridge's `resolveStyle`. Both call the same `resolve_style::resolve_style_json`.
  */
 export function resolve_style_json(class_string: string, theme_json: string, color_scheme: string, pressed: boolean, width: number): string;
 

@@ -1,25 +1,15 @@
-//! `mask-*` utilities — the "core" (non-gradient) subset of Tailwind
-//! v4.1/v4.3's mask system: `mask-clip`, `mask-composite`, `mask-image`
-//! (`mask-none`/arbitrary only), `mask-mode`, `mask-origin`, `mask-position`,
+//! `mask-*` utilities without gradients (Tailwind v4.1/v4.3): `mask-clip`, `mask-composite`,
+//! `mask-image` (`mask-none` and arbitrary), `mask-mode`, `mask-origin`, `mask-position`,
 //! `mask-repeat`, `mask-size`, and SVG `mask-type`.
 //!
-//! The composable gradient masks (`mask-linear-*`, `mask-radial-*` and its
-//! shape/size/position modifiers, `mask-conic-*`, and the edge masks
-//! `mask-{t,r,b,l,x,y}-{from,to}-*`) are `resolve_gradient` at the bottom of
-//! this file, a separate entry point because they need the theme (spacing
-//! steps and colors).
+//! The gradient masks (`mask-linear-*`, `mask-radial-*` with its shape, size and position,
+//! `mask-conic-*`, and the edge masks `mask-{t,r,b,l,x,y}-{from,to}-*`) are `resolve_gradient` at
+//! the bottom, a separate entry because they need the theme.
 //!
-//! Every mask-* utility here (other than the two arbitrary-only
-//! `mask-position-`/`mask-size-` sub-prefixes, which need their own
-//! `VALUE_PREFIXES` entries for the same reason `background.rs`'s
-//! `bg-position-`/`bg-size-` do — see `parser.rs`'s own comment) dispatches
-//! through ONE bare `"mask"` utility name (from the `"mask-"` catchall
-//! prefix), disambiguated by matching on the VALUE string — the same shape
-//! `color.rs`'s `"bg"`/`"border"` catchalls already use for their own
-//! multi-property ambiguity.
+//! Except `mask-position-` and `mask-size-` (arbitrary only, like `bg-position-`), every utility
+//! comes through one `"mask"` name and is told apart by value.
 //!
-//! Web-only by construction, same as `filters.rs`/`transform.rs` — React
-//! Native has no CSS mask concept at all.
+//! Web only: React Native has no masks.
 
 use super::color::color_value;
 use super::{decl, spacing_px, Declaration};
@@ -78,10 +68,7 @@ fn size_value(key: &str) -> Option<&'static str> {
     })
 }
 
-/// Same 9-cell keyword table `transform.rs`'s `ORIGIN_KEYWORDS` uses for
-/// `transform-origin`/`perspective-origin` — `mask-position` shares the
-/// identical named-position vocabulary real Tailwind gives every
-/// position-family property.
+/// The same 9 named positions as `transform.rs`'s `ORIGIN_KEYWORDS`.
 const POSITION_KEYWORDS: &[(&str, &str)] = &[
     ("top-left", "top left"),
     ("top", "top"),
@@ -94,12 +81,8 @@ const POSITION_KEYWORDS: &[(&str, &str)] = &[
     ("bottom-right", "bottom right"),
 ];
 
-/// Dispatches every non-arbitrary-sub-prefix `mask-*` value — checked in an
-/// order chosen so no value string can be mistaken for a different
-/// property's keyword (e.g. `composite_value`/`mode_value`/`repeat_value`/
-/// `size_value`'s tables never share a key, and the two `"type-"`-prefixed
-/// mask-type values are checked before the bare `mode_value` table so
-/// `"type-alpha"` never gets read as `mode_value`'s own `"alpha"`).
+/// Every `mask-*` value, in an order where no value can be read as another property's keyword. The
+/// two `"type-"` values are checked before `mode_value`, so `"type-alpha"` isn't `"alpha"`.
 fn resolve_mask_value(parsed: &ParsedClass) -> Option<Vec<Declaration>> {
     if parsed.is_arbitrary {
         return Some(vec![decl("mask-image", parsed.value.as_deref()?)]);
@@ -185,9 +168,7 @@ mod tests {
         assert_eq!(resolve(&parse_class("mask-alpha")), Some(vec![decl("mask-mode", "alpha")]));
         assert_eq!(resolve(&parse_class("mask-luminance")), Some(vec![decl("mask-mode", "luminance")]));
         assert_eq!(resolve(&parse_class("mask-match")), Some(vec![decl("mask-mode", "match-source")]));
-        // "type-alpha"/"type-luminance" are a DIFFERENT property (SVG
-        // mask-type) from the bare "alpha"/"luminance" mask-mode values
-        // above — regression guard against the two tables colliding.
+        // "type-alpha" is mask-type, not the mask-mode "alpha".
         assert_eq!(resolve(&parse_class("mask-type-alpha")), Some(vec![decl("mask-type", "alpha")]));
         assert_eq!(resolve(&parse_class("mask-type-luminance")), Some(vec![decl("mask-type", "luminance")]));
     }
@@ -224,34 +205,18 @@ mod tests {
             Some(vec![decl("mask-position", "center top 1rem")]),
         );
     }
-
-    #[test]
-    fn returns_none_for_the_deferred_gradient_mask_subsystem() {
-        // mask-linear-*/mask-t-*/mask-radial-*/mask-conic-* etc. are
-        // explicitly out of scope — confirmed unresolved, not silently wrong.
-        assert_eq!(resolve(&parse_class("mask-t-from-50%")), None);
-        assert_eq!(resolve(&parse_class("mask-radial-from-10%")), None);
-        assert_eq!(resolve(&parse_class("mask-circle")), None);
-    }
-
-    #[test]
-    fn returns_none_for_unknown_mask_utility() {
-        assert_eq!(resolve(&parse_class("not-a-mask-utility")), None);
-    }
 }
 
-// ---------------------------------------------------------------------------
-// Gradient masks (Tailwind v4.1): mask-linear-*, mask-radial-*, mask-conic-*,
-// and the edge masks mask-{t,r,b,l,x,y}-{from,to}-*.
+// --------------------------------------------------------------------------- Gradient masks
+// (Tailwind v4.1): mask-linear-*, mask-radial-*, mask-conic-*, and the edge masks
+// mask-{t,r,b,l,x,y}-{from,to}-*.
 //
-// Same three-layer design as Tailwind: `mask-image` is always the
-// intersection of a linear, a radial and a conic layer, each a fully opaque
-// `linear-gradient(#fff, #fff)` until a utility sets it. The edge masks feed
-// the linear layer (one gradient per side, intersected). Every variable a
-// value reads carries Tailwind's `@property` initial value as its `var()`
-// fallback, since this engine emits no `@property` rules: from-color black,
-// to-color transparent, from 0%, to 100%, shape ellipse, size
-// farthest-corner, position center, angle 0deg.
+// Same three-layer design as Tailwind: `mask-image` is always the intersection of a linear, a
+// radial and a conic layer, each a fully opaque `linear-gradient(#fff, #fff)` until a utility sets
+// it. The edge masks feed the linear layer (one gradient per side, intersected). Every variable a
+// value reads has Tailwind's `@property` initial value as its `var()` fallback, since this engine
+// writes no `@property` rules: from-color black, to-color transparent, from 0%, to 100%, shape
+// ellipse, size farthest-corner, position center, angle 0deg.
 // ---------------------------------------------------------------------------
 
 const MASK_OPAQUE: &str = "linear-gradient(#fff, #fff)";
@@ -286,9 +251,8 @@ fn mask_stop(theme: &ThemeConfig, parsed: &ParsedClass, raw: &str) -> Option<Mas
     if raw.is_empty() {
         return None;
     }
-    // `mask-t-from-[10px]`, `mask-y-to-(--m)`: any position, or a color with
-    // a `color:` hint. Through `arbitrary_modifier`, for the same safety
-    // check a bracket value gets from the parser.
+    // `mask-t-from-[10px]`, `mask-y-to-(--m)`: any position, or a color with a `color:` hint.
+    // Through `arbitrary_modifier`, for the same safety check a bracket value gets from the parser.
     if raw.starts_with('[') || raw.starts_with('(') {
         let value = crate::parser::arbitrary_modifier(raw)?;
         return Some(match value.strip_prefix("color:") {

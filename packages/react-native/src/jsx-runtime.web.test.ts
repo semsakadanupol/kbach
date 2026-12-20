@@ -2,10 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockResolveClassName = vi.fn((classString: string) => classString);
 
-// The actual interception logic (className -> dataSet, no Pressable special
-// case) is jsxRuntimeCoreWeb.ts — this file only needs to prove
-// jsx-runtime.web.tsx wires that web-specific core to nativeBridge.web.ts's
-// resolveClassName, not re-verify the whole behavior.
+// The logic is tested with jsxRuntimeCoreWeb.ts; this only checks the wiring to resolveClassName.
 vi.mock('./nativeBridge.web', () => ({
   resolveClassName: mockResolveClassName,
 }));
@@ -20,9 +17,7 @@ describe('jsx-runtime.web (react-native)', () => {
     const el = jsx('View', { className: 'flex items-center' }, undefined);
     expect(mockResolveClassName).toHaveBeenCalledWith('flex items-center');
     expect((el as any).props.dataSet).toEqual({ kb: 'flex items-center' });
-    // A real host primitive only ever reads dataSet.kb and ignores this
-    // extra prop; a custom component needs it to actually receive
-    // `className` at all — see jsxRuntimeCoreWeb.ts's own doc comment.
+    // Host components read only dataSet.kb; a custom component needs `className`.
     expect((el as any).props.className).toBe('flex items-center');
   });
 

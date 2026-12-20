@@ -4,12 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkPackageInstalled } from './packageInstalled';
 
-// Regression test for a real bug: an earlier version only checked
-// `<root>/node_modules/<pkg>`, which false-failed every workspace-hoisted
-// install (npm/pnpm/yarn workspaces commonly hoist a dependency up to a
-// parent node_modules rather than installing it into the project's own —
-// confirmed live against this monorepo's own apps/web-sandbox, which
-// resolves @kbach/react from two directories up).
+// Workspaces install a package in a parent node_modules, so it must be found there too.
 describe('checkPackageInstalled', () => {
   let base: string;
 

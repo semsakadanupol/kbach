@@ -14,17 +14,9 @@ function readVersion(pkgDir: string): string | null {
 }
 
 /**
- * Walks `<root>/node_modules` looking for a SECOND, differently-located
- * copy of `packageName` nested inside some other package's own
- * node_modules — the exact shape react-native/AGENTS.md §11 describes
- * ("Metro can end up with two physical copies... different files resolve
- * to different module instances"). A plain non-monorepo `npm install`
- * never nests a package's own direct dependency this way (that doc's own
- * claim) — this only fires for a real hoisting conflict, so it's a
- * meaningful signal, not noise, when it does. Depth-bounded since
- * node_modules trees can be very deep; a duplicate worth flagging is
- * always near the top (nested inside a directly-installed package, not
- * ten levels of transitive deps down).
+ * A second copy of `packageName` nested in another package's node_modules: in a monorepo, Metro can
+ * load both, and they don't share state. Only the first few levels are searched, which is where
+ * such a copy sits.
  */
 function findNestedCopies(nodeModulesDir: string, packageName: string, depth = 0): string[] {
   if (depth > MAX_DEPTH) return [];
@@ -79,7 +71,7 @@ function checkOne(root: string, packageName: string): DoctorCheckResult {
   return {
     label,
     status: 'fail',
-    fix: `Found ${nested.length} extra ${packageName} instance(s) nested under another package${versionNote} — add a metro.config.js resolver.resolveRequest override pointing '${packageName}' at ${topLevel} (react-native/AGENTS.md §11).`,
+    fix: `Found ${nested.length} extra ${packageName} instance(s) nested under another package${versionNote} — add a metro.config.js resolver.resolveRequest override pointing '${packageName}' at ${topLevel} (see "Monorepos" in @kbach/react-native's AGENTS.md).`,
   };
 }
 

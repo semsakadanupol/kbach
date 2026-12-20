@@ -1,12 +1,9 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import type { NextConfig } from 'next';
 import { withKbach } from './next';
 
-// Regression (2026-11-29, a create-next-app project): withKbach's parameter was typed
-// Record<string, unknown>, which Next's NextConfig interface isn't (no index signature), so a typed
-// next.config.ts failed `next build`'s type check with TS2345. This file is type-checked by the
-// package's lint (tsc --noEmit) against Next's real types: the assignments below ARE the test.
+// A typed next.config.ts must pass `next build`'s type check. This file is type-checked against
+// Next's real types by the package's lint (tsc --noEmit): the assignments below are the test.
 const nextConfig: NextConfig = {
   experimental: { optimizePackageImports: ['lodash'] },
   cacheComponents: true,

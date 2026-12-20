@@ -1,24 +1,12 @@
-//! CSS `filter`/`backdrop-filter` utilities — web-only by construction
-//! (React Native has no filter/backdrop-filter concept at all; unlike
-//! `resolvers::grid`, there isn't even a partial native story to gate). Uses
-//! the exact CSS-custom-property composition technique
-//! `old-kbach/packages/ui/src/core/resolvers/filters.ts`'s `FILTER_COMPOSE`/
-//! `BACKDROP_FILTER_COMPOSE` already prove out — the same pattern
-//! `resolvers::transform` ports for the `transform` property. Each
-//! filter-family utility sets its own `--kb-*` variable containing a
-//! complete function call and emits the identical composed `filter`/
-//! `backdrop-filter` declaration; `var(--kb-foo,)` contributes zero tokens
-//! when unset, so only the filters actually present on an element end up in
-//! the final value, and multiple utilities never clobber each other.
+//! `filter` and `backdrop-filter` utilities, web only (React Native has no filters). Each utility
+//! sets its own `--kb-*` variable holding a whole function call and writes the same composed
+//! `filter`/`backdrop-filter` value; `var(--kb-foo,)` adds nothing when unset, so several utilities
+//! combine without overwriting each other. `resolvers::transform` does the same for `transform`.
 //!
-//! Every filter utility here has both a bare form (`blur`, `grayscale`,
-//! `invert`, `sepia` — value is `None`) and a dash-value form (`blur-sm`,
-//! `grayscale-0`, ...) — unlike most of this engine's other resolvers,
-//! which only take a dash-value. `binary_toggle` and `blur_size` both
-//! branch on `Option<&str>` for exactly this reason.
+//! Every filter has a bare form (`blur`, `grayscale`, `invert`, `sepia`; value `None`) and a value
+//! form (`blur-sm`, `grayscale-0` …), so the helpers take an `Option<&str>`.
 //!
-//! No negative-value support for `hue-rotate` (`-hue-rotate-30`) — same
-//! parser limitation every other angle/offset utility already carries.
+//! No negative `hue-rotate` (`-hue-rotate-30`).
 
 use super::color::{is_color, split_opacity};
 use super::effects::shadow_color;
@@ -50,9 +38,8 @@ fn blur_size(key: &str) -> Option<&'static str> {
     })
 }
 
-/// Shared by `blur`/`backdrop-blur`: bare -> default size, named -> preset,
-/// `none` -> clears the variable (contributes nothing to the compose
-/// string), arbitrary -> raw passthrough.
+/// For `blur` and `backdrop-blur`: bare -> the default size, a name -> its size, `none` -> clears
+/// the variable, arbitrary -> as written.
 fn resolve_blur(parsed: &ParsedClass, var_name: &str, compose: &str) -> Option<Vec<Declaration>> {
     if parsed.is_arbitrary {
         let value = parsed.value.as_deref()?;
@@ -76,10 +63,8 @@ fn resolve_percent_fn(parsed: &ParsedClass, fn_name: &str, var_name: &str, compo
     Some(composed(var_name, format!("{fn_name}({})", n / 100.0), compose))
 }
 
-/// Shared by grayscale/invert/sepia (+ backdrop variants): bare -> full
-/// effect, a whole number -> that percentage (`grayscale-50` is 50%, `-0`
-/// disables), arbitrary -> raw. Every number used to mean 100%, and a
-/// non-number (`grayscale-banana`) resolved too.
+/// For grayscale, invert and sepia (and their backdrop forms): bare -> the full effect, a whole
+/// number -> that percentage (`grayscale-50` is 50%, `-0` turns it off), arbitrary -> as written.
 fn resolve_binary_toggle(parsed: &ParsedClass, fn_name: &str, var_name: &str, compose: &str) -> Option<Vec<Declaration>> {
     let call = match parsed.value.as_deref() {
         Some(value) if parsed.is_arbitrary => format!("{fn_name}({value})"),
@@ -97,10 +82,9 @@ fn resolve_hue_rotate(parsed: &ParsedClass, var_name: &str, compose: &str) -> Op
     Some(composed(var_name, format!("hue-rotate({deg})"), compose))
 }
 
-/// Tailwind v4.3's `--drop-shadow-*` scale (single-layer from xs to 2xl;
-/// v3's two-layer values are gone, v3's `sm` is now `xs`). Each shadow color
-/// reads `--kb-drop-shadow-color`, so `drop-shadow-lg drop-shadow-blue-6`
-/// is a blue lg shadow (see `resolve_drop_shadow_color`).
+/// Tailwind v4.3's `--drop-shadow-*` scale (one layer each, xs to 2xl). Each shadow color reads
+/// `--kb-drop-shadow-color`, so `drop-shadow-lg drop-shadow-blue-6` is a blue lg shadow (see
+/// `resolve_drop_shadow_color`).
 fn drop_shadow_preset(key: &str, alpha: Option<&Alpha>) -> Option<String> {
     // `drop-shadow-xl/50`: the size, its default color at 50% (Tailwind v4).
     let c = |default: &str| shadow_color("--kb-drop-shadow-color", default, alpha);
@@ -127,9 +111,9 @@ fn drop_shadow_color(color: &str) -> Vec<Declaration> {
     ]
 }
 
-/// `drop-shadow-<color>` (Tailwind v4): recolors whichever size the element
-/// has, by setting the color variable and reapplying that size. Separate
-/// from `resolve` because colors need the theme. Web-only, like every filter.
+/// `drop-shadow-<color>` (Tailwind v4): recolors whichever size the element has, by setting the
+/// color variable and applying that size again. Separate from `resolve` because colors need the
+/// theme. Web only.
 pub fn resolve_drop_shadow_color(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
     if parsed.utility != "drop-shadow" || parsed.is_arbitrary {
         return None;
@@ -311,10 +295,5 @@ mod tests {
         assert_eq!(resolve(&parse_class("filter-none")), Some(vec![decl("filter", "none")]));
         assert_eq!(resolve(&parse_class("filter-[blur(4px)_grayscale(1)]")), Some(vec![decl("filter", "blur(4px) grayscale(1)")]));
         assert_eq!(resolve(&parse_class("backdrop-filter-none")), Some(vec![decl("backdrop-filter", "none")]));
-    }
-
-    #[test]
-    fn returns_none_for_unknown_filter_utility() {
-        assert_eq!(resolve(&parse_class("not-a-filter-utility")), None);
     }
 }

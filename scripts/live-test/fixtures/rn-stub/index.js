@@ -1,7 +1,5 @@
-// Just enough of react-native for @kbach/react-native's dist to load and render in Node: host
-// components, Appearance, Dimensions/useWindowDimensions (one cached snapshot, as React needs),
-// and a TurboModuleRegistry that returns globalThis.__kbachNative (the "native" engine), or
-// null (Expo Go's JS engine).
+// Just enough of react-native for @kbach/react-native to render in Node. TurboModuleRegistry
+// returns globalThis.__kbachNative (the native engine), or null (Expo Go's JS engine).
 const React = require('react');
 
 let width = 400;

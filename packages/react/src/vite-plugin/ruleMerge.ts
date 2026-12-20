@@ -1,22 +1,15 @@
 /**
- * Groups the static kbach.css like a person would write it (2026-11-29).
+ * Groups kbach.css as a person would write it. The engine resolves each class on its own, so a
+ * compose name came out as one `.btn-primary { … }` per class, and every hover rule in its own
+ * `@media (hover: hover)`. Two passes over rules already in cascade order:
  *
- * The engine resolves each class on its own, so a compose name (`btn-primary`, its classes'
- * rules all under one selector) arrived as eleven `.btn-primary { … }` blocks in a row, and every
- * hover rule as its own `@media (hover: hover) { … }`. Two passes over the rules, already in
- * cascade order (format.ts sorts them first):
+ * 1. Neighbouring rules with the same wrappers and selector become one rule, declarations in order:
+ *    `.btn-primary { a } .btn-primary { b }` -> `.btn-primary { a; b }`.
+ * 2. Neighbouring rules in the same at-rule share one wrapper.
  *
- * 1. NEIGHBOURING rules with the same wrappers and the same selector become one rule, their
- *    declarations in the same order: `.btn-primary { a } .btn-primary { b }` -> `.btn-primary { a; b }`.
- * 2. NEIGHBOURING rules inside the same at-rule wrappers share one wrapper:
- *    `@media (hover: hover) { .a:hover { … } } @media (hover: hover) { .b:hover { … } }` ->
- *    `@media (hover: hover) { .a:hover { … } .b:hover { … } }`.
- *
- * Only neighbours, never across another rule, so the cascade is exactly what it was: nothing
- * could sit between two rules that merge. Declarations are kept as written, repeats included (a
- * repeated property is sometimes a deliberate older-browser fallback, css.rs `fallbacks`). Rules
- * this can't read as `[@wrapper { ]selector { declarations }[ }]` (`@keyframes`, a wrapper holding
- * more than one rule) pass through as they are and end a run.
+ * Only neighbours, so the cascade stays the same. Declarations are kept as written, repeats too (a
+ * repeat can be a fallback for older browsers). Anything else (`@keyframes`, a wrapper with more
+ * than one rule) passes through and ends a run.
  */
 
 interface Parsed {

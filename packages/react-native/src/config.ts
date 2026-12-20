@@ -3,76 +3,44 @@ import type { ColorEntry, ContainerConfig, ThemeConfig } from './theme';
 import { resyncDomWithActiveTheme } from './darkModeStore';
 
 /**
- * A `kbach.config.js`-style theme customization — same shape as
- * @kbach/react's `KbachConfig`, minus @kbach/react's own PER-COLOR
- * `{ light, dark }` object form in `extend.colors` specifically (real
- * mode-aware colors here are written via the grouped `dark` key instead —
- * see `KbachConfig.extend.colors`'s own doc comment below): aliasing/
- * opacity math on an individual color value here only ever operates on
- * plain hex (`brand: 'blue-6'`, `brandSoft: 'brand/30'`), matching
- * `jsEngine/resolvers/color.ts`'s `lookupHex`'s own Plain-only convention
- * — a reference to an EXISTING color that happens to be mode-aware
- * (`theme.colors` can hold those, for `useColors()`; see `theme.ts`'s own
- * `ColorEntry` doc comment) just doesn't resolve as an alias, falling
- * through to "literal CSS value" the same way an unknown name would. A
- * config object goes in, a resolved `ThemeConfig` comes out, via one PURE
- * function (`resolveKbachConfig`) — no plugins, no live-update store,
- * nothing to keep "in sync."
+ * A `kbach.config.js` theme customization, like @kbach/react's `KbachConfig`, except that
+ * mode-aware colors are written in the `dark` key of `extend.colors`, not as `{ light, dark }` per
+ * color. Aliases and opacity only work on plain hex colors; a reference to a mode-aware color is
+ * used as a literal CSS value. `resolveKbachConfig` turns a config into a `ThemeConfig`.
  */
 export interface KbachConfig {
   darkMode?: ThemeConfig['darkMode'];
   /**
-   * Named class bundles (2026-11-29): `{ btn: 'px-4 py-2 rounded-lg', 'btn-primary': 'btn bg-blue-6
+   * Named class sets: `{ btn: 'px-4 py-2 rounded-lg', 'btn-primary': 'btn bg-blue-6
    * active:(opacity-75)' }`, then `className="btn-primary"`. Same as @kbach/react's `compose`: a
-   * value is a class string (or an array of them) and can use variant groups and other names; a
-   * name takes variants and `!` (`md:btn`). The element's own classes win over a name's in a tie.
+   * value is a class string (or an array of them) and can use groups and other names; a name takes
+   * variants and `!` (`md:btn`). The element's own classes win over a name's in a tie.
    */
   compose?: Record<string, string | string[]>;
   /**
-   * REPLACES the named section of `defaultTheme` entirely — use `extend` to
-   * add instead of replace. `container` isn't here (only under `extend`
-   * below) — see @kbach/react's identical `KbachConfig.theme` doc comment
-   * for why.
+   * Replaces that part of `defaultTheme`. Use `extend` to add instead. `container` is only under
+   * `extend`.
    */
   theme?: Partial<Pick<ThemeConfig, 'colors' | 'spacing' | 'screens' | 'fontFamily'>>;
   /** Merges INTO `defaultTheme` (or `theme` above, if also supplied) — the common case. */
   extend?: {
     /**
-     * A value is either a literal hex color, or a REFERENCE to another
-     * color name, optionally with an opacity suffix. Two things can be
-     * referenced: a BUILT-IN palette color, always available regardless of
-     * ordering (`accent: 'orange-5'`, `accentSoft: 'orange-5/50'`), or a
-     * custom color defined EARLIER in this same object (`{ brand:
-     * '#ff6b35', brandSoft: 'brand/30' }` — `brandSoft` resolves to
-     * `brand`'s own value at 30% opacity). A string that doesn't match any
-     * known color name is treated as a literal CSS value instead.
+     * A value is a hex color, or the name of another color with an optional opacity: a built-in
+     * color (`accent: 'orange-5'`, `accentSoft: 'orange-5/50'`) or a custom one defined earlier
+     * here (`{ brand: '#ff6b35', brandSoft: 'brand/30' }`). An unknown name is used as a literal
+     * CSS value.
      *
-     * `dark` is a reserved key, not a color name: a parallel map of
-     * dark-mode overrides for any of the OTHER names in this same object —
-     * `{ surface: 'gray-2', card: 'white', dark: { surface: 'gray-11',
-     * card: 'gray-9' } }` makes `surface`/`card` mode-aware
-     * (`{ light, dark }` entries in the resolved theme), while `brand`
-     * (never mentioned under `dark`) stays a plain, mode-independent
-     * color. A name under `dark` with no matching top-level (light) entry
-     * is skipped — mode-aware colors need both sides written out, and
-     * inventing a "light" value out of nowhere would be worse than just
-     * not creating the entry at all. References inside `dark` resolve
-     * against the built-in palette and OTHER entries within `dark` itself
-     * (not against the light-side custom colors) — the same
-     * "self-contained, ordering-independent-of-the-other-side" resolution
-     * the light side already gets, just mirrored.
+     * `dark` is not a color name: it holds dark-mode values for the other names. `{ surface:
+     * 'gray-2', dark: { surface: 'gray-11' } }` makes `surface` change with the mode. A name only
+     * under `dark` is skipped. Names inside `dark` refer to built-in colors and other `dark`
+     * entries.
      */
     colors?: { [colorName: string]: string | Record<string, string> | undefined; dark?: Record<string, string> };
     spacing?: Record<string, number>;
     screens?: Record<string, number>;
     /**
-     * Named font stacks, e.g. `{ display: '"Cal Sans", sans-serif' }` —
-     * adds to (or overrides one of) `defaultTheme.fontFamily`'s three
-     * names. Write it as a real web-shaped fallback stack even though this
-     * is the React Native package — native's own resolver strips it down
-     * to a single bare name at resolve time (RN's `fontFamily` prop can't
-     * take a fallback list), so the SAME config still works unmodified on
-     * Expo Web, which needs the full stack.
+     * Named font stacks, e.g. `{ display: '"Cal Sans", sans-serif' }`. Write the full web stack:
+     * native keeps only the first name, and Expo Web uses all of it.
      */
     fontFamily?: Record<string, string>;
     /** `{ center: true, padding: '2rem' }` — see `ContainerConfig`'s own doc comment. */
@@ -119,13 +87,8 @@ function resolveColorEntry(value: string, lookup: (name: string) => string | und
 }
 
 /**
- * Resolves every color in `extend.colors` — the plain (light/mode-
- * independent) entries first, then `dark`'s entries (if present) the exact
- * same way, each side resolving purely against ITSELF plus `existing` (the
- * built-in palette) — see `KbachConfig.extend.colors`'s own doc comment
- * for the full "dark is a reserved key, not a color name" reasoning. A
- * name is only mode-aware in the returned theme when it appears on BOTH
- * sides; a `dark`-only name is skipped (no light value to pair it with).
+ * Resolves `extend.colors`: the plain entries first, then `dark`'s entries the same way, each
+ * against itself and the built-in colors. A name is mode-aware only when it's on both sides.
  */
 function resolveColors(
   extend: { [colorName: string]: string | Record<string, string> | undefined; dark?: Record<string, string> },
@@ -133,9 +96,7 @@ function resolveColors(
 ): Record<string, ColorEntry> {
   const { dark: darkExtend, ...lightExtend } = extend;
 
-  // A mode-aware EXISTING entry (theme.colors can hold those now, for
-  // useColors()) is treated as "not found" for aliasing purposes — see
-  // this module's own doc comment for why.
+  // A mode-aware existing color counts as "not found" for aliases.
   const resolvedLight: Record<string, string> = {};
   const lookupLight = (name: string): string | undefined => {
     const found = resolvedLight[name] ?? existing[name];
@@ -197,11 +158,8 @@ export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
 }
 
 /**
- * `resolveKbachConfig()` + `setTheme()` in one call — the usual entry point
- * from app code. Also re-syncs the DOM (Expo Web only) to the CURRENT
- * dark-mode state right after `setTheme()` — see
- * `resyncDomWithActiveTheme`'s own doc comment for why this is required,
- * not optional.
+ * `resolveKbachConfig()` plus `setTheme()`. On Expo Web it also re-applies the current dark mode to
+ * the page, because the dark-mode strategy may have just changed (see `resyncDomWithActiveTheme`).
  */
 export function applyKbachConfig(config: KbachConfig): ThemeConfig {
   const theme = resolveKbachConfig(config);

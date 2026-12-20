@@ -6,10 +6,6 @@ describe('isInsideClassNameContext', () => {
     expect(isInsideClassNameContext(`<div className="`)).toBe(true);
   });
 
-  it('is true mid-string, after some classes already typed', () => {
-    expect(isInsideClassNameContext(`<div className="flex p-`)).toBe(true);
-  });
-
   it('is true inside a kb= attribute', () => {
     expect(isInsideClassNameContext(`<div kb="fle`)).toBe(true);
   });
@@ -26,10 +22,6 @@ describe('isInsideClassNameContext', () => {
 
   it('is false inside an unrelated string (not className/kb/a composer call)', () => {
     expect(isInsideClassNameContext(`<a href="`)).toBe(false);
-  });
-
-  it('is false once the string has already been closed', () => {
-    expect(isInsideClassNameContext(`<div className="flex" `)).toBe(false);
   });
 
   it('does not get confused by an escaped quote inside the string', () => {

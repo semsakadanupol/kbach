@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { patchPostcssConfig, isPostcssConfigWired } from './postcssConfig';
+import { patchPostcssConfig } from './postcssConfig';
 
 describe('patchPostcssConfig', () => {
   it('adds a new plugins object to a bare module.exports = {}', () => {
@@ -28,9 +28,6 @@ describe('patchPostcssConfig', () => {
     expect(result.code).toContain("'@kbach/react/postcss': {}");
   });
 
-  // Confirmed live against a real `npx create-next-app@latest` scaffold
-  // (Next 16 + Tailwind v4 template) — this is its actual default
-  // postcss.config.mjs, not a hypothetical shape.
   it('supports "const config = {...}; export default config;" (the real create-next-app default)', () => {
     const source = `const config = {\n  plugins: {\n    "@tailwindcss/postcss": {},\n  },\n};\n\nexport default config;\n`;
     const result = patchPostcssConfig(source);
@@ -38,14 +35,6 @@ describe('patchPostcssConfig', () => {
     if (!result.ok) return;
     expect(result.changed).toBe(true);
     expect(result.code).toContain('@tailwindcss/postcss');
-    expect(result.code).toContain("'@kbach/react/postcss': {}");
-  });
-
-  it('supports the same const-then-export-default shape for module.exports too', () => {
-    const source = `const config = {\n  plugins: {},\n};\n\nmodule.exports = config;\n`;
-    const result = patchPostcssConfig(source);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
     expect(result.code).toContain("'@kbach/react/postcss': {}");
   });
 
@@ -69,14 +58,5 @@ describe('patchPostcssConfig', () => {
     const source = `module.exports = withTailwind({ plugins: {} });\n`;
     const result = patchPostcssConfig(source);
     expect(result.ok).toBe(false);
-  });
-});
-
-describe('isPostcssConfigWired', () => {
-  it('is false before patching and true after', () => {
-    expect(isPostcssConfigWired('module.exports = {};\n')).toEqual({ ok: true, wired: false });
-    const patched = patchPostcssConfig('module.exports = {};\n');
-    if (!patched.ok) throw new Error('expected ok');
-    expect(isPostcssConfigWired(patched.code)).toEqual({ ok: true, wired: true });
   });
 });

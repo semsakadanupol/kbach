@@ -147,9 +147,7 @@ export function resolve(parsed: ParsedClass, theme: ThemeConfig): Declaration[] 
       return [decl('position', 'fixed')];
     case 'sticky':
       return [decl('position', 'sticky')];
-    // Only real values, mirroring layout.rs: a whole number, z-auto, the
-    // order-first/-last/-none keywords, or an arbitrary [...]. Anything
-    // else used to pass straight through (z-banana -> z-index: banana).
+    // Only real values: a whole number, z-auto, the order keywords, or an arbitrary [...].
     case 'z': {
       const v = parsed.value;
       if (v === null || !(parsed.isArbitrary || v === 'auto' || WHOLE.test(v))) return null;
@@ -170,9 +168,7 @@ export function resolve(parsed: ParsedClass, theme: ThemeConfig): Declaration[] 
       if (!(parsed.isArbitrary || PLAIN_NUMBER.test(v))) return null;
       return [decl(parsed.utility === 'grow' ? 'flex-grow' : 'flex-shrink', v)];
     }
-    // top/right/bottom/left/inset support real Tailwind's negative-value
-    // convention ("-top-4") AND its percentage-fraction scale ("top-1/2",
-    // "-inset-1/3") — see resolveNegatableSize's own doc comment.
+    // These allow negatives ("-top-4") and fractions ("top-1/2", "-inset-1/3").
     case 'top': {
       const v = resolveNegatableSize(theme, parsed);
       return v === null ? null : [decl('top', v)];
@@ -211,10 +207,7 @@ export function resolve(parsed: ParsedClass, theme: ThemeConfig): Declaration[] 
       const v = resolveNegatableSize(theme, parsed);
       return v === null ? null : [decl('inset-inline-end', v)];
     }
-    // "aspect-" is a registered VALUE_PREFIXES entry (parser.ts), so
-    // "aspect-square"/"aspect-video"/"aspect-auto"/arbitrary all arrive
-    // here as utility="aspect" + a value, mirroring layout.rs's own
-    // "aspect" arm.
+    // "aspect-square", "aspect-video", "aspect-auto" and arbitrary values all arrive here.
     case 'aspect': {
       const value = parsed.value;
       if (value === null) return null;
@@ -239,8 +232,7 @@ export function resolve(parsed: ParsedClass, theme: ThemeConfig): Declaration[] 
 }
 
 /**
- * The `flex-` utility family. `web=false` (native's only caller) selects
- * the numeric RN fallback for `auto`/`initial`/`none` instead of the CSS keyword.
+ * The `flex-` utilities. `web=false` gives React Native numbers for `auto`, `initial` and `none`.
  */
 export function resolveFlex(parsed: ParsedClass, web: boolean): Declaration[] | null {
   if (parsed.utility !== 'flex') return null;

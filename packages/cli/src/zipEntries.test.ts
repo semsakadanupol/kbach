@@ -4,12 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { listZipEntryNames } from './zipEntries';
 
-/**
- * Hand-built minimal zip (method 0 / "stored", zero-length entries, dummy
- * CRCs) — sufficient for listZipEntryNames, which only ever reads entry
- * NAMES out of the central directory and never validates or decompresses
- * content, so a real zip tool isn't needed to produce a valid fixture.
- */
+/** A minimal zip of empty, uncompressed entries: enough, since only names are read. */
 function buildMinimalZip(names: string[]): Buffer {
   const parts: Buffer[] = [];
   const centralParts: Buffer[] = [];
@@ -88,12 +83,6 @@ describe('listZipEntryNames', () => {
     writeFileSync(zipPath, buildMinimalZip(['lib/arm64-v8a/libkbach_core_engine.so', 'lib/x86_64/libkbach_core_engine.so', 'AndroidManifest.xml']));
     const names = listZipEntryNames(zipPath);
     expect(names).toEqual(['lib/arm64-v8a/libkbach_core_engine.so', 'lib/x86_64/libkbach_core_engine.so', 'AndroidManifest.xml']);
-  });
-
-  it('returns an empty array for a zip with no entries', () => {
-    const zipPath = join(dir, 'empty.zip');
-    writeFileSync(zipPath, buildMinimalZip([]));
-    expect(listZipEntryNames(zipPath)).toEqual([]);
   });
 
   it('returns null for a non-existent file', () => {

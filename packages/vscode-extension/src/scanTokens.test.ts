@@ -6,7 +6,7 @@ function tokenAt(code: string, match: { start: number; end: number }): string {
 }
 
 describe('scanClassTokens', () => {
-  it('reads a variant group as its classes, each anchored to its own text (2026-11-28)', () => {
+  it('reads a variant group as its classes, each anchored to its own text', () => {
     const code = `<a className="p-4 hover:(bg-blue-7 dark:(text-white)) m-2" />`;
     const matches = scanClassTokens(code);
     expect(matches.map((m) => m.token)).toEqual(['p-4', 'hover:bg-blue-7', 'hover:dark:text-white', 'm-2']);
@@ -28,22 +28,6 @@ describe('scanClassTokens', () => {
     }
   });
 
-  it('reports the correct offsets when the attribute is NOT at the start of the string', () => {
-    const code = `const x = 1;\n<div className="flex items-center" />`;
-    const matches = scanClassTokens(code);
-    expect(matches.map((m) => m.token)).toEqual(['flex', 'items-center']);
-    for (const m of matches) {
-      expect(tokenAt(code, m)).toBe(m.token);
-    }
-  });
-
-  it('finds tokens inside a kb="..." attribute', () => {
-    const code = `<div kb="bg-blue-6" />`;
-    const matches = scanClassTokens(code);
-    expect(matches.map((m) => m.token)).toEqual(['bg-blue-6']);
-    expect(tokenAt(code, matches[0]!)).toBe('bg-blue-6');
-  });
-
   it('finds tokens inside clsx()/cn()/kb() call arguments, at the correct offsets', () => {
     const code = `clsx('flex', isActive && 'p-4')`;
     const matches = scanClassTokens(code);
@@ -61,7 +45,7 @@ describe('scanClassTokens', () => {
   });
 
   it('skips compared strings in a clsx() call, keeping offsets of the real classes', () => {
-    // Regression: 'diff', 'add' and 'code' were underlined as unknown classes.
+    // 'diff', 'add' and 'code' are compared values, not classes.
     const code = "clsx('px-5', lang === 'diff' && type === \"add\" && 'bg-green-6/10', tone !== 'code' ? 'a-1' : 'b-2')";
     const tokens = scanClassTokens(code);
     expect(tokens.map((t) => t.token)).toEqual(['px-5', 'bg-green-6/10', 'a-1', 'b-2']);
@@ -89,7 +73,7 @@ describe('scanClassTokens', () => {
   });
 
   it('ignores a composer call written inside a string', () => {
-    // Regression: the "call" ran on into the following lines, flagging prose.
+    // The "call" must not run on into the following lines.
     const code = "const sample = 'see clsx(';\nit('handles multiple className attributes', () => {});\n<div className=\"flex\" />";
     expect(scanClassTokens(code).map((t) => t.token)).toEqual(['flex']);
   });

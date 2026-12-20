@@ -6,18 +6,11 @@ import { resolveStyleJs } from './resolveStyle';
 import { defaultTheme } from '../theme';
 
 /**
- * Cross-engine parity: the Expo Go / iOS JS fallback (this directory) must
- * produce the SAME React Native style object as the Rust native engine
- * (`resolve_style_json`, from core-engine's Node-target WASM build, which is
- * the same Rust code the Android `.so` runs). A per-engine unit test can't
- * catch the two drifting apart; this can. The class list covers every
- * native-reaching change from the Tailwind v4 gap pass (border widths, `px`,
- * two-axis translate/skew, rotate/scale-none, flex-N, leading-N, …).
+ * The JS engine must give the same style object as the Rust engine (`resolve_style_json` from
+ * core-engine's Node WASM build, the same code as the Android `.so`).
  *
- * Needs core-engine built (`npm run build -w @kbach/core-engine`), which the
- * CI pipeline and the repo's own build order already guarantee. Fails loudly
- * instead of skipping when it isn't, since a skipped parity test looks
- * exactly like a passing one.
+ * Needs core-engine built (`npm run build -w @kbach/core-engine`). It fails instead of skipping
+ * when it isn't, because a skipped parity test looks like a passing one.
  */
 const enginePath = join(__dirname, '..', '..', '..', 'core-engine', 'dist-node', 'kbach_core_engine.js');
 if (!existsSync(enginePath)) {
@@ -72,7 +65,6 @@ const CASES = [
   // text-<size>/<leading> (a named or unitless leading is multiplied out), arbitrary font weights
   'text-sm/6', 'text-lg/tight', 'text-xs/loose', 'text-sm/[20px]', 'text-base/[1.75]', 'text-sm/px',
   'font-[600]', 'font-[number:700]', 'font-[Inter]', 'font-[family-name:Inter]', 'font-[Inter,_sans-serif]',
-  // 1.0.0-beta.19, from the comparison with Tailwind CSS 4.3.5 —
   // every opacity form: decimal, bracketed fraction / percentage (named and arbitrary colors)
   'bg-blue-6/2.5', 'bg-blue-6/[0.37]', 'bg-blue-6/[37%]', 'bg-blue-6/57', 'bg-[#ff0000]/[0.37]', 'bg-[#ff0000]/[37%]', 'bg-[#ff0000]/2.5',
   'text-blue-6/[0.5]', 'border-blue-6/[25%]',
@@ -84,6 +76,12 @@ const CASES = [
   'w-[--spacing(4)]', 'p-[--spacing(2.5)]', 'bg-[--alpha(#ff0000/50%)]',
   // the four palettes Tailwind v4.2 added
   'bg-mauve-6', 'text-olive-8', 'border-mist-3', 'bg-taupe-11/50',
+  // the everyday classes, one family per line
+  'flex flex-row items-center justify-between', 'justify-normal', 'justify-stretch', 'content-normal', 'basis-1/2', 'overflow-hidden', 'overflow-x-hidden',
+  'p-2 m-4 gap-3 p-4.5', 'w-1/2 h-full', 'w-[50%]', 'm-auto w-auto', '-m-4', '-m-[10px]', '-top-2', 'top-1/2 -left-1/2', 'inset-x-2 inset-y-4', 'start-2 end-4',
+  'text-lg', 'text-9xl font-black', 'font-extralight', 'uppercase underline italic', 'text-center', 'text-start', 'leading-[20px] tracking-[2px]',
+  'bg-[#ff0000]', 'bg-blue-6/50', 'bg-blue-6/0', 'border-blue-6/50', 'border-t-2 border-l-red-6 border-dashed', 'border-[#ff0000]',
+  'rounded-lg', 'rounded-t-lg rounded-br-xl', 'shadow-lg', 'opacity-50', '-translate-x-4 -rotate-45', 'rotate-x-30 rotate-z-45', 'backface-hidden',
   // a realistic combined string
   'flex-2 border-2 border-x p-px -translate-1/2 rounded-4xl leading-12',
   'rounded-sm shadow-sm outline-2 ring-2 text-sm leading-6',
@@ -96,7 +94,7 @@ describe('jsEngine <-> Rust native engine parity', () => {
     expect(Object.keys(rust(cls)).length).toBeGreaterThan(0);
   });
 
-  // variant groups (2026-11-28): both engines expand them first, then resolve as usual
+  // variant groups: both engines expand them first, then resolve as usual
   it.each([
     ['flex active:(bg-blue-6 opacity-50)', 'flex active:bg-blue-6 active:opacity-50'],
     ['p-1 dark:(p-4 active:p-2)', 'p-1 dark:p-4 dark:active:p-2'],
@@ -134,14 +132,12 @@ describe('jsEngine <-> Rust native engine parity', () => {
     // weight, and a weight RN can't take (only the hundreds)
     'object-[25%_75%]', 'object-(--p)', 'align-[4px]', 'align-middle', 'duration-initial',
     'text-sm/(--lh)', 'font-(--w)', 'font-[550]',
-    // 1.0.0-beta.19: a runtime opacity or line height, size containers, max-w-screen-<bp>,
+    // a runtime opacity or line height, size containers, max-w-screen-<bp>,
     // gradients/filters/grid, and the bracket forms on web-only utilities
     'bg-blue-6/(--o)', 'bg-[#ff0000]/(--o)', 'text-[14px]/(--lh)', '@container-size', '@container-size/main', '@container-[size]',
     'max-w-screen-md', 'bg-linear-to-r/oklch', 'grayscale-50', 'grid-cols-13', 'shadow-xl/20', 'shadow-[#333]', 'scale-(--s)',
     'transform-[rotateX(10deg)]', 'list-[upper-roman]', 'contain-[layout_paint]', 'content-none',
   ])('%s is web-only: no style on either engine', (cls) => {
-    // Regression: native used to receive `KbRingWidth` and a var()-built
-    // `boxShadow` string, neither of which RN can use.
     expect(rust(cls)).toEqual({});
     expect(js(cls)).toEqual({});
   });
@@ -213,12 +209,11 @@ describe('jsEngine <-> Rust native engine parity', () => {
   });
 
   it.each(['z-banana', 'order-banana', 'grow-banana', 'shrink-banana', 'z-1.5', 'text-sm/banana', 'text-sm/', 'align-banana'])('%s is not a class on either engine', (cls) => {
-    // Regression: these used to pass any value through (z-index: banana).
     expect(rust(cls)).toEqual({});
     expect(js(cls)).toEqual({});
   });
 
-  it('border-2 is 2 on both engines (regression: both gave 8)', () => {
+  it('border-2 is 2 on both engines', () => {
     expect(rust('border-2')).toEqual({ borderWidth: 2 });
     expect(js('border-2')).toEqual({ borderWidth: 2 });
   });

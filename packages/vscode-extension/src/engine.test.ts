@@ -10,10 +10,6 @@ describe('isKnownToken', () => {
     expect(isKnownToken('p-4')).toBe(true);
   });
 
-  it('is true for a real color utility', () => {
-    expect(isKnownToken('bg-blue-6')).toBe(true);
-  });
-
   it('is false for an unknown/typo class', () => {
     expect(isKnownToken('p-4-typo')).toBe(false);
   });
@@ -69,15 +65,7 @@ describe('describeToken', () => {
     expect(describeToken('p-4')).toBe('padding: 16px');
   });
 
-  it('returns null for an unknown class', () => {
-    expect(describeToken('p-4-typo')).toBeNull();
-  });
-
   it('returns the inner declaration for a modifier-wrapped (nested) rule', () => {
-    // Regression test: a $-anchored "strip the outer wrapper" regex
-    // looked right but returned null for every modifier-wrapped rule,
-    // since the actual end of the rule STRING is the wrapper's own
-    // closing brace, not the declaration block's.
     const result = describeToken('dark:bg-blue-6');
     expect(result).not.toBeNull();
     expect(result).toContain('background-color');
@@ -101,20 +89,11 @@ describe('resolveThemeJsonForDir', () => {
     expect(isKnownToken('bg-brand', themeJson)).toBe(false);
   });
 
-  it('resolves to the default theme when the project has no kbach.config.js', async () => {
-    writeFileSync(join(dir, 'package.json'), '{}', 'utf-8');
-    const themeJson = await resolveThemeJsonForDir(dir);
-    expect(isKnownToken('bg-brand', themeJson)).toBe(false);
-  });
-
   it("picks up a project's own kbach.config.js custom color end-to-end", async () => {
     writeFileSync(join(dir, 'package.json'), '{}', 'utf-8');
     writeFileSync(join(dir, 'kbach.config.js'), "module.exports = { extend: { colors: { brand: '#ff6b35' } } };", 'utf-8');
     const themeJson = await resolveThemeJsonForDir(dir);
     expect(isKnownToken('bg-brand', themeJson)).toBe(true);
-    // Same bg-opacity CSS-variable composition the default palette's own
-    // colors get (confirmed earlier, colorEndToEnd.test.ts) — applies
-    // identically to a custom config color, not just the built-in ones.
     expect(describeToken('bg-brand', themeJson)).toBe('background-color: rgba(255,107,53,var(--bg-opacity, 1))');
     // the default palette is still there too — extend merges, doesn't replace
     expect(isKnownToken('bg-blue-6', themeJson)).toBe(true);

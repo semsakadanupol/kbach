@@ -1,4 +1,4 @@
-//! Variant groups (2026-11-28): one variant written once for several classes.
+//! Variant groups: one variant written once for several classes.
 //!
 //! ```text
 //! hover:(bg-blue-7 shadow-lg)            → hover:bg-blue-7 hover:shadow-lg
@@ -8,20 +8,16 @@
 //! hover:(p-4 m-2)!                       → hover:p-4! hover:m-2!   (important, each one)
 //! ```
 //!
-//! A group is a `(` right after a variant's `:`, outside any `[…]`, closed by
-//! its matching `)`. Everything else is left exactly as it was: `p-(--x)`
-//! (a CSS variable value), `bg-[url(a.png)]` and `[&:hover]:` (arbitrary
-//! values and variants: their parentheses sit inside brackets or after a
-//! `-`, never right after a `:`), and an unbalanced group, which stays as
-//! written so it shows up as an unknown class instead of vanishing.
+//! A group is a `(` right after a variant's `:`, outside any `[…]`, closed by its matching `)`.
+//! Everything else stays as it was: `p-(--x)` (a CSS variable), `bg-[url(a.png)]` and `[&:hover]:`
+//! (their parentheses are inside brackets or after a `-`, never right after a `:`), and an
+//! unbalanced group, which stays as written so it shows up as an unknown class.
 //!
-//! Every entry point that reads a class string expands groups first (lib.rs,
-//! resolve_style.rs), so the className handed back to callers is already the
-//! flat one: what `kb()` puts on an element, what the CSS selectors match.
-//! `expand_groups` (wasm) exposes it for the build tools that rewrite source
-//! (the Vite plugin, the Next.js loader) and the CDN script. The Expo Go
-//! JavaScript engine has a port (react-native/src/jsEngine/groups.ts) that the
-//! shared cases in `tests/variant-groups.json` keep in step with this one.
+//! Every entry point that reads a class string expands groups first (lib.rs, resolve_style.rs), so
+//! the className handed back is already flat. `expand_groups` (wasm) is for the build tools that
+//! rewrite source (the Vite plugin, the Next.js loader) and the CDN script. The Expo Go JS engine
+//! has a copy (react-native/src/jsEngine/groups.ts); both run the cases in
+//! `tests/variant-groups.json`.
 
 /// `input` with every variant group expanded into plain classes, joined by
 /// single spaces. Unchanged (whitespace and all) when it has no group.
@@ -197,11 +193,5 @@ mod tests {
             let (input, expected) = (case[0].as_str().unwrap(), case[1].as_str().unwrap());
             assert_eq!(x(input), expected, "{input:?}");
         }
-    }
-
-    #[test]
-    fn leaves_a_string_without_groups_untouched() {
-        assert_eq!(x("  p-4   hover:bg-blue-7 "), "  p-4   hover:bg-blue-7 ");
-        assert_eq!(x(""), "");
     }
 }

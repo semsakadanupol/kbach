@@ -1,85 +1,49 @@
-import { readFileSync } from 'node:fs';
-import { runAiRulesStep } from './aiStep';
 import { join } from 'node:path';
-import * as p from '@clack/prompts';
-import { installPackage } from '../pm';
 import { patchPostcssConfig } from '../codemods/postcssConfig';
 import { ensureKbachCssMarkers } from '../codemods/globalsCssMarkers';
-import { writeFileAtomic } from '../fsAtomic';
-import { resolveDarkModeStrategy, writeKbachConfigIfNeeded } from '../configFile';
 import { findFirstExisting } from '../fsFind';
 import { findGlobalsCssFile } from '../findGlobalsCss';
-import { red, gray } from '../style';
-import type { InitFlowOptions } from './types';
+import { installedVersion } from '../installed';
+import { runScriptCommand } from '../pm';
+import { rel } from '../ui';
+import { aiRulesStep, createStep, darkModeStep, editStep, finish, installStep, type Answers, type Flow } from './steps';
 
+const PACKAGE = '@kbach/react';
 const POSTCSS_CONFIG_NAMES = ['postcss.config.js', 'postcss.config.mjs', 'postcss.config.cjs'];
+const POSTCSS_SNIPPET = `module.exports = { plugins: { '@kbach/react/postcss': {} } };`;
+const MARKERS_SNIPPET = `/* kbach:start */\n/* kbach:end */`;
 
-const MANUAL_POSTCSS_SNIPPET = `module.exports = { plugins: { '@kbach/react/postcss': {} } };`;
+export function nextPlan(root: string): string[] {
+  const config = findFirstExisting(root, POSTCSS_CONFIG_NAMES);
+  const css = findGlobalsCssFile(root);
+  return [
+    installedVersion(root, PACKAGE) ? `use the installed ${PACKAGE}` : `install ${PACKAGE}`,
+    config ? `add the Kbach plugin to ${rel(root, config)}` : 'create postcss.config.js with the Kbach plugin',
+    css ? `add the kbach markers to ${rel(root, css)}` : 'show the markers to add (no globals.css found)',
+  ];
+}
 
-const MANUAL_MARKERS_SNIPPET = `/* kbach:start */\n/* kbach:end */`;
+export async function runNextInit(opts: Flow, answers: Answers): Promise<void> {
+  if (!(await installStep(opts, PACKAGE))) return;
 
-export async function runNextInit(opts: InitFlowOptions): Promise<void> {
-  const s = p.spinner();
-  s.start('Installing @kbach/react...');
-  if (!opts.dryRun) {
-    try {
-      await installPackage(opts.pm, '@kbach/react', opts.root);
-    } catch (err) {
-      s.stop(red('Install failed'));
-      p.log.error((err as Error).message);
-      process.exitCode = 1;
-      return;
-    }
-  }
-  s.stop(opts.dryRun ? gray(`(dry run) would install @kbach/react via ${opts.pm}`) : '@kbach/react installed');
+  const config = findFirstExisting(opts.root, POSTCSS_CONFIG_NAMES);
+  if (config) editStep(opts, config, patchPostcssConfig, "'@kbach/react/postcss'", POSTCSS_SNIPPET);
+  else createStep(opts, join(opts.root, 'postcss.config.js'), `${POSTCSS_SNIPPET}\n`, "'@kbach/react/postcss'");
 
-  const postcssConfigPath = findFirstExisting(opts.root, POSTCSS_CONFIG_NAMES);
-  if (!postcssConfigPath) {
-    const path = join(opts.root, 'postcss.config.js');
-    if (!opts.dryRun) writeFileAtomic(path, `${MANUAL_POSTCSS_SNIPPET}\n`);
-    p.log.success(opts.dryRun ? `(dry run) would create ${path}` : `Created ${path}`);
-  } else {
-    const original = readFileSync(postcssConfigPath, 'utf-8');
-    const result = patchPostcssConfig(original);
-    if (!result.ok) {
-      p.log.warn(`Couldn't safely patch ${postcssConfigPath} (${result.reason}) — add this yourself:`);
-      p.log.message(MANUAL_POSTCSS_SNIPPET);
-    } else if (!result.changed) {
-      p.log.step(`${postcssConfigPath} already has the kbach plugin`);
-    } else {
-      if (!opts.dryRun) writeFileAtomic(postcssConfigPath, result.code);
-      p.log.success(opts.dryRun ? `(dry run) would update ${postcssConfigPath}` : `Updated ${postcssConfigPath}`);
-    }
-  }
-
-  const globalsCssPath = findGlobalsCssFile(opts.root);
-  if (!globalsCssPath) {
-    p.log.warn(
-      `No app/globals.css, src/app/globals.css, styles/globals.css, or src/styles/globals.css found — add these markers to your global stylesheet yourself, then import it once from your entry point:`,
+  const css = findGlobalsCssFile(opts.root);
+  if (css) editStep(opts, css, ensureKbachCssMarkers, 'kbach:start / kbach:end', MARKERS_SNIPPET);
+  else {
+    opts.changes.manual(
+      'No globals.css in app/, src/app/, styles/ or src/styles/. Add these markers to your global stylesheet, and import it once:',
+      MARKERS_SNIPPET,
     );
-    p.log.message(MANUAL_MARKERS_SNIPPET);
-  } else {
-    const original = readFileSync(globalsCssPath, 'utf-8');
-    const result = ensureKbachCssMarkers(original);
-    if (!result.changed) {
-      p.log.step(`${globalsCssPath} already has the kbach marker pair`);
-    } else {
-      if (!opts.dryRun) writeFileAtomic(globalsCssPath, result.code);
-      p.log.success(opts.dryRun ? `(dry run) would update ${globalsCssPath}` : `Updated ${globalsCssPath}`);
-    }
   }
 
-  const strategy = await resolveDarkModeStrategy(opts.yes);
-  const configResult = writeKbachConfigIfNeeded(opts.root, strategy, opts.dryRun);
-  if (configResult === 'created') {
-    p.log.success(opts.dryRun ? '(dry run) would create kbach.config.js' : 'Created kbach.config.js');
-  } else if (configResult === 'skipped-exists') {
-    p.log.step('kbach.config.js already exists — left untouched');
-  }
+  darkModeStep(opts, answers.darkMode);
+  aiRulesStep(opts, answers.aiRules);
 
-  await runAiRulesStep({ root: opts.root, dryRun: opts.dryRun, yes: opts.yes, ask: true });
-
-  p.outro(
-    'Done. Write your first class:\n\n  <div className="flex items-center justify-center bg-white dark:bg-black">\n    <p className="text-lg font-bold">Hello Kbach</p>\n  </div>',
-  );
+  finish(opts, [
+    `${runScriptCommand(opts.pm, 'dev')}     the CSS fills in between the markers`,
+    '<div className="flex gap-4 bg-blue-6 text-white">',
+  ]);
 }

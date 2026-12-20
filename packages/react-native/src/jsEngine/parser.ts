@@ -1,17 +1,10 @@
 /**
- * Pure-JS port of `packages/core-engine/src/parser.rs`'s `parse_class` —
- * the tokenizer for a single class-string token (e.g.
- * "dark:hover:!bg-[#6366f1]") into its modifier chain, base utility name,
- * value, and important flag. Exists so Expo Go (which can never load a
- * WASM module via Hermes, nor any custom native/TurboModule) has a
- * fallback resolution path — see nativeBridge.js.ts's own doc comment for
- * where this gets wired in.
+ * A copy of `packages/core-engine/src/parser.rs`'s `parse_class`: splits one class
+ * ("dark:hover:!bg-[#6366f1]") into variants, utility, value and important flag. Used by the JS
+ * engine, for Expo Go, which can't load WASM or a native module.
  *
- * This is a byte-for-byte port, not a reinterpretation: keep it in sync by
- * diffing against parser.rs whenever that file changes. `VALUE_PREFIXES`
- * in particular must stay in the exact same order — longer prefixes that
- * share a shorter prefix with another entry (e.g. "gap-x-" vs "gap-") MUST
- * come first, or the shorter one wrongly claims the match.
+ * Keep it in step with parser.rs. The order of `VALUE_PREFIXES` matters: a longer prefix ("gap-x-")
+ * must come before a shorter one it starts with ("gap-").
  */
 
 /** Utility prefixes (including their trailing "-") that take a value after the dash. */
@@ -69,28 +62,22 @@ export interface ParsedClass {
   /** True if `value` came from bracket syntax (`bg-[#6366f1]`) rather than a named theme-scale lookup. */
   isArbitrary: boolean;
   /**
-   * A Tailwind type hint stripped from the start of an arbitrary value
-   * (`text-[length:var(--x)]` has value `var(--x)`, hint `length`) — mirrors
-   * parser.rs's `type_hint`.
+   * A type hint taken off the front of an arbitrary value (`text-[length:var(--x)]` has value
+   * `var(--x)`, hint `length`).
    */
   typeHint?: string | null;
   /** True if the token had a leading "!" (after its modifier chain). */
   important: boolean;
   /**
-   * True if the token had a leading "-" (after its modifier chain and any
-   * "!", e.g. "-mt-4" or "hover:-mt-4") — real Tailwind's own
-   * negative-value convention. Only meaningful to the specific resolvers
-   * that opt into it (margin, inset, z-index, order — see
-   * `resolveNegatableLength` in shared.ts); every other resolver ignores
-   * this field entirely, the same way most already ignore `important`.
+   * True when the class starts with "-" (after variants and "!"), as in "-mt-4". Only the resolvers
+   * that allow negatives use it.
    */
   negative: boolean;
   /** The full original token text, unmodified. */
   original: string;
   /**
-   * The text after the `/` of an arbitrary value when it isn't an opacity:
-   * the line height of `text-[14px]/[20px]` (`[20px]`), as written. Only
-   * `text-` keeps one — mirrors parser.rs's `modifier`.
+   * The text after the `/` of an arbitrary value when it isn't an opacity: the line height of
+   * `text-[14px]/[20px]` (`[20px]`). Only `text-` keeps one.
    */
   modifier?: string | null;
 }
@@ -101,15 +88,8 @@ function isSafeArbitraryValue(value: string): boolean {
 }
 
 /**
- * Port of `parser.rs`'s `normalize_math_whitespace` — see that function's
- * own doc comment for the full reasoning (unary-vs-binary `+`/`-`
- * disambiguation, `var(...)` treated as opaque, the scientific-notation
- * caveat). Native doesn't strictly NEED this the way web does (real CSS
- * requires whitespace around a binary `+`/`-`; this engine's own
- * `reduceConstantMath`/`layoutCalc.ts` evaluators already tolerate zero
- * spacing on their own), but it's ported anyway to keep the actual PARSED
- * value identical to what parser.rs produces for the same input — this
- * file's own doc comment already commits to staying byte-for-byte in sync.
+ * A copy of parser.rs's `normalize_math_whitespace`: puts spaces around a binary `+` or `-` and
+ * leaves a sign attached. Native doesn't need it, but it keeps the parsed value the same as Rust's.
  */
 function normalizeMathWhitespace(raw: string): string {
   if (!(raw.startsWith('calc(') || raw.startsWith('min(') || raw.startsWith('max(') || raw.startsWith('clamp('))) {
@@ -119,10 +99,8 @@ function normalizeMathWhitespace(raw: string): string {
   const chars = Array.from(raw);
   let out = '';
   let i = 0;
-  // Whether the character just emitted could END a value — true right
-  // after a digit/unit/`%`/`)`, meaning a following `+`/`-` is binary;
-  // false at the start, or right after `(`/`,`/another operator, meaning
-  // it's unary and stays glued to what follows.
+  // True when the last character can end a value (a digit, unit, `%` or `)`), so a `+` or `-` next
+  // is binary.
   let prevEndsValue = false;
 
   while (i < chars.length) {
@@ -169,9 +147,7 @@ function normalizeMathWhitespace(raw: string): string {
       out += c;
       prevEndsValue = true;
     } else if (/\s/.test(c)) {
-      // Dropped — the '+'/'-' branch above is solely responsible for the
-      // whitespace THIS function emits; any other whitespace (around
-      // `*`/`/`, inside a bare number) means nothing to CSS either way.
+      // Other whitespace means nothing to CSS, so it's dropped.
     } else if (c === '*' || c === '/') {
       out += c;
       prevEndsValue = false; // `2*-3`/`2/-3` — the sign stays unary
@@ -192,10 +168,8 @@ const TYPE_HINTS = new Set([
 ]);
 
 /**
- * A bracketed or variable modifier after a `/` (`text-sm/[20px]`,
- * `text-sm/(--lh)`): its CSS value, with an arbitrary value's rules
- * (underscores are spaces, unsafe text is refused). Null otherwise
- * (parser.rs `arbitrary_modifier`).
+ * A `[…]` or `(…)` modifier after a `/` (`text-sm/[20px]`, `text-sm/(--lh)`): its CSS value, with
+ * underscores as spaces and unsafe text refused. Null otherwise.
  */
 export function arbitraryModifier(modifier: string): string | null {
   const bracketed = parenVarShorthand(modifier) ?? modifier;
@@ -222,9 +196,8 @@ function parenVarShorthand(value: string): string | null {
 }
 
 /**
- * `[#c7a25d]/40` -> ['[#c7a25d]', '40']; `[14px]/[20px]` -> ['[14px]', '[20px]'].
- * Split at the `/` right after the bracket that closes the first one, so a
- * slash inside the brackets is never split (parser.rs `split_bracket_modifier`).
+ * `[#c7a25d]/40` -> ['[#c7a25d]', '40']; `[14px]/[20px]` -> ['[14px]', '[20px]']. Splits at the `/`
+ * right after the first closing bracket, so a slash inside brackets is kept.
  */
 function splitBracketModifier(value: string): [string, string | null] {
   if (!value.startsWith('[')) return [value, null];
@@ -244,9 +217,8 @@ function splitBracketModifier(value: string): [string, string | null] {
 }
 
 /**
- * An opacity modifier (parser.rs `Alpha`): a 0-1 fraction (`/50` is 0.5,
- * `/2.5` is 0.025, `/[0.37]`, `/[37%]`), or a runtime CSS value
- * (`/(--o)`, `/[calc(…)]`).
+ * An opacity modifier: a 0-1 fraction (`/50` is 0.5, `/2.5` is 0.025, `/[0.37]`, `/[37%]`), or a
+ * CSS value for runtime (`/(--o)`, `/[calc(…)]`).
  */
 export type Alpha = { fraction: number } | { raw: string };
 
@@ -278,9 +250,8 @@ function strictNumber(text: string): number | null {
 }
 
 /**
- * Tailwind v4's CSS functions inside an arbitrary value, as plain CSS:
- * `--spacing(4)` is `16px`, `--alpha(red / 50%)` is a `color-mix()`
- * (parser.rs `expand_theme_functions`).
+ * Tailwind v4's functions inside an arbitrary value, as plain CSS: `--spacing(4)` is `16px`,
+ * `--alpha(red / 50%)` is a `color-mix()`.
  */
 function expandThemeFunctions(raw: string): string {
   if (!raw.includes('--spacing(') && !raw.includes('--alpha(')) return raw;
@@ -345,12 +316,7 @@ export function colorWithOpacity(color: string, alpha: Alpha): string {
 }
 
 /**
- * Splits on ':' the same way `string.split(':')` would, except a ':' nested
- * inside a `[...]` bracket never counts as a separator. Exported (not just
- * an internal `parseClass` helper) so `jsxRuntimeCore.ts` can reuse the
- * exact same bracket-safe modifier-chain splitting for `hover:`/`focus:`/
- * `disabled:` token rewriting, instead of re-deriving this logic a second
- * time (see that file's own `stripModifiers` doc comment).
+ * Splits on ':' except inside `[...]`. Exported so jsxRuntimeCore.ts splits variants the same way.
  */
 export function splitRespectingBrackets(token: string): string[] {
   const parts: string[] = [];
@@ -383,19 +349,14 @@ export function parseClass(token: string): ParsedClass {
     base = base.slice(0, -1);
   }
 
-  // Real Tailwind's negative-value convention ("-mt-4", "-inset-2") — a
-  // leading "-" on the utility itself, after any "!important" prefix but
-  // before the utility-name matching below. No existing utility name or
-  // VALUE_PREFIXES entry starts with "-", so stripping it unconditionally
-  // here is safe (never shadows a real prefix).
+  // A leading "-" ("-mt-4"). No utility name starts with "-", so removing it is safe.
   const negative = base.startsWith('-');
   if (negative) {
     base = base.slice(1);
   }
 
-  // Arbitrary properties — a bracket-only token with no preceding
-  // utility-name prefix at all, checked BEFORE the VALUE_PREFIXES loop
-  // since no prefix entry could ever match a bracket starting at position 0.
+  // Arbitrary properties (`[prop:value]`), checked before the prefixes since no prefix starts with
+  // `[`.
   if (base.length >= 2 && base.startsWith('[') && base.endsWith(']')) {
     const raw = base.slice(1, -1);
     const colonIdx = raw.indexOf(':');
@@ -421,9 +382,8 @@ export function parseClass(token: string): ParsedClass {
     if (!base.startsWith(prefix)) continue;
     const written = base.slice(prefix.length);
     if (written === '') continue;
-    // `p-(--gap)` -> `p-[var(--gap)]`, and the modifier after an arbitrary
-    // value (an opacity on a color, `bg-[#c7a25d]/40`, or a line height on
-    // a size, `text-[14px]/[20px]`) split off — parser.rs's identical steps.
+    // `p-(--gap)` -> `p-[var(--gap)]`, and split off the modifier after an arbitrary value (an
+    // opacity, `bg-[#c7a25d]/40`, or a line height, `text-[14px]/[20px]`).
     const [value, tail] = splitBracketModifier(parenVarShorthand(written) ?? written);
 
     if (value.length >= 2 && value.startsWith('[') && value.endsWith(']')) {

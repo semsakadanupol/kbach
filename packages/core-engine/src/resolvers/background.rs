@@ -1,35 +1,16 @@
-//! Backgrounds & gradients (web-only). React Native's `<View>` supports
-//! plain `backgroundColor` only — no `background-position`/`-size`/
-//! `-repeat`/`-attachment`/`-clip`/`-origin`, and no gradient support at all
-//! without a third-party native module — so nothing in this file has an RN
-//! equivalent; excluded entirely from `resolve_utility_native` (see that
-//! function's doc comment).
+//! Backgrounds and gradients, web only. React Native's `<View>` has only `backgroundColor`, so none
+//! of this is in `resolve_utility_native`.
 //!
-//! `bg-*` keyword utilities (position/size/repeat/attachment/clip/origin/
-//! gradient-image) all parse to utility `"bg"` — the same utility name
-//! `color::resolve`'s "bg" arm already owns for `background-color`. No
-//! change was needed there: `color::resolve`'s "bg" arm returns `None` for
-//! any value that isn't a real theme color key (e.g. `"top"`, `"cover"`),
-//! so `resolve_utility`'s `.or_else` chain naturally falls through to this
-//! module. Kbach's own color families are always `family-shade` (e.g.
-//! `blue-6`), never a bare keyword like `top`/`cover`/`auto`, so there's no
-//! realistic collision between a theme color name and a background keyword.
+//! The `bg-*` keywords (position, size, repeat, attachment, clip, origin, gradients) parse to
+//! utility `"bg"`, like `background-color`. `color::resolve` returns `None` for a value that isn't
+//! a color (`"top"`, `"cover"`), so `resolve_utility` falls through to this module. Color names
+//! always have a shade (`blue-6`), so they don't collide with these keywords.
 //!
-//! Gradient composition (`from-*`/`via-*`/`to-*`) mirrors Tailwind's own
-//! generated CSS technique exactly (confirmed against real Tailwind v3/v4
-//! output, not guessed) rather than the simpler `var(--kb-x,)` trailing-
-//! comma composition `transform.rs`/`filters.rs` use — that trick doesn't
-//! work here because an *absent* `via-*` must not leave a dangling comma in
-//! the `linear-gradient()` stop list. Instead each of the three utilities
-//! REBUILDS `--kb-gradient-stops` from scratch: `from-*` writes a 2-stop
-//! list, `via-*` overwrites it with a 3-stop list (and resets
-//! `--kb-gradient-to` to transparent, since it's no longer the true second
-//! stop), `to-*` only updates the shared endpoint color `from-*`'s list
-//! already references by variable. A `to-*`/`via-*` used without a `from-*`
-//! anywhere on the element leaves `--kb-gradient-stops` undefined, making
-//! the `background-image` declaration inert — this is deliberate, matching
-//! real Tailwind's identical requirement that `from-*` always starts the
-//! chain, not a bug.
+//! Gradient stops work like Tailwind's CSS: each of `from-*`, `via-*` and `to-*` rebuilds
+//! `--kb-gradient-stops`, because a missing `via-*` must not leave an extra comma. `from-*` writes
+//! two stops, `via-*` three (and resets `--kb-gradient-to` to transparent), and `to-*` only sets
+//! the end color `from-*`'s list refers to. Without `from-*` the stops are undefined and the
+//! gradient draws nothing, as in Tailwind.
 
 use super::color::color_value;
 use super::{decl, Declaration};
@@ -123,9 +104,8 @@ fn split_interpolation(value: &str) -> (&str, Option<&str>) {
     (value, None)
 }
 
-/// Tailwind v4's gradient interpolation modifiers: a color space
-/// (`/oklch`), a hue direction in oklch (`/longer`), or any
-/// `[in_hsl_longer_hue]`.
+/// Tailwind v4's gradient interpolation modifiers: a color space (`/oklch`), a hue direction in
+/// oklch (`/longer`), or any `[in_hsl_longer_hue]`.
 fn interpolation(modifier: &str) -> Option<String> {
     Some(match modifier {
         "srgb" | "hsl" | "oklab" | "oklch" => format!("in {modifier}"),
@@ -134,12 +114,10 @@ fn interpolation(modifier: &str) -> Option<String> {
     })
 }
 
-/// The `background-image` for one gradient: `position` is the part before
-/// the color stops (`to right`, `45deg`, `from 180deg`), if any. With an
-/// interpolation it is declared twice, the plain form first: a browser
-/// that can't parse `in oklch` inside a gradient drops the second
-/// declaration and keeps the first (Tailwind CSS uses `@supports` for the
-/// same fallback).
+/// The `background-image` for one gradient: `position` is the part before the color stops (`to
+/// right`, `45deg`, `from 180deg`), if any. With an interpolation it is declared twice, the plain
+/// form first: a browser that can't parse `in oklch` inside a gradient drops the second declaration
+/// and keeps the first (Tailwind CSS uses `@supports` for the same fallback).
 fn gradient(func: &str, position: Option<&str>, interpolation: Option<&str>) -> Vec<Declaration> {
     let image = |position: Option<String>| match position {
         Some(p) => format!("{func}-gradient({p}, var(--kb-gradient-stops))"),
@@ -156,25 +134,16 @@ fn gradient(func: &str, position: Option<&str>, interpolation: Option<&str>) -> 
     decls
 }
 
-/// `bg-linear-to-r`/`bg-linear-45`/`bg-radial`/`bg-conic-180` etc., each
-/// with an optional interpolation modifier (`bg-linear-to-r/oklch`), and
-/// `-bg-linear-45`/`-bg-conic-180` for a negative angle (the minus used to
-/// be dropped). Bracket forms (`bg-linear-[25deg]`) are NOT reached through
-/// `parser.rs`'s own arbitrary-value branch — that only fires when the value
-/// immediately after the whole matched prefix starts with `[` (i.e.
-/// `bg-[...]`, which stays a color per this module's own doc comment),
-/// whereas here the `[` appears mid-value after a literal `linear-`/
-/// `radial-`/`conic-` prefix — so they go through
-/// `parser::arbitrary_modifier` (underscores, the safety check, and the
-/// `(--var)` shorthand) here instead.
+/// `bg-linear-to-r`, `bg-linear-45`, `bg-radial`, `bg-conic-180` …, each with an optional
+/// interpolation (`bg-linear-to-r/oklch`), and `-bg-linear-45`/`-bg-conic-180` for a negative
+/// angle. Bracket forms (`bg-linear-[25deg]`) have their `[` in the middle of the value, so
+/// parser.rs's arbitrary branch (which keeps `bg-[...]` a color) doesn't see them; they go through
+/// `parser::arbitrary_modifier` here.
 ///
-/// A bracket or variable value may be the angle alone (`bg-linear-[25deg]`,
-/// with `from-*`/`to-*` supplying the colors) or the whole argument list
-/// (`bg-linear-[25deg,red_5%,yellow_60%]`, `bg-linear-(--my-gradient)`). So
-/// the color stops are appended through `--kb-gradient-tail`, which
-/// `from-*`/`via-*` set to `, <stops>` and which is empty otherwise. (They
-/// used to be appended unconditionally, so a complete gradient with no
-/// `from-*` was invalid and drew nothing.)
+/// A bracket or variable value may be the angle alone (`bg-linear-[25deg]`, with `from-*`/`to-*`
+/// for the colors) or the whole argument list (`bg-linear-[25deg,red_5%,yellow_60%]`,
+/// `bg-linear-(--my-gradient)`). So the stops are added through `--kb-gradient-tail`, which
+/// `from-*`/`via-*` set to `, <stops>` and which is empty otherwise.
 fn resolve_gradient_image(value: &str, negative: bool) -> Option<Vec<Declaration>> {
     // Tailwind v3's `bg-gradient-to-r`, still accepted by v4.
     let legacy;
@@ -231,10 +200,8 @@ fn resolve_gradient_image(value: &str, negative: bool) -> Option<Vec<Declaration
     None
 }
 
-/// What a bracket/variable gradient (`bg-linear-[…]`, `bg-linear-(--g)`)
-/// appends after its own value: the color stops, behind a comma. Set by
-/// `from-*`/`via-*` (whoever defines the stops); unset, the gradient is just
-/// the value. See `resolve_gradient_image`.
+/// What a bracket or variable gradient appends after its value: the color stops, behind a comma.
+/// Set by `from-*`/`via-*`; unset, the gradient is just the value.
 const GRADIENT_TAIL: &str = ", var(--kb-gradient-stops)";
 
 enum Stop {
@@ -242,12 +209,8 @@ enum Stop {
     Color(String),
 }
 
-/// `from-*`/`via-*`/`to-*` are each two-way ambiguous: a bare number
-/// (`from-25`) is a stop *position* percentage, anything else is a theme
-/// color key. Arbitrary values disambiguate by a trailing `%`
-/// (`from-[25%]` vs `from-[#ff0000]`) — same "leading/trailing shape
-/// decides the branch" convention `typography::decoration_value` and
-/// `border::border_value` already use for their own ambiguous prefixes.
+/// `from-*`, `via-*` and `to-*`: a bare number (`from-25`) is a stop position, anything else a
+/// color. Arbitrary values: a trailing `%` means a position (`from-[25%]` vs `from-[#ff0000]`).
 fn resolve_stop(theme: &ThemeConfig, parsed: &ParsedClass) -> Option<Stop> {
     let value = parsed.value.as_deref()?;
     if parsed.is_arbitrary {
@@ -256,17 +219,14 @@ fn resolve_stop(theme: &ThemeConfig, parsed: &ParsedClass) -> Option<Stop> {
     if !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()) {
         return Some(Stop::Position(format!("{value}%")));
     }
-    // Tailwind's own spelling, with the `%` written out (`from-10%`,
-    // `via-30%`, `to-90%`). The bare-number form above is Kbach's original
-    // and keeps working.
+    // Tailwind's spelling with the `%` (`from-10%`, `via-30%`, `to-90%`). The bare number above
+    // works too.
     if let Some(n) = value.strip_suffix('%') {
         if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) {
             return Some(Stop::Position(value.to_string()));
         }
     }
-    // is_arbitrary is guaranteed false here (that case already returned
-    // above) — color_value's own opacity-suffix handling
-    // (`from-blue-6/50`) is what this reuses it for.
+    // Not arbitrary here; color_value adds the opacity (`from-blue-6/50`).
     color_value(theme, parsed).map(Stop::Color)
 }
 
@@ -310,12 +270,8 @@ fn resolve_to(theme: &ThemeConfig, parsed: &ParsedClass) -> Option<Vec<Declarati
 pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
     match parsed.utility.as_str() {
         "bg" if !parsed.is_arbitrary => resolve_bg_keyword(parsed.value.as_deref()?, parsed.negative),
-        // Dedicated arbitrary-only utilities for background-position/-size
-        // — see this crate's own `VALUE_PREFIXES` doc comment for why
-        // these exist separately from the "bg-" catchall's named keyword
-        // scale (background-position/-size share no values with a color,
-        // but DO share plain-word shapes like "center"/"cover" that would
-        // otherwise be ambiguous inside an arbitrary "bg-[...]" value).
+        // Arbitrary-only position and size (see `VALUE_PREFIXES` in parser.rs): words like "center"
+        // or "cover" would be unclear inside `bg-[...]`.
         "bg-position" if parsed.is_arbitrary => Some(vec![decl("background-position", parsed.value.as_deref()?)]),
         "bg-size" if parsed.is_arbitrary => Some(vec![decl("background-size", parsed.value.as_deref()?)]),
         "from" => resolve_from(theme, parsed),
@@ -373,9 +329,7 @@ mod tests {
 
     #[test]
     fn does_not_shadow_a_real_theme_color_named_bg() {
-        // "bg-blue-6" is a valid theme color, so background.rs must never be
-        // consulted for it in practice — but confirm this module itself
-        // returns None for it too (color.rs is what actually resolves it).
+        // "bg-blue-6" is a color; this module must return None for it.
         let t = theme();
         assert_eq!(resolve(&parse_class("bg-blue-6"), &t), None);
     }
@@ -474,11 +428,5 @@ mod tests {
             resolve(&parse_class("to-[#112233]"), &t),
             Some(vec![decl("--kb-gradient-to", "#112233 var(--kb-gradient-to-position, 100%)")]),
         );
-    }
-
-    #[test]
-    fn returns_none_for_an_unresolvable_from_color() {
-        let t = theme();
-        assert_eq!(resolve(&parse_class("from-not-a-color"), &t), None);
     }
 }

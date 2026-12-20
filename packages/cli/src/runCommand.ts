@@ -1,20 +1,22 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 
 /**
- * Shells out to `cmd args...`, streaming its own stdio straight through
- * (unlike pm.ts's `installPackage`, which captures output for a spinner —
- * this is for commands like `npx react-native run-android` whose own
- * Gradle/Metro progress output the user genuinely wants to watch live).
- * Rejects on a non-zero exit code. Same Windows `.cmd`-shim caveat as
- * `installPackage` — see that function's own comment.
+ * spawn() that works for npm and other .cmd shims on Windows, which need a shell. The shell gets
+ * one string, not separate args, so Node doesn't warn. Only for fixed names: nothing is quoted.
+ */
+export function spawnTool(cmd: string, args: string[], options: SpawnOptions): ChildProcess {
+  return process.platform === 'win32'
+    ? spawn([cmd, ...args].join(' '), { ...options, shell: true })
+    : spawn(cmd, args, options);
+}
+
+/**
+ * Runs a command with its output shown as it comes (for Gradle and Metro), and rejects on a
+ * non-zero exit.
  */
 export function runCommand(cmd: string, args: string[], cwd: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, {
-      cwd,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-    });
+    const child = spawnTool(cmd, args, { cwd, stdio: 'inherit' });
     child.on('error', reject);
     child.on('close', (code) => {
       if (code === 0) resolve();

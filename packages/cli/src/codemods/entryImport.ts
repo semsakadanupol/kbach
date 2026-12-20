@@ -23,11 +23,8 @@ export function hasKbachCssImport(source: string): boolean {
 }
 
 /**
- * Line-based, not AST-based — inserting one standalone import statement
- * carries none of the "which array/property" ambiguity the vite.config.ts
- * codemod has to resolve, so a full parse would be needless weight here.
- * No-ops if any import already targets a `kbach.css`-named file anywhere
- * in the source, regardless of its relative path.
+ * Adds the `kbach.css` import after the last import. Line-based: one import needs no parser. Does
+ * nothing when any import already points at a file named `kbach.css`.
  */
 export function patchEntryFileImport(source: string): { changed: boolean; code: string } {
   if (hasKbachCssImport(source)) return { changed: false, code: source };

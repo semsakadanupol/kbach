@@ -1,11 +1,6 @@
 /**
- * Port of `resolvers/typography.rs` — the lookup tables native actually
- * consults (`font_weight`, `text_size`, `text_align`, `line_height_size`,
- * `font_family_value`). Everything else in typography.rs (named leading/
- * tracking keywords, letter-spacing scale, text-wrap, decoration/
- * underline-offset/indent/whitespace/break/align/list/hyphens) is
- * web/DOM-only and deliberately excluded — see resolveUtilityNative.ts's
- * doc comment.
+ * A copy of the parts of `resolvers/typography.rs` that native uses: font weight, text size, text
+ * align, line height and font family. The rest is web-only.
  */
 import type { ThemeConfig } from '../../theme';
 import { arbitraryModifier, type ParsedClass } from '../parser';
@@ -52,9 +47,8 @@ function leadingNamed(key: string): number | null {
 }
 
 /**
- * `text-sm/6`: the size's font-size and the leading part, or null unless
- * the part before the `/` is a real size (so `text-blue-6/50` never comes
- * here). typography.rs `split_size_leading`.
+ * `text-sm/6`: the size's font-size and the leading part, or null unless the part before the `/` is
+ * a real size (so `text-blue-6/50` never comes here).
  */
 export function splitSizeLeading(value: string): [string, string] | null {
   const i = value.indexOf('/');
@@ -65,9 +59,8 @@ export function splitSizeLeading(value: string): [string, string] | null {
 }
 
 /**
- * The line height for `text-sm/<leading>` on native, where it's absolute:
- * a named or unitless multiplier is multiplied out against the size, and
- * a CSS variable has no meaning. typography.rs `size_leading_native`.
+ * The line height for `text-sm/<leading>` on native, where it must be absolute: a multiplier is
+ * multiplied by the size, and a CSS variable has no meaning.
  */
 export function sizeLeadingNative(size: string, leading: string): string | null {
   // The size is a named one (rem) or an arbitrary `text-[14px]` (rem or px).
@@ -91,9 +84,8 @@ export function sizeLeadingNative(size: string, leading: string): string | null 
 }
 
 /**
- * An arbitrary `font-[…]`: a weight when the hint says number/integer, or
- * (no hint) the value is a number or a bare CSS variable; else a family.
- * typography.rs `arbitrary_font_is_weight`.
+ * An arbitrary `font-[…]` is a weight when the hint says number or integer, or (no hint) the value
+ * is a number or a bare CSS variable; otherwise it's a family.
  */
 export function arbitraryFontIsWeight(parsed: ParsedClass, value: string): boolean {
   const hint = parsed.typeHint ?? null;
@@ -130,13 +122,7 @@ export function fontWeight(key: string): string | null {
   }
 }
 
-/**
- * Port of `resolvers/typography.rs`'s `font_family_value` — `theme.fontFamily`
- * always wins when it has an entry for `key` (so a custom theme can both add
- * a new name and override one of the three defaults), falling back to real
- * Tailwind's own default stacks only when the theme doesn't define that name
- * at all.
- */
+/** `theme.fontFamily` wins when it has `key`; otherwise Tailwind's default stacks. */
 export function fontFamilyValue(theme: ThemeConfig, key: string): string | null {
   const fromTheme = theme.fontFamily?.[key];
   if (fromTheme !== undefined) return fromTheme;

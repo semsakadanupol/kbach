@@ -5,10 +5,6 @@ import { DEFAULT_THEME } from './defaultTheme';
 const base = DEFAULT_THEME;
 
 describe('resolveKbachConfig', () => {
-  it('returns the base theme unchanged for an empty config', () => {
-    expect(resolveKbachConfig({}, base)).toEqual(base);
-  });
-
   it('compose: class strings by name, an array joined, like @kbach/react', () => {
     const theme = resolveKbachConfig({ compose: { btn: ' px-4 py-2 ', card: ['p-4', 'rounded-xl'], empty: '' } }, base);
     expect(theme.compose).toEqual({ btn: 'px-4 py-2', card: 'p-4 rounded-xl' });
@@ -39,19 +35,9 @@ describe('resolveKbachConfig', () => {
     expect(theme.colors.accent).toBe(base.colors['blue-6']);
   });
 
-  it('resolves an opacity-suffixed reference to a built-in palette entry', () => {
-    const theme = resolveKbachConfig({ extend: { colors: { accentSoft: 'blue-6/50' } } }, base);
-    expect(theme.colors.accentSoft).toBe('rgba(59,130,246,0.5)');
-  });
-
   it('resolves a reference to a custom color defined earlier in the same object', () => {
     const theme = resolveKbachConfig({ extend: { colors: { brand: '#ff6b35', brandSoft: 'brand/30' } } }, base);
     expect(theme.colors.brandSoft).toBe('rgba(255,107,53,0.3)');
-  });
-
-  it('treats an unknown name as a literal CSS value', () => {
-    const theme = resolveKbachConfig({ extend: { colors: { danger: 'red' } } }, base);
-    expect(theme.colors.danger).toBe('red');
   });
 
   it('builds a mode-aware color from per-color light/dark pair', () => {

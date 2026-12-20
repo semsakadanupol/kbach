@@ -28,9 +28,7 @@ describe('buildColorVarMap + applyVarMap', () => {
   });
 
   it('REGRESSION: leaves a hex-arbitrary-value selector untouched even when it matches a real theme color', () => {
-    // old-kbach bug: a naive string replace corrupted the escaped selector
-    // "\#6366f1" (from an arbitrary-value class) because it matched the same
-    // literal substring the declaration-value substitution was targeting.
+    // A plain replace would break the escaped selector `\#6366f1`.
     const css = '.bg-\\[\\#6366f1\\] { background-color: #6366f1 }';
     const map = buildColorVarMap(theme(), css);
     const { text } = applyVarMap(css, map);
@@ -40,11 +38,7 @@ describe('buildColorVarMap + applyVarMap', () => {
   });
 
   it('REGRESSION: leaves a bare-keyword-value selector untouched even when the keyword equals a real theme color value', () => {
-    // A theme color whose value is a bare CSS keyword (not a hex code) needs
-    // no escaping in a selector, so it has no backslash directly before it
-    // either — the hex-value regression fix above doesn't catch this case.
-    // Confirmed by hand: this exact collision (background.rs's Phase 21
-    // bg-clip-text + text-[transparent] demo) silently broke the selector.
+    // A keyword color (`transparent`) appears in a selector with no backslash before it.
     const themeWithTransparent: ThemeConfig = { ...theme(), colors: { ...theme().colors, transparent: 'transparent' } };
     const css = '.text-\\[transparent\\] { color: transparent }';
     const map = buildColorVarMap(themeWithTransparent, css);

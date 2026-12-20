@@ -16,16 +16,8 @@ export interface ThemeState {
 }
 
 /**
- * The one hook for reading and writing Kbach's dark-mode state. Reads
- * `darkModeStore.ts`'s global store directly via `useSyncExternalStore` —
- * that module-level store, not React Context, is the actual source of
- * truth (every provider used to just mirror it into a Context value), so
- * this works from ANY component, with or without a `<ThemeProvider>`
- * mounted anywhere in the tree. `<ThemeProvider>` still exists, but purely
- * as an optional convenience for seeding an app's initial `defaultMode` —
- * see its own doc comment. No server-snapshot argument (unlike
- * @kbach/react's web version) — React Native has no SSR concept at all,
- * so there's no third argument for `useSyncExternalStore` to need.
+ * The hook for reading and changing dark mode. It reads the global store in darkModeStore.ts, so it
+ * works in any component, with or without `<ThemeProvider>`.
  */
 export function useTheme(): ThemeState {
   const isDark = useSyncExternalStore(subscribeGlobalDarkMode, getGlobalDarkMode);

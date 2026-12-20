@@ -6,11 +6,8 @@ export type { StyleObject } from './nativeBridge';
 export { resolveKbachConfig, applyKbachConfig } from './config';
 export type { KbachConfig } from './config';
 
-// Dark mode: `useTheme()` is the one hook — works anywhere, with or
-// without a `<ThemeProvider>` mounted, since it reads darkModeStore.ts's
-// global store directly. The raw store functions below remain exported
-// for non-React usage (event handlers, plain scripts) — anything that
-// isn't a React component and can't call a hook.
+// Dark mode: `useTheme()` works with or without `<ThemeProvider>`. The store functions are for code
+// outside React components.
 export { useTheme } from './useTheme';
 export type { ThemeState } from './useTheme';
 export { ThemeProvider } from './ThemeProvider';
@@ -27,21 +24,15 @@ export type { ThemeMode } from './darkModeStore';
 export { useColors } from './useColors';
 export type { ColorsAPI, ColorScale } from './useColors';
 
-// Dynamic tokens: the native counterpart to a real CSS custom property —
-// `var(--name)` used directly in a `className` already works on Expo Web
-// via real CSS with zero help from this file; these exist so the SAME
-// className works on native too, and so JS can both write a token
-// (`setDynamicToken`) and read one back reactively (`useDynamicToken`).
+// Dynamic tokens: `var(--name)` in a `className` that works on native too, set with
+// `setDynamicToken` and read with `useDynamicToken`.
 export { setDynamicToken, getDynamicToken, deleteDynamicToken, subscribeDynamicTokens } from './dynamicTokens';
 export { useDynamicToken } from './useDynamicToken';
 
 export { clsx } from './clsx';
 export type { ClassValue, ClassDictionary, ClassArray } from './clsx';
 
-// Optional convenience components for a real semantic DOM tag on Expo
-// Web (a real <button>/<h1>-<h6>/<p> instead of react-native-web's own
-// <div>/<span> default) — see semanticElements.tsx's own doc comment for
-// what these actually are (a pre-set accessibilityRole/role, nothing
-// Kbach-specific) and why there's no Div/Input here.
+// Optional components that render a real <button>, <h1>-<h6> or <p> on Expo Web. See
+// semanticElements.tsx.
 export { Button, Paragraph, H1, H2, H3, H4, H5, H6 } from './semanticElements';
 export type { ButtonProps, ParagraphProps, HeadingProps } from './semanticElements';

@@ -1,8 +1,6 @@
 /**
- * Port of `resolvers/border.rs`'s `resolve` — used wholesale on native
- * (border/rounded resolve to real RN style props; ring/outline resolve to
- * CSS-only properties RN doesn't have, which is harmless — RN just logs an
- * unknown-style-property warning, same precedent the Rust engine documents).
+ * A copy of `resolvers/border.rs`'s `resolve`. Ring and outline give CSS properties React Native
+ * doesn't know; it ignores them with a warning, as with the Rust engine.
  */
 import { colorValue, isLength } from './color';
 import { decl, negate, resolveLength, type Declaration } from '../shared';
@@ -27,10 +25,8 @@ function radiusSize(key: string): string | null {
 }
 
 /**
- * A numeric border width: `border-2` / `border-t-4` / `border-x-8` mean
- * exactly N px, NOT a spacing-scale step. Mirrors resolvers/border.rs's
- * `border_width_px` — both engines used to run these through the spacing
- * scale (n * 4px), so `border-2` came out 8px.
+ * A number border width (`border-2`, `border-t-4`, `border-x-8`) is that many px, not a spacing
+ * step.
  */
 function borderWidthPx(parsed: ParsedClass): string | null {
   if (parsed.negative || parsed.isArbitrary || parsed.value === null) return null;
@@ -71,12 +67,8 @@ function borderValue(theme: ThemeConfig, parsed: ParsedClass): Declaration[] | n
     if (value === 'separate') return [decl('border-collapse', 'separate')];
   }
   if (parsed.isArbitrary) {
-    // Regression guard: every arbitrary border value used to be treated as
-    // border-width unconditionally — "border-[#050505]" (or the same thing
-    // via a mode-aware theme color substituted in by
-    // substituteModeAwareColorToken, e.g. "border-background") silently
-    // produced border-width: #050505, which RN then rejected as an invalid
-    // native value. Mirrors resolvers/color.rs's identical fix.
+    // An arbitrary border value is a width only when it looks like a length; otherwise it's a
+    // color.
     if (isLength(parsed, value)) return [decl('border-width', value)];
     const color = colorValue(theme, parsed);
     return color === null ? null : [decl('border-color', color)];
@@ -98,7 +90,7 @@ function borderSideValue(theme: ThemeConfig, parsed: ParsedClass, sideProperty: 
   const value = parsed.value;
   if (value === null) return null;
   if (parsed.isArbitrary) {
-    // Same regression guard as `borderValue` above.
+    // A length is a width; anything else is a color.
     if (isLength(parsed, value)) return [decl(`${sideProperty}-width`, value)];
     const color = colorValue(theme, parsed);
     return color === null ? null : [decl(`${sideProperty}-color`, color)];
@@ -119,7 +111,7 @@ function borderAxisValue(theme: ThemeConfig, parsed: ParsedClass, sideA: string,
   const value = parsed.value;
   if (value === null) return null;
   if (parsed.isArbitrary) {
-    // Same regression guard as `borderValue` above.
+    // A length is a width; anything else is a color.
     if (isLength(parsed, value)) return [decl(`${sideA}-width`, value), decl(`${sideB}-width`, value)];
     const color = colorValue(theme, parsed);
     return color === null ? null : [decl(`${sideA}-color`, color), decl(`${sideB}-color`, color)];
@@ -177,7 +169,7 @@ function outlineValue(theme: ThemeConfig, parsed: ParsedClass): Declaration[] | 
   const value = parsed.value;
   if (value === null) return null;
   if (parsed.isArbitrary) {
-    // Same regression guard as `borderValue` above.
+    // A length is a width; anything else is a color.
     if (isLength(parsed, value)) return [decl('outline-width', value)];
     const color = colorValue(theme, parsed);
     return color === null ? null : [decl('outline-color', color)];
@@ -234,10 +226,8 @@ export function resolve(parsed: ParsedClass, theme: ThemeConfig): Declaration[] 
     case 'ring':
     case 'ring-offset':
       return null;
-    // Outlines: the same final native style the Rust engine produces once
-    // its var()-based web declarations are filtered out (resolve_style.rs):
-    // bare `outline` is a 1px width, `outline-none` is outline-style: none,
-    // `outline-hidden` keeps only its offset (RN has no `outline` shorthand).
+    // Outlines, as the Rust engine gives them once `var()` declarations are removed: bare `outline`
+    // is 1px wide, `outline-none` is outline-style: none, `outline-hidden` keeps only its offset.
     case 'outline':
       if (parsed.value === null) return [decl('outline-width', '1px')];
       if (parsed.value === 'none') return [decl('outline-style', 'none')];

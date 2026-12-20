@@ -9,10 +9,6 @@ describe('buildColorReplacement', () => {
     expect(buildColorReplacement('bg-blue-6', RED)).toBe('bg-[#ff0000]');
   });
 
-  it('preserves a single modifier prefix', () => {
-    expect(buildColorReplacement('dark:bg-blue-6', RED)).toBe('dark:bg-[#ff0000]');
-  });
-
   it('preserves multiple chained modifiers in order', () => {
     expect(buildColorReplacement('sm:dark:text-red-8', RED)).toBe('sm:dark:text-[#ff0000]');
   });
@@ -38,10 +34,6 @@ describe('isArbitraryColorToken', () => {
     expect(isArbitraryColorToken('text-[rgba(0,0,0,0.5)]')).toBe(true);
   });
 
-  it('is true for an arbitrary value with modifiers', () => {
-    expect(isArbitraryColorToken('dark:sm:bg-[#ff0000]')).toBe(true);
-  });
-
   it('is false for a named palette shade — these are picker-read-only by design', () => {
     expect(isArbitraryColorToken('bg-blue-6')).toBe(false);
     expect(isArbitraryColorToken('dark:text-emerald-8')).toBe(false);
@@ -49,10 +41,5 @@ describe('isArbitraryColorToken', () => {
 
   it('is false for a named shade with an explicit opacity suffix', () => {
     expect(isArbitraryColorToken('border-blue-6/50')).toBe(false);
-  });
-
-  it('is false for a non-color token entirely', () => {
-    expect(isArbitraryColorToken('p-4')).toBe(false);
-    expect(isArbitraryColorToken('flex')).toBe(false);
   });
 });

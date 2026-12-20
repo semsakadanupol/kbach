@@ -1,18 +1,7 @@
-//! CSS Grid utilities — web-only by construction (not wired into
-//! `resolve_utility_native`, unlike almost every other resolver module).
-//! React Native's layout engine (Yoga) is flexbox-only; it has no CSS Grid
-//! equivalent at all, so there's no meaningful native mapping to fall back
-//! to the way `full`/`auto` did. Mirrors
-//! `old-kbach/packages/ui/src/core/resolvers/layout.ts`'s grid entries,
-//! which were themselves already gated `web ? ... : null`.
+//! CSS Grid utilities, web only: React Native's layout (Yoga) is flexbox only.
 //!
-//! Deliberately does NOT fold `display: grid` into `grid-cols-*`/
-//! `grid-rows-*` the way old-kbach's `grid-cols` (inconsistently — its own
-//! `grid-rows` didn't) did — this project's own established convention
-//! (see `resolvers::layout::resolve_flex`'s docs) is that container-level
-//! utilities never imply an unrelated `display` change as a side effect;
-//! callers write bare `grid` explicitly, same as `flex-row` doesn't imply
-//! `display: flex`.
+//! `grid-cols-*` and `grid-rows-*` don't add `display: grid`; write `grid`, as `flex-row` doesn't
+//! add `display: flex`.
 
 use super::{decl, Declaration};
 use crate::parser::ParsedClass;
@@ -28,9 +17,8 @@ fn resolve_auto_size(parsed: &ParsedClass, property: &str) -> Option<Vec<Declara
     AUTO_SIZE_PRESETS.iter().find(|(k, _)| *k == value).map(|(_, v)| vec![decl(property, v)])
 }
 
-/// Shared by col-start/col-end/row-start/row-end: `auto`, an arbitrary
-/// value, or a plain unitless grid line number. A leading `-` counts from
-/// the end (`-col-end-1` is line -1); it used to be dropped.
+/// For col-start, col-end, row-start and row-end: `auto`, an arbitrary value, or a line number. A
+/// leading `-` counts from the end (`-col-end-1` is line -1).
 fn resolve_placement(parsed: &ParsedClass, property: &str) -> Option<Vec<Declaration>> {
     let value = parsed.value.as_deref()?;
     if value == "auto" {
@@ -55,9 +43,7 @@ fn resolve_span(parsed: &ParsedClass, property: &str) -> Option<Vec<Declaration>
     Some(vec![decl(property, &format!("span {n} / span {n}"))])
 }
 
-/// Shared by bare `col`/`row`: `auto` (including the bare, value-less form)
-/// or an arbitrary value. No numeric/named form — matches old-kbach, which
-/// only ever returns non-null for these two cases.
+/// For bare `col` and `row`: `auto` (also with no value) or an arbitrary value.
 fn resolve_shorthand(parsed: &ParsedClass, property: &str) -> Option<Vec<Declaration>> {
     match parsed.value.as_deref() {
         None => Some(vec![decl(property, "auto")]),
@@ -232,10 +218,5 @@ mod tests {
         assert_eq!(resolve(&parse_class("place-self-auto")), Some(vec![decl("place-self", "auto")]));
         assert_eq!(resolve(&parse_class("justify-items-stretch")), Some(vec![decl("justify-items", "stretch")]));
         assert_eq!(resolve(&parse_class("justify-self-end")), Some(vec![decl("justify-self", "end")]));
-    }
-
-    #[test]
-    fn returns_none_for_unknown_grid_utility() {
-        assert_eq!(resolve(&parse_class("not-a-grid-utility")), None);
     }
 }

@@ -1,19 +1,9 @@
-//! `scroll-auto`/`scroll-smooth` (`scroll-behavior`), `scroll-m*`/`scroll-p*`
-//! (`scroll-margin-*`/`scroll-padding-*`, reusing the shared spacing-scale
-//! `resolve_length` helper), and the `snap-*` family (`scroll-snap-type`/
-//! `-align`/`-stop`). A large enough, cohesive-enough domain to earn its
-//! own file rather than folding into `interactivity.rs` — this crate's
-//! established "no monolith" convention (see `resolvers/mod.rs`'s own doc
-//! comment).
+//! `scroll-auto`/`scroll-smooth` (`scroll-behavior`), `scroll-m*`/`scroll-p*` (scroll-margin and
+//! scroll-padding, using `resolve_length`), and `snap-*` (`scroll-snap-type`, `-align`, `-stop`).
 //!
-//! `snap-x`/`snap-y`/`snap-both` compose with `snap-mandatory`/
-//! `snap-proximity` via the same safe `var(--kb-x, fallback)` pattern
-//! `border.rs`'s ring system uses — never the riskier "rebuild a shared
-//! variable from scratch" pattern `background.rs`'s gradient stops need
-//! (see that module's own doc comment for why that one needed a dedicated
-//! cascade-order fix in `css.rs`). Each `snap-*` utility only ever sets its
-//! own independent variable, so there's no cross-rule ordering dependency
-//! here at all.
+//! `snap-x`/`snap-y`/`snap-both` combine with `snap-mandatory`/`snap-proximity` through
+//! `var(--kb-x, fallback)`, like rings: each utility sets only its own variable, so rule order
+//! doesn't matter.
 
 use super::{decl, resolve_length, resolve_negatable_length, Declaration};
 use crate::parser::ParsedClass;

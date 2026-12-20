@@ -4,17 +4,8 @@ import * as React from 'react';
 import TestRenderer from 'react-test-renderer';
 
 /**
- * 'react-native' is MOCKED here, not imported for real — necessary, not
- * just a style choice. Its own real entry file uses Flow's `import typeof
- * * as X from './index.js.flow'` syntax, which isn't valid JS/TS at all;
- * Vite's SSR transform only ever needs to actually parse that file when a
- * named import from 'react-native' is REFERENCED as a value somewhere
- * (confirmed by direct bisection — merely importing-and-not-using one is
- * fine), which `semanticElements.tsx` necessarily does (`Pressable`/`Text`
- * are both JSX tags there). Every other test in this package that touches
- * 'react-native' at all (see ThemeProvider.test.tsx's own `mockAppearance`)
- * already avoids this the same way — this is that same established
- * pattern, not a new one.
+ * 'react-native' is mocked: its real entry uses Flow syntax that Vite can't parse once a value from
+ * it is used, and semanticElements.tsx uses Pressable and Text.
  */
 function mockReactNative(): void {
   vi.doMock('react-native', () => ({
@@ -80,9 +71,7 @@ describe('semantic elements', () => {
   });
 
   it("a heading's own props win over the pre-set defaults", async () => {
-    // Matches every other wrapper here: the pre-set role/level is a
-    // DEFAULT, not a lock — `{...extra} {...props}` always spreads the
-    // caller's own props last.
+    // The preset role is a default; the caller's props come last and win.
     const { Text } = await import('react-native');
     const { H2 } = await import('./semanticElements');
     const renderer = render(React.createElement(H2, { accessibilityRole: 'none' }, 'Title'));

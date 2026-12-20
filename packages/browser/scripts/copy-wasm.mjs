@@ -1,13 +1,8 @@
 #!/usr/bin/env node
-// Copies @kbach/core-engine's web-target .wasm next to the bundle
-// (dist/kbach.js), where src/index.ts fetches it from by default. Part of
-// the "build" script, after tsup.
+// Copies the engine's .wasm next to dist/kbach.js, where src/index.ts looks for it.
 //
-// Resolves @kbach/core-engine FROM @kbach/react's wasmLoader.ts, not from
-// this package. That file is where the bundled `import ... from
-// '@kbach/core-engine'` lives, so esbuild bundles the glue resolved from
-// there. Resolving the .wasm the same way guarantees the glue and the binary
-// always come from the same copy, and a mismatched pair fails at load time.
+// It finds @kbach/core-engine the way @kbach/react's wasmLoader.ts does, since that's where the
+// bundled glue comes from: the glue and the .wasm must be the same copy.
 import { copyFileSync, existsSync, mkdirSync } from 'fs';
 import { createRequire } from 'module';
 import { dirname, join } from 'path';

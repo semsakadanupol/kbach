@@ -48,9 +48,7 @@ describe('kbachPostcss() plugin', () => {
   });
 
   it('registers kbach.config.js as a dependency, and reads its latest contents each run', async () => {
-    // So saving the config rebuilds the CSS in Next.js (webpack/Turbopack
-    // honor a postcss "dependency" message) with the NEW theme: the config
-    // used to be served from Node's require cache after the first load.
+    // Next.js rebuilds the CSS when the config is saved, and the new theme must be read.
     dir = mkdtempSync(join(tmpdir(), 'kbach-postcss-test-'));
     mkdirSync(join(dir, 'src'));
     writeFileSync(join(dir, 'src', 'App.tsx'), '<div className="bg-brand" />', 'utf-8');
@@ -70,10 +68,7 @@ describe('kbachPostcss() plugin', () => {
     expect(second.css).not.toContain('255,107,53');
   });
 
-  // Regression: in a Next.js app every stylesheet (other global CSS files, CSS
-  // modules) runs through the plugin. Each one without markers used to scan
-  // the whole project, register watcher dependencies on every source folder,
-  // and print a "no marker pair" warning.
+  // In Next.js every stylesheet runs through the plugin; one without markers must cost nothing.
   it('leaves a file with no markers untouched, without scanning, watching or warning', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kbach-postcss-test-'));
     mkdirSync(join(dir, 'src'));
@@ -131,11 +126,9 @@ describe('kbachPostcss() plugin', () => {
   });
 });
 
-// Regression (2026-11-29, a Next.js app): a kbach.config.js written with `export default` in a
-// project whose package.json has no "type": Node 22+ require()s it as an ES module, into the ESM
-// cache, which clearing require.cache never reaches, so every later PostCSS run (a dev server's
-// rebuild after the config was saved) read the FIRST version. Real Node, the built plugin, two
-// runs in one process the way `next dev` does it.
+// An `export default` config without "type": "module" is require()d into Node's ESM cache, which
+// clearing require.cache doesn't reach. A second run in the same process (as `next dev`) must read
+// the edited file. Real Node and the built plugin.
 describe('kbachPostcss() reads an edited kbach.config.js fresh', () => {
   it('an `export default` config in a project without "type": "module" (real Node, built plugin)', () => {
     const built = join(__dirname, '..', '..', 'dist', 'postcss-plugin.mjs');

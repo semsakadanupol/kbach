@@ -1,16 +1,6 @@
-// Ported from old-kbach/src/vite-plugin.ts's prettifyCSS.
-//
-// Every rule this plugin ever produces comes out of css.rs as one compact
-// line ('.flex { display: flex }') — fine for insertRule()-style injection,
-// unreadable as a hand-inspectable file. Reformats into standard
-// one-declaration-per-line CSS as a pure post-processing pass.
-//
-// A hand-rolled character scan rather than a real CSS parser is safe here
-// for the same reason it was in old-kbach: parser.rs's arbitrary-value
-// safety filter (see packages/core-engine/src/parser.rs) already rejects
-// any arbitrary value containing "{", "}", or ";" before it can ever reach
-// a resolver, so every such character in this function's input is
-// guaranteed to be a real block/declaration boundary, never part of a value.
+// Turns the engine's one-line rules into one declaration per line, for a readable kbach.css. A
+// character scan is enough: an arbitrary value can't hold `{`, `}` or `;`, so every one is
+// structure.
 export function prettifyCSS(css: string): string {
   const out: string[] = [];
   let depth = 0;

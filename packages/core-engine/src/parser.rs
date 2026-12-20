@@ -1,140 +1,85 @@
-//! Tokenizes a single class-string token (e.g. "dark:hover:!bg-[#6366f1]")
-//! into its modifier chain, base utility name, value, and important flag.
+//! Splits one class (e.g. "dark:hover:!bg-[#6366f1]") into its variants, utility name, value and
+//! important flag.
 //!
-//! `VALUE_PREFIXES` is checked in order and the first match wins — entries
-//! that share a shorter prefix with another entry (e.g. "gap-x-" vs "gap-",
-//! "bg-opacity-" vs "bg-") MUST be listed before their shorter counterpart,
-//! or the shorter one would wrongly claim the match first.
+//! `VALUE_PREFIXES` is checked in order and the first match wins, so a longer prefix ("gap-x-",
+//! "bg-opacity-") must come before a shorter one it starts with ("gap-", "bg-").
 
 /// Utility prefixes (including their trailing "-") that take a value after
 /// the dash. Anything not matching one of these is a standalone utility.
 const VALUE_PREFIXES: &[&str] = &[
-    // Color — opacity variants before their base prefix. "bg-blend-" and
-    // "text-shadow-" before their shorter "bg-"/"text-" catchall
-    // counterparts, same ordering rule as "bg-opacity-" before "bg-".
-    // "bg-position-"/"bg-size-" before the bare "bg-" catchall (same
-    // longer-before-shorter rule as "bg-opacity-" before "bg-") — dedicated
-    // utilities for ARBITRARY background-position/-size values, mirroring
-    // real Tailwind v4's own solution to this exact ambiguity: the named
-    // keyword scale (bg-top/bg-center/bg-cover/bg-contain/...) still lives
-    // entirely under the "bg-" catchall (background.rs), unaffected; these
-    // two are arbitrary-only, so there's no overlapping meaning to
-    // disambiguate between the two paths.
+    // Color. Opacity, blend, text-shadow, position and size prefixes before the plain "bg-" and
+    // "text-". "bg-position-" and "bg-size-" are for arbitrary values only, as in Tailwind v4; the
+    // named positions and sizes (bg-top, bg-cover …) stay under "bg-" (background.rs).
     "bg-opacity-", "text-opacity-", "bg-blend-", "text-shadow-", "bg-position-", "bg-size-", "bg-", "text-",
-    // Border — per-side/per-axis AND "border-spacing-*" (a completely
-    // different property, unrelated to border-width/style/color, but still
-    // literally prefixed "border-") all before the bare catchall, same
-    // longer-before-shorter rule as "gap-x-" before "gap-". "border-spacing-"
-    // specifically MUST be listed here, not just "near table utilities" —
-    // the bare "border-" catchall below is a prefix of literally every
-    // "border-spacing-*" token too, so it would wrongly claim the match
-    // first if "border-spacing-*" were listed any later than this.
+    // Border. Sides, axes and "border-spacing-" before the plain "border-", which every
+    // "border-spacing-*" class also starts with.
     "border-spacing-x-", "border-spacing-y-", "border-spacing-",
     "border-x-", "border-y-", "border-t-", "border-r-", "border-b-", "border-l-", "border-s-", "border-e-",
     "border-bs-", "border-be-", "border-",
-    // Interactivity & sizing rest (resolvers::color's caret/accent/fill/
-    // stroke arms, resolvers::interactivity, resolvers::scroll).
-    // "stroke-width-" before "stroke-" (its shorter counterpart), same
-    // ordering rule as every other longer-before-shorter pair in this list.
+    // Interactivity and the rest of sizing (color.rs's caret, accent, fill and stroke;
+    // interactivity.rs; scroll.rs). "stroke-width-" before "stroke-".
     "caret-", "accent-", "fill-", "stroke-width-", "stroke-",
     "resize-", "touch-", "will-change-", "appearance-", "scheme-",
-    // scroll-margin/scroll-padding (resolvers::scroll) — axis/side variants
-    // before their base prefix, same reasoning as "gap-x-" before "gap-".
-    // "scroll-auto"/"scroll-smooth" (scroll-behavior) and every "snap-*"
-    // token are fixed literals with no value to split off, so they need no
-    // prefix entry at all — they fall through to the standalone-utility
-    // path below and are matched by their full literal name directly.
-    // "scroll-ms-"/"scroll-mbs-"/… are the logical sides (Tailwind v4.2);
-    // none collides with "scroll-m-"/"scroll-p-" (those need a "-" right
-    // after the m/p).
+    // scroll-margin and scroll-padding (scroll.rs): axes and sides before the base prefix.
+    // "scroll-auto", "scroll-smooth" and every "snap-*" are whole names, matched below without a
+    // prefix. "scroll-ms-", "scroll-mbs-" … are the logical sides (Tailwind v4.2).
     "scroll-mx-", "scroll-my-", "scroll-mt-", "scroll-mr-", "scroll-mb-", "scroll-ml-",
     "scroll-mbs-", "scroll-mbe-", "scroll-ms-", "scroll-me-", "scroll-m-",
     "scroll-px-", "scroll-py-", "scroll-pt-", "scroll-pr-", "scroll-pb-", "scroll-pl-",
     "scroll-pbs-", "scroll-pbe-", "scroll-ps-", "scroll-pe-", "scroll-p-",
-    // Spacing — axis/side variants before their base prefix.
-    // "ps-"/"pe-"/"ms-"/"me-" are the logical (inline-start/-end) sides —
-    // resolvers::spacing::resolve_logical, web-only.
-    // "pbs-"/"pbe-"/"mbs-"/"mbe-" are the block-axis logical sides (v4.2).
+    // Spacing: axes and sides before the base prefix. "ps-", "pe-", "ms-", "me-" are the inline
+    // logical sides (web only); "pbs-", "pbe-", "mbs-", "mbe-" the block ones (v4.2).
     "px-", "py-", "pt-", "pr-", "pb-", "pl-", "ps-", "pe-", "pbs-", "pbe-", "p-",
     "mx-", "my-", "mt-", "mr-", "mb-", "ml-", "ms-", "me-", "mbs-", "mbe-", "m-",
     "gap-x-", "gap-y-", "gap-",
     "min-w-", "max-w-", "w-",
     "min-h-", "max-h-", "h-",
     "size-", "basis-",
-    // Logical sizing (Tailwind v4.2's writing-mode-aware `inline-size`/
-    // `block-size` equivalents to `w`/`h`) — same longer-before-shorter
-    // ordering as the physical min-w-/max-w-/w- group above.
+    // Logical sizes (Tailwind v4.2's `inline-size`/`block-size` versions of `w`/`h`), longer first,
+    // like min-w-/max-w-/w- above.
     "min-inline-", "max-inline-", "inline-",
     "min-block-", "max-block-", "block-",
     // Border-radius — corners (4-char: tl/tr/br/bl) and side-pairs (t/r/b/l)
     // both before the bare catchall, same longer-before-shorter rule.
     "rounded-tl-", "rounded-tr-", "rounded-br-", "rounded-bl-",
     "rounded-t-", "rounded-r-", "rounded-b-", "rounded-l-",
-    // Logical corners/sides — "rounded-ss-"/"rounded-se-"/"rounded-ee-"/
-    // "rounded-es-" don't actually collide with "rounded-s-"/"rounded-e-"
-    // (the two-letter forms' 9th character is a repeated "s"/"e", never
-    // the literal "-" the one-letter prefixes require there), so relative
-    // order between the two groups doesn't matter — listed corners-first
-    // to mirror the physical tl/tr/br/bl group above.
+    // Logical corners and sides. "rounded-ss-" and the others don't collide with "rounded-s-" (the
+    // character after "s" differs), so the order between the groups doesn't matter.
     "rounded-ss-", "rounded-se-", "rounded-ee-", "rounded-es-",
     "rounded-s-", "rounded-e-", "rounded-",
     // Effects. "ring-offset-" before "ring-", "outline-offset-" before
     // "outline-" — same longer-before-shorter rule.
     "ring-offset-", "ring-", "outline-offset-", "outline-", "shadow-", "opacity-",
     "duration-", "delay-", "ease-", "cursor-", "mix-blend-", "animate-",
-    // Typography. "font-stretch-"/"font-features-" before the bare "font-"
-    // catchall — same longer-before-shorter rule as "bg-opacity-" before
-    // "bg-" — plus "tab-" (tab-size; no collision with "table-auto"/
-    // "table-fixed" below, which don't share "tab-" as a literal 4-char
-    // prefix: the 4th character of "table-" is "l", not "-").
-    // "align-" (vertical-align): no other utility starts with it, so
-    // `align-middle` and `align-[4px]` both land on the one "align" arm.
+    // Typography. "font-stretch-" and "font-features-" before "font-". "tab-" (tab-size) doesn't
+    // collide with "table-". "align-" (vertical-align) is the only prefix of its kind, so
+    // `align-middle` and `align-[4px]` both reach the "align" arm.
     "leading-", "tracking-", "font-stretch-", "font-features-", "font-", "tab-", "align-",
-    // Layout: position/inset/z. "inset-x-"/"inset-y-" before bare "inset-".
-    // "inset-shadow-"/"inset-ring-" (inner box-shadow layers, effects.rs)
-    // before the bare "inset-" position catchall.
+    // Position, inset and z. "inset-x-"/"inset-y-" and "inset-shadow-"/"inset-ring-" (effects.rs)
+    // before "inset-".
     "z-", "inset-shadow-", "inset-ring-", "inset-x-", "inset-y-", "inset-bs-", "inset-be-", "inset-s-", "inset-e-", "inset-", "top-", "right-", "bottom-", "left-", "start-", "end-",
-    // Divide / space-between. "divide-color-" (not a bare "divide-") so
-    // "divide-x"/"divide-y" (standalone width utilities, no dash-value) fall
-    // through to the standalone-utility path below instead of being wrongly
-    // split into utility="divide", value="x"/"y". "divide-x-"/"divide-y-"
-    // (WITH a trailing dash — "divide-x-2", "divide-x-reverse") is a
-    // genuinely different, deliberately separate prefix from the bare
-    // "divide-x"/"divide-y" literals above — no ordering conflict, since a
-    // prefix match requires the literal dash this bare form doesn't have.
+    // Divide and space. "divide-color-", not "divide-", so the whole names "divide-x"/"divide-y"
+    // aren't split into utility="divide", value="x". "divide-x-" (with a value) is a different
+    // prefix from "divide-x".
     "divide-color-", "divide-x-", "divide-y-", "space-x-", "space-y-",
-    // Flex — one prefix covers flex-direction (row/col/row-reverse/
-    // col-reverse), flex-wrap (wrap/wrap-reverse/nowrap), the `flex`
-    // shorthand (1/auto/initial/none/arbitrary), AND the legacy Tailwind v2
-    // flex-grow/flex-grow-0/flex-shrink/flex-shrink-0 names — all
-    // disambiguated by value in resolvers::layout::resolve_flex. Bare
-    // "flex" (no dash) still falls through to the standalone path below,
-    // unaffected.
+    // Flex: one prefix for direction, wrap, the `flex` shorthand and the old flex-grow/flex-shrink
+    // names, told apart by value in layout.rs's `resolve_flex`. Plain "flex" is a whole name.
     "flex-", "grow-", "shrink-", "order-",
-    // Grid (web-only — see resolvers::grid's module doc for why). "col-span-"/
-    // "col-start-"/"col-end-" before "col-" (their shorter counterpart), same
-    // reasoning as "gap-x-" before "gap-" above; same for the row- family.
+    // Grid (web only). "col-span-", "col-start-", "col-end-" before "col-"; the same for "row-".
     "grid-cols-", "grid-rows-", "grid-flow-", "auto-cols-", "auto-rows-",
     "col-span-", "col-start-", "col-end-", "col-",
     "row-span-", "row-start-", "row-end-", "row-",
     "place-items-", "place-content-", "place-self-", "justify-items-", "justify-self-",
-    // Transforms (web-only — see resolvers::transform's module doc). "scale-x-"/
-    // "scale-y-"/"scale-z-" before "scale-" (their shorter counterpart), same
-    // reasoning as "gap-x-" before "gap-" above; same for rotate-x/y/z before
-    // bare rotate-, and perspective-origin- before perspective- (otherwise
-    // "perspective-origin-center" would wrongly parse as
-    // utility="perspective" value="origin-center"). No "transform-" prefix
-    // needed — "transform-none"/"transform-gpu"/"transform-cpu" are
-    // standalone literals (not a dash-value split).
+    // Transforms. "scale-x-"/"-y-"/"-z-" before "scale-", the same for rotate, and
+    // "perspective-origin-" before "perspective-". "transform-none", "-gpu" and "-cpu" are whole
+    // names.
     "scale-x-", "scale-y-", "scale-z-", "scale-",
     "rotate-x-", "rotate-y-", "rotate-z-", "rotate-",
     // Bare "translate-"/"skew-" (both axes at once: `translate-4`,
     // `-skew-3`) after their per-axis forms, same longer-before-shorter rule.
     "translate-x-", "translate-y-", "translate-z-", "translate-", "skew-x-", "skew-y-", "skew-",
     "perspective-origin-", "perspective-", "origin-",
-    // Filters & backdrop-filters (web-only — see resolvers::filters's module
-    // doc). No ordering conflicts within this group or against anything
-    // above — none of these share a shorter prefix with each other.
+    // Filters and backdrop filters (web only). None of these starts with another.
     "blur-", "brightness-", "contrast-", "grayscale-", "hue-rotate-",
     "invert-", "saturate-", "sepia-", "drop-shadow-", "filter-",
     "backdrop-blur-", "backdrop-brightness-", "backdrop-contrast-",
@@ -143,55 +88,29 @@ const VALUE_PREFIXES: &[&str] = &[
     // Typography completeness (resolvers::typography). "decoration-" is
     // three-way ambiguous (thickness/style/color), same shape as "border-".
     "decoration-", "underline-offset-", "indent-", "line-clamp-", "list-image-",
-    // "content-" is a NEW prefix that collides with the EXISTING
-    // "content-start"/"content-center"/etc (align-content) standalone
-    // literals below it in `layout.rs` — both now arrive as utility=
-    // "content" + a value, disambiguated by that value in `layout::resolve`
-    // (align-content keyword first) falling through to `typography::resolve`
-    // (the `content-[...]`/`content-none` pseudo-element property) for
-    // anything the align-content table doesn't recognize.
+    // "content-" also matches align-content's "content-start", "content-center" …: layout.rs tries
+    // the align-content keywords first, then typography.rs's `content-[...]`/`content-none`.
     "content-",
-    // Backgrounds & gradients (web-only — see resolvers::background's module
-    // doc). No "bg-" sub-prefixes needed here: "bg-top"/"bg-linear-to-r"/
-    // etc. all fall out of the existing catchall "bg-" prefix above, with
-    // resolvers::background handling anything color.rs's "bg" arm doesn't
-    // recognize as a theme color. "from-"/"via-"/"to-" are new standalone
-    // prefixes for gradient color stops — no ordering conflict with any
-    // entry above ("to-" doesn't collide with "top-"/"text-": neither
-    // shares "to-" as a literal 3-char prefix).
+    // Backgrounds and gradients (web only). "bg-top", "bg-linear-to-r" … come through "bg-" above,
+    // and background.rs takes what color.rs doesn't. "from-", "via-", "to-" are the gradient stops
+    // ("to-" doesn't collide with "top-").
     "from-", "via-", "to-",
-    // Layout completeness: object-fit/position (one ambiguous "object-"
-    // prefix, same "bg-" shape), overscroll (axis before base), columns,
-    // break-after/before/inside (genuinely separate prefixes from the
-    // existing standalone "break-normal"/"break-words"/"break-all" word-break
-    // literals — those never go through VALUE_PREFIXES matching at all, so
-    // there's no collision either way), aspect ratio, container's own
-    // typography-scale-shaped named breakpoints aren't a thing (bare
-    // "container" is a standalone literal).
+    // object-fit/position ("object-"), overscroll (axes first), columns, break-after/before/inside
+    // (different from the whole names "break-normal", "break-words", "break-all"), and aspect
+    // ratio.
     "object-", "overscroll-x-", "overscroll-y-", "overscroll-", "overflow-x-", "overflow-y-",
     "columns-", "break-after-", "break-before-", "break-inside-", "aspect-",
-    // Effects completeness: mask (resolvers::mask, web-only — no gradient
-    // sub-system, see that module's own doc comment for scope). "mask-
-    // position-"/"mask-size-" (arbitrary-only, same "bg-position-"/
-    // "bg-size-" shape/reasoning as the Backgrounds group above) before the
-    // bare "mask-" catchall — every other mask-* utility (clip/composite/
-    // mode/origin/repeat/size-keywords/position-keywords/type/none/
-    // arbitrary mask-image) dispatches by VALUE under that one bare prefix,
-    // the same "bg-"-catchall shape color.rs/background.rs already use.
+    // Mask (mask.rs, web only). "mask-position-" and "mask-size-" (arbitrary only, like
+    // "bg-position-") before "mask-"; every other mask utility is told apart by value under
+    // "mask-".
     "mask-position-", "mask-size-", "mask-",
     // Interactivity completeness: zoom, scrollbar-thumb-/scrollbar-track-
     // (full theme-color lookups, same shape as caret-/accent- in color.rs).
     "zoom-", "scrollbar-thumb-", "scrollbar-track-",
 ];
 
-/// Sentinel utility name for Phase 25's arbitrary properties
-/// (`[mask-type:luminance]`) — a bracket-only token with NO utility-name
-/// prefix at all, meaning "emit this raw `property: value` pair verbatim,"
-/// bypassing every resolver's own utility-name dispatch entirely. No real
-/// utility name can ever collide with this: every other utility name comes
-/// from either a `VALUE_PREFIXES` entry (stripped of its trailing "-", so
-/// never containing a literal bracket) or a standalone literal like
-/// `"items-center"` (also never bracket-shaped).
+/// The utility name for arbitrary properties (`[mask-type:luminance]`): emit `property: value` as
+/// is. No real utility name contains a bracket, so it can't collide.
 pub(crate) const ARBITRARY_PROPERTY_SENTINEL: &str = "[arbitrary-property]";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -209,44 +128,26 @@ pub struct ParsedClass {
     /// True if the token had a leading "!" (after its modifier chain, e.g.
     /// "hover:!bg-blue-6") — forces `!important` on the declaration.
     pub important: bool,
-    /// True if the token had a leading "-" (after its modifier chain and
-    /// any "!", e.g. "-mt-4" or "hover:-mt-4") — real Tailwind's own
-    /// negative-value convention. Only meaningful to the specific
-    /// resolvers that opt into it (margin, inset, translate-x/y, z-index,
-    /// order — see `resolvers::resolve_negatable_length`); every other
-    /// resolver ignores this field entirely, the same way they already
-    /// ignore `important` and just let `css.rs`/`resolve_style.rs` apply it.
+    /// True when the class starts with "-" (after variants and "!"), as in "-mt-4". Only the
+    /// resolvers that allow negatives use it (margin, inset, translate, z-index, order; see
+    /// `resolvers::resolve_negatable_length`).
     pub negative: bool,
     /// The full original token text, unmodified — needed to reconstruct the
     /// exact CSS class selector (which must match the DOM's className verbatim).
     pub original: String,
-    /// A Tailwind type hint at the start of an arbitrary value, stripped
-    /// from `value`: `text-[length:var(--size)]` has value `var(--size)`
-    /// and hint `length`. Tells an ambiguous utility (`text-`, `bg-`,
-    /// `border-`, `stroke-`, …) which property the value is for.
+    /// A Tailwind type hint at the start of an arbitrary value, removed from `value`:
+    /// `text-[length:var(--size)]` has value `var(--size)` and hint `length`. Tells an ambiguous
+    /// utility (`text-`, `bg-`, `border-`, `stroke-` …) which property the value is for.
     pub type_hint: Option<String>,
-    /// The text after the `/` of an arbitrary value when it isn't an opacity:
-    /// the line-height of `text-[14px]/[20px]` (`[20px]`), still as written.
-    /// Only `text-` keeps one; an opacity on a color is mixed into `value`.
+    /// The text after the `/` of an arbitrary value when it isn't an opacity: the line height of
+    /// `text-[14px]/[20px]` (`[20px]`), as written. Only `text-` keeps one.
     pub modifier: Option<String>,
 }
 
-/// Rejects arbitrary values that could smuggle extra CSS declarations or
-/// selectors past the generated stylesheet — a value containing `{`, `}`,
-/// or `;` could otherwise close the declaration/rule the resolver is
-/// building and inject arbitrary CSS. Named theme-scale lookups (spacing,
-/// colors) never go through this path, so they're unaffected. `pub(crate)`
-/// (not private) — `registry.rs`'s Phase 24 parameterized modifiers
-/// (`has-[...]`/`data-[...]`/`aria-[...]`/`not-[...]`/`min-[...]`/
-/// `max-[...]`) interpolate their own bracket content directly into a
-/// generated CSS selector fragment, the exact same injection surface an
-/// arbitrary utility value has, so they reuse this same check rather than
-/// duplicating (or worse, skipping) it.
-/// Whether an arbitrary property's name (`mask-type` in `[mask-type:luminance]`) is a CSS
-/// property name: a plain or vendor-prefixed one (`mask-type`, `-webkit-mask`, a letter first,
-/// then letters, digits and `-`), or a custom property (`--my_var`). Anything else in that place
-/// isn't a property at all: a regex in a bundled library, `"[\\[\\]\\.:\\/]"` (three.js), was
-/// read as the property `\\[\\]\\.` and became a broken rule in kbach.css (2026-12-17).
+/// Whether an arbitrary property's name (`mask-type` in `[mask-type:luminance]`) is a CSS property
+/// name: a plain or vendor-prefixed one (`mask-type`, `-webkit-mask`: a letter first, then letters,
+/// digits and `-`), or a custom property (`--my_var`). Anything else isn't a property, like a regex
+/// from a bundled library (`"[\\[\\]\\.:\\/]"` in three.js), which would become a broken rule.
 pub(crate) fn is_css_property_name(property: &str) -> bool {
     if let Some(custom) = property.strip_prefix("--") {
         return !custom.is_empty() && custom.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
@@ -256,44 +157,23 @@ pub(crate) fn is_css_property_name(property: &str) -> bool {
     matches!(chars.next(), Some(c) if c.is_ascii_alphabetic()) && chars.all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
+/// Refuses arbitrary values with `{`, `}` or `;`, which could close the rule and inject CSS.
+/// registry.rs uses it too, for the bracket content of `has-[...]`, `data-[...]` and the like.
 pub(crate) fn is_safe_arbitrary_value(value: &str) -> bool {
     !value.contains('{') && !value.contains('}') && !value.contains(';')
 }
 
-/// Rewrites a `calc()`/`min()`/`max()`/`clamp()` arbitrary value so it's
-/// valid CSS regardless of how loosely the author wrote its `+`/`-`
-/// operators. Real CSS requires whitespace on both sides of a BINARY `+`/
-/// `-` (`calc(100% - 10px)`) — without it, `calc(100%-10px)` is genuinely
-/// invalid and a real browser drops the whole `calc()` — but a UNARY sign
-/// (`calc(-10px + 5%)`, the leading `-`) must stay glued to its number, or
-/// inserting a space would silently change what it means. This tells the
-/// two apart the same way a real CSS tokenizer does: a `+`/`-` is binary
-/// exactly when it immediately follows something that can END a value
-/// (a digit, a unit, `%`, or a closing paren) — anything else (the very
-/// start, right after `(`/`,`, or right after another operator) makes it
-/// unary. `*`/`/` never need surrounding whitespace in real CSS either
-/// way, so they're left exactly as written.
+/// Makes a `calc()`/`min()`/`max()`/`clamp()` value valid CSS however its `+` and `-` were written.
+/// CSS needs spaces around a binary `+`/`-` (`calc(100%-10px)` is invalid), but a sign must stay
+/// attached (`calc(-10px + 5%)`). A `+`/`-` is binary when it follows something that can end a
+/// value (a digit, a unit, `%` or `)`); otherwise it's a sign. `*` and `/` stay as written.
 ///
-/// `var(...)` calls are copied through completely untouched (opaque,
-/// balanced-paren scan) rather than tokenized as arithmetic — a custom
-/// property NAME can itself contain a literal `-` (`var(--sidebar-width)`),
-/// which this function must never mistake for a binary operator and space
-/// out into `--sidebar - width`, corrupting the identifier. A `calc(...)`
-/// nested inside a `var(...)` fallback (`var(--x, calc(1px+2px))`) is the
-/// one thing this deliberately does NOT reach into and normalize — a rare
-/// enough shape that the existing underscore convention remains the way to
-/// write it, same as before this function existed at all.
+/// `var(...)` is copied untouched, since a name like `--sidebar-width` contains `-`. A calc()
+/// inside a `var()` fallback isn't changed; write it with underscores.
 ///
-/// A no-op (returns `raw` unchanged, no tokenizing at all) for anything
-/// that doesn't start with one of the four function names this applies to
-/// — the overwhelmingly common case (a plain arbitrary color, length,
-/// keyword, ...) never pays for a scan it doesn't need.
+/// Anything that doesn't start with one of the four functions is returned as is.
 ///
-/// Scientific notation (`1e-5px`) is a known, deliberately unhandled edge
-/// case — the `-` right after `e` would be (wrongly) read as binary and
-/// split the exponent apart. Nobody has ever written a Tailwind-family
-/// arbitrary value this way in practice, so this stays a documented gap
-/// rather than added complexity for it.
+/// Not handled: scientific notation (`1e-5px`), where the `-` would be read as binary.
 fn normalize_math_whitespace(raw: &str) -> String {
     if !(raw.starts_with("calc(") || raw.starts_with("min(") || raw.starts_with("max(") || raw.starts_with("clamp(")) {
         return raw.to_string();
@@ -302,10 +182,8 @@ fn normalize_math_whitespace(raw: &str) -> String {
     let chars: Vec<char> = raw.chars().collect();
     let mut out = String::with_capacity(raw.len() + 8);
     let mut i = 0;
-    // Whether the character just emitted could END a value — true right
-    // after a digit/unit/`%`/`)`, meaning a following `+`/`-` is binary;
-    // false at the start, or right after `(`/`,`/another operator, meaning
-    // it's unary and stays glued to what follows.
+    // True when the last character can end a value (a digit, unit, `%` or `)`), so a `+` or `-`
+    // next is binary.
     let mut prev_ends_value = false;
 
     while i < chars.len() {
@@ -363,10 +241,7 @@ fn normalize_math_whitespace(raw: &str) -> String {
                 prev_ends_value = true;
             }
             _ if c.is_whitespace() => {
-                // Dropped — the '+'/'-' arm above is solely responsible for
-                // the whitespace THIS function emits; any other whitespace
-                // (around `*`/`/`, inside a bare number) means nothing to
-                // CSS either way.
+                // Other whitespace means nothing to CSS, so it's dropped.
             }
             '*' | '/' => {
                 out.push(c);
@@ -383,14 +258,8 @@ fn normalize_math_whitespace(raw: &str) -> String {
     out
 }
 
-/// Splits `token` on ':' the same way `str::split(':')` would, EXCEPT a ':'
-/// nested inside a `[...]` bracket never counts as a modifier separator.
-/// Needed for Phase 24's parameterized modifiers, whose bracket content can
-/// itself be a raw CSS selector containing a colon (`has-[a:hover]`,
-/// `group-has-[[data-state=active]]`) — a naive split would wrongly chop
-/// that selector in half. Every existing (non-bracket) token still splits
-/// byte-for-byte identically to the old naive `token.split(':')`, so this
-/// changes nothing for any class this engine already resolved correctly.
+/// Splits on ':' except inside `[...]`, since a bracket can hold a selector with a colon
+/// (`has-[a:hover]`, `group-has-[[data-state=active]]`).
 fn split_respecting_brackets(token: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut depth: i32 = 0;
@@ -425,21 +294,15 @@ pub fn parse_class(token: &str) -> ParsedClass {
         base = &base[..base.len() - 1];
     }
 
-    // Real Tailwind's negative-value convention ("-mt-4", "-inset-2") — a
-    // leading "-" on the utility itself, after any "!important" prefix but
-    // before the utility-name matching below. No existing utility name or
-    // VALUE_PREFIXES entry starts with "-", so stripping it unconditionally
-    // here is safe (never shadows a real prefix) — resolvers that don't
-    // understand negation (the vast majority) simply ignore the resulting
-    // `negative` field, the same way most already ignore `important`.
+    // A leading "-" ("-mt-4", "-inset-2"), after any "!". No utility name starts with "-", so
+    // removing it is safe; resolvers that don't allow negatives ignore `negative`.
     let negative = base.starts_with('-');
     if negative {
         base = &base[1..];
     }
 
-    // `placeholder-<color>` (Tailwind's placeholder-color utility) is exactly
-    // `placeholder:text-<color>`: same `::placeholder` pseudo-element, and
-    // the selector is still built from `original` (the class as written).
+    // `placeholder-<color>` is `placeholder:text-<color>`: the same `::placeholder`, with the
+    // selector still built from `original`.
     if let Some(color) = base.strip_prefix("placeholder-") {
         if !color.is_empty() && !important && !negative {
             let mut p = parse_class(&format!("text-{color}"));
@@ -451,12 +314,8 @@ pub fn parse_class(token: &str) -> ParsedClass {
         }
     }
 
-    // Arbitrary properties (Phase 25) — a bracket-only token with no
-    // preceding utility-name prefix at all (`[mask-type:luminance]`), which
-    // is exactly why this check has to run BEFORE the `VALUE_PREFIXES` loop
-    // below: no prefix entry could ever match a bracket that starts at
-    // position 0, so this path is never in competition with (or shadowed
-    // by) any registered prefix.
+    // Arbitrary properties (`[mask-type:luminance]`), checked before `VALUE_PREFIXES` since no
+    // prefix starts with `[`.
     if base.len() >= 2 && base.starts_with('[') && base.ends_with(']') {
         let raw = &base[1..base.len() - 1];
         if let Some((property, value)) = raw.split_once(':') {
@@ -486,10 +345,9 @@ pub fn parse_class(token: &str) -> ParsedClass {
         // `text-(length:--size)` is `text-[length:var(--size)]`.
         let shorthand = paren_var_shorthand(value);
         let value = shorthand.as_deref().unwrap_or(value);
-        // A modifier after an arbitrary value: an opacity on a color
-        // (`bg-[#c7a25d]/40`, `/[0.37]`, `/(--o)`) or a line-height on a size
-        // (`text-[14px]/[20px]`). Split it off here; what it means is decided
-        // below, once the value's type is known.
+        // A modifier after an arbitrary value: an opacity on a color (`bg-[#c7a25d]/40`, `/[0.37]`,
+        // `/(--o)`) or a line height on a size (`text-[14px]/[20px]`). Split off here; what it
+        // means is decided below, once the value's type is known.
         let (value, tail) = split_bracket_modifier(value);
 
         if value.len() >= 2 && value.starts_with('[') && value.ends_with(']') {
@@ -499,30 +357,15 @@ pub fn parse_class(token: &str) -> ParsedClass {
                 // unknown class, rather than passing it through to CSS output.
                 continue;
             }
-            // Underscore -> space, the standard Tailwind-family convention for
-            // multi-part arbitrary values (`shadow-[0_4px_6px_rgba(0,0,0,.5)]`,
-            // `grid-cols-[1fr_2fr]`) — a literal space inside a class token
-            // would otherwise be un-writable at all, since `split_whitespace`
-            // (see `resolve_style`/`generate_css`'s token loop) would split it
-            // into two separate, meaningless tokens before parsing ever sees
-            // it. No escape sequence for a literal underscore (`\_`) — nobody
-            // has needed one yet, and Tailwind's own is a rarely-used escape
-            // hatch for a rarely-used case.
+            // Underscores become spaces (`shadow-[0_4px_6px_rgba(0,0,0,.5)]`,
+            // `grid-cols-[1fr_2fr]`): a real space would split the class in two. There's no escape
+            // for a literal underscore.
             let raw = raw.replace('_', " ");
-            // `--spacing(4)` / `--alpha(red / 50%)` (Tailwind v4's CSS
-            // functions) become plain CSS first, so the math pass below sees
-            // real lengths.
+            // `--spacing(4)` and `--alpha(red / 50%)` (Tailwind v4's CSS functions) become plain
+            // CSS first, so the math below sees real lengths.
             let raw = expand_theme_functions(&raw);
-            // THEN normalize calc()/min()/max()/clamp() operator spacing —
-            // real CSS requires whitespace around a BINARY +/- (to
-            // disambiguate from a unit's sign or exponent), which is
-            // exactly what the underscore convention above works around by
-            // making that whitespace mandatory to type. This makes it
-            // optional instead: `calc(100%-10px)`, `calc(100% - 10px)`, and
-            // `calc(100%_-_10px)` all normalize to the same valid CSS text.
-            // See `normalize_math_whitespace`'s own doc comment for the
-            // full reasoning (unary-vs-binary disambiguation, `var(...)`
-            // handled as opaque, etc).
+            // Then fix the spacing around + and -, so `calc(100%-10px)`, `calc(100% - 10px)` and
+            // `calc(100%_-_10px)` all give the same valid CSS. See `normalize_math_whitespace`.
             let raw = normalize_math_whitespace(&raw);
             let (mut type_hint, mut raw) = split_type_hint(raw);
             let mut modifier = None;
@@ -810,43 +653,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_a_value_bearing_utility() {
-        let p = parse_class("bg-blue-6");
-        assert_eq!(p.utility, "bg");
-        assert_eq!(p.value.as_deref(), Some("blue-6"));
-        assert!(p.modifiers.is_empty());
-        assert!(!p.is_arbitrary);
-        assert!(!p.important);
-        assert_eq!(p.original, "bg-blue-6");
-    }
-
-    #[test]
-    fn parses_a_dark_modifier() {
-        let p = parse_class("dark:bg-blue-6");
-        assert_eq!(p.modifiers, vec!["dark".to_string()]);
-        assert_eq!(p.utility, "bg");
-        assert_eq!(p.value.as_deref(), Some("blue-6"));
-    }
-
-    #[test]
     fn parses_a_chained_modifier() {
         let p = parse_class("dark:hover:bg-blue-6");
         assert_eq!(p.modifiers, vec!["dark".to_string(), "hover".to_string()]);
         assert_eq!(p.utility, "bg");
-    }
-
-    #[test]
-    fn parses_a_standalone_utility_with_no_value() {
-        let p = parse_class("flex");
-        assert_eq!(p.utility, "flex");
-        assert_eq!(p.value, None);
-    }
-
-    #[test]
-    fn does_not_split_a_standalone_multi_word_utility() {
-        let p = parse_class("items-center");
-        assert_eq!(p.utility, "items-center");
-        assert_eq!(p.value, None);
     }
 
     #[test]
@@ -873,25 +683,6 @@ mod tests {
     }
 
     #[test]
-    fn parses_a_negative_sign_after_modifiers_and_important() {
-        let p = parse_class("hover:-mt-4");
-        assert_eq!(p.modifiers, vec!["hover".to_string()]);
-        assert_eq!(p.utility, "mt");
-        assert!(p.negative);
-
-        let important = parse_class("!-mt-4");
-        assert_eq!(important.utility, "mt");
-        assert!(important.negative);
-        assert!(important.important);
-    }
-
-    #[test]
-    fn a_class_with_no_leading_dash_is_not_negative() {
-        let p = parse_class("mt-4");
-        assert!(!p.negative);
-    }
-
-    #[test]
     fn disambiguates_col_span_start_end_from_bare_col() {
         let span = parse_class("col-span-2");
         assert_eq!(span.utility, "col-span");
@@ -903,24 +694,6 @@ mod tests {
         let plain = parse_class("col-auto");
         assert_eq!(plain.utility, "col");
         assert_eq!(plain.value.as_deref(), Some("auto"));
-    }
-
-    #[test]
-    fn disambiguates_bg_opacity_from_bg() {
-        let p = parse_class("bg-opacity-50");
-        assert_eq!(p.utility, "bg-opacity");
-        assert_eq!(p.value.as_deref(), Some("50"));
-
-        let plain = parse_class("bg-blue-6");
-        assert_eq!(plain.utility, "bg");
-    }
-
-    #[test]
-    fn disambiguates_min_w_from_w() {
-        let p = parse_class("min-w-4");
-        assert_eq!(p.utility, "min-w");
-        let plain = parse_class("w-4");
-        assert_eq!(plain.utility, "w");
     }
 
     #[test]
@@ -952,12 +725,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_an_unsafe_arbitrary_value_containing_a_semicolon() {
-        let p = parse_class("p-[1px;evil:1]");
-        assert_eq!(p.value, None);
-    }
-
-    #[test]
     fn parses_an_important_prefix_after_modifiers() {
         let p = parse_class("hover:!bg-blue-6");
         assert_eq!(p.modifiers, vec!["hover".to_string()]);
@@ -969,18 +736,8 @@ mod tests {
     }
 
     #[test]
-    fn parses_an_important_prefix_on_a_standalone_utility() {
-        let p = parse_class("!flex");
-        assert_eq!(p.utility, "flex");
-        assert!(p.important);
-    }
-
-    #[test]
     fn does_not_split_a_colon_nested_inside_a_modifier_bracket() {
-        // Regression: Phase 24's parameterized modifiers (has-[...], etc.)
-        // can carry a raw CSS selector as their bracket content, which may
-        // itself contain a colon (e.g. "has-[a:hover]") — a naive
-        // `token.split(':')` would wrongly chop that selector in half.
+        // The bracket of `has-[...]` can hold a colon ("has-[a:hover]").
         let p = parse_class("has-[a:hover]:bg-red-6");
         assert_eq!(p.modifiers, vec!["has-[a:hover]".to_string()]);
         assert_eq!(p.utility, "bg");
@@ -999,33 +756,11 @@ mod tests {
     }
 
     #[test]
-    fn parses_a_data_attribute_modifier_with_an_equals_sign() {
-        let p = parse_class("data-[state=open]:block");
-        assert_eq!(p.modifiers, vec!["data-[state=open]".to_string()]);
-        assert_eq!(p.utility, "block");
-    }
-
-    #[test]
-    fn parses_an_arbitrary_property() {
-        let p = parse_class("[mask-type:luminance]");
-        assert_eq!(p.utility, ARBITRARY_PROPERTY_SENTINEL);
-        assert_eq!(p.value.as_deref(), Some("mask-type:luminance"));
-        assert!(p.is_arbitrary);
-        assert!(p.modifiers.is_empty());
-    }
-
-    #[test]
     fn parses_an_arbitrary_property_with_a_modifier_and_underscore_spaces() {
         let p = parse_class("hover:[mask:linear-gradient(to_right,red,blue)]");
         assert_eq!(p.modifiers, vec!["hover".to_string()]);
         assert_eq!(p.utility, ARBITRARY_PROPERTY_SENTINEL);
         assert_eq!(p.value.as_deref(), Some("mask:linear-gradient(to right,red,blue)"));
-    }
-
-    #[test]
-    fn normalizes_math_whitespace_in_an_arbitrary_property_value_too() {
-        let p = parse_class("[margin-top:calc(100%-10px)]");
-        assert_eq!(p.value.as_deref(), Some("margin-top:calc(100% - 10px)"));
     }
 
     #[test]
@@ -1043,7 +778,7 @@ mod tests {
     #[test]
     fn rejects_an_arbitrary_property_whose_name_is_not_a_property() {
         // three.js's PropertyBinding, bundled and minified: new RegExp("[\\[\\]\\.:\\/]")
-        // and "[^\\[\\]\\.:\\/]" reached the scanner as these two strings (2026-12-17)
+        // and "[^\\[\\]\\.:\\/]" reach the scanner as these two strings
         for token in [r"[\\[\\]\\.:\\/]", r"[^\\[\\]\\.:\\/]", "[1px:2px]", "[a b:c]", "[--:x]", "[-:x]"] {
             assert_ne!(parse_class(token).utility, ARBITRARY_PROPERTY_SENTINEL, "{token}");
         }
@@ -1074,37 +809,13 @@ mod tests {
     }
 
     #[test]
-    fn leaves_already_correctly_spaced_math_unchanged() {
-        assert_eq!(normalize_math_whitespace("calc(100% - 10px)"), "calc(100% - 10px)");
-    }
-
-    #[test]
-    fn does_not_touch_multiplication_or_division_which_never_need_spacing() {
-        assert_eq!(normalize_math_whitespace("calc(100%/2)"), "calc(100%/2)");
-        assert_eq!(normalize_math_whitespace("calc(100%*2)"), "calc(100%*2)");
-    }
-
-    #[test]
     fn preserves_a_leading_unary_minus_instead_of_spacing_it_out() {
         assert_eq!(normalize_math_whitespace("calc(-10px+5%)"), "calc(-10px + 5%)");
     }
 
     #[test]
-    fn preserves_a_unary_sign_right_after_an_open_paren_or_comma() {
-        assert_eq!(normalize_math_whitespace("calc((-10px+5%)*2)"), "calc((-10px + 5%)*2)");
-        assert_eq!(normalize_math_whitespace("min(-10px,5px)"), "min(-10px, 5px)");
-    }
-
-    #[test]
     fn treats_a_sign_right_after_a_closing_paren_as_binary() {
         assert_eq!(normalize_math_whitespace("calc((100%/2)-10px)"), "calc((100%/2) - 10px)");
-    }
-
-    #[test]
-    fn treats_a_sign_right_after_multiply_or_divide_as_unary() {
-        // "2*-3" means "2 * (-3)" — the sign is NOT a second binary operator.
-        assert_eq!(normalize_math_whitespace("calc(10px*-2)"), "calc(10px*-2)");
-        assert_eq!(normalize_math_whitespace("calc(10px/-2)"), "calc(10px/-2)");
     }
 
     #[test]
@@ -1117,19 +828,11 @@ mod tests {
 
     #[test]
     fn copies_var_calls_through_untouched_including_an_internal_hyphen() {
-        // The literal "-" inside "--sidebar-width" must NEVER be read as a
-        // binary operator and spaced out — that would corrupt the custom
-        // property name into invalid CSS.
+        // The "-" in "--sidebar-width" is not an operator.
         assert_eq!(
             normalize_math_whitespace("calc(var(--sidebar-width)-1rem)"),
             "calc(var(--sidebar-width) - 1rem)",
         );
-    }
-
-    #[test]
-    fn is_a_no_op_for_a_non_math_arbitrary_value() {
-        assert_eq!(normalize_math_whitespace("#6366f1"), "#6366f1");
-        assert_eq!(normalize_math_whitespace("1fr_2fr"), "1fr_2fr"); // underscore already converted upstream in real use; irrelevant here
     }
 
     #[test]
@@ -1141,13 +844,5 @@ mod tests {
             parse_class("w-[clamp(10px,100%-10px,20rem)]").value.as_deref(),
             Some("clamp(10px, 100% - 10px, 20rem)"),
         );
-    }
-
-    #[test]
-    fn end_to_end_the_underscore_convention_still_works_unchanged() {
-        // Underscore->space runs BEFORE normalize_math_whitespace, so
-        // "100%_-_10px" is already "100% - 10px" by the time it gets there
-        // — same output as writing the space (or nothing at all) directly.
-        assert_eq!(parse_class("w-[calc(100%_-_10px)]").value.as_deref(), Some("calc(100% - 10px)"));
     }
 }

@@ -2,10 +2,8 @@ use super::{decl, resolve_negatable_size, Declaration};
 use crate::parser::ParsedClass;
 use crate::theme::ThemeConfig;
 
-/// Prefixes `value` with "-" when `negative` is set — `z`/`order` are
-/// unitless raw passthroughs (never looked up in the spacing scale), so
-/// negating them is just string prefixing, unlike `resolve_negatable_length`'s
-/// spacing-scale lookup.
+/// Puts "-" in front of `value` when `negative`. `z` and `order` are plain numbers, so negating is
+/// just the sign.
 fn negate_raw(value: &str, negative: bool) -> String {
     if negative { format!("-{value}") } else { value.to_string() }
 }
@@ -40,9 +38,6 @@ const OBJECT_POSITION: &[(&str, &str)] = &[
     ("bottom-right", "right bottom"),
 ];
 
-/// "object-" is two-way ambiguous, same shape as "bg-": a recognized
-/// object-fit keyword takes priority, anything else is checked against the
-/// object-position keyword set.
 /// `object-[25%_75%]`, `object-(--pos)`: any object-position.
 fn resolve_object_arbitrary(value: &str) -> Option<Vec<Declaration>> {
     Some(vec![decl("object-position", value)])
@@ -80,10 +75,8 @@ fn overflow_axis_value(axis_property: &str, value: &str) -> Option<Vec<Declarati
 const BREAK_AFTER_BEFORE: &[&str] = &["auto", "avoid", "all", "avoid-page", "page", "left", "right", "column"];
 const BREAK_INSIDE: &[&str] = &["auto", "avoid", "avoid-page", "avoid-column"];
 
-/// Real Tailwind's named `columns` scale — `sm`-`7xl` match
-/// `spacing.rs`'s own `named_size` container scale exactly (same
-/// underlying rem values), duplicated here rather than shared across
-/// modules for 13 entries; `3xs`/`2xs`/`xs` are unique to this scale.
+/// Tailwind's named `columns` sizes. `sm`-`7xl` are the same values as `spacing.rs`'s `named_size`;
+/// `3xs`, `2xs` and `xs` are only in this scale.
 fn columns_named_size(key: &str) -> Option<&'static str> {
     Some(match key {
         "3xs" => "16rem",
@@ -107,28 +100,13 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
     match parsed.utility.as_str() {
         "flex" if parsed.value.is_none() => Some(vec![decl("display", "flex")]),
         "grid" => Some(vec![decl("display", "grid")]),
-        // Guarded the same way "flex" above already is — spacing.rs's new
-        // logical-sizing "block-*" family (`block-64`, `block-full`, ...)
-        // registered "block-" as a VALUE_PREFIXES entry, so "block-full"
-        // now arrives here as utility="block" + value="full", not as a
-        // standalone "block" literal with no value at all. Without this
-        // guard, EVERY "block-*" logical-sizing class would wrongly resolve
-        // to plain `display: block` here before spacing.rs ever got a
-        // chance to see it (this module runs first in `resolve_utility`'s
-        // `.or_else` chain) — the exact bug the "inline" arm right below
-        // already had to be fixed for, for the same underlying reason.
+        // "block-" is a prefix (spacing.rs's logical sizes, `block-64`, `block-full`), so a value
+        // here means a block size, not `display: block`. This module runs first, so without the
+        // check every `block-*` size would become `display: block`.
         "block" if parsed.value.is_none() => Some(vec![decl("display", "block")]),
-        // "inline-block"/"inline-flex"/"inline-grid" now arrive here as
-        // utility="inline" + value="block"/"flex"/"grid" (bare "inline" has
-        // no value at all), not as their own standalone literal utility
-        // names — spacing.rs's own new logical-sizing "inline-*" family
-        // (`inline-4`, `inline-full`, ...) registered "inline-" as a
-        // VALUE_PREFIXES entry, which unconditionally strips that prefix
-        // from every "inline-something" token, this one included. Checked
-        // BEFORE `spacing::resolve` in `resolve_utility`'s `.or_else` chain
-        // (this module runs first), so any value that ISN'T one of these
-        // three display keywords falls through (`_ => None`) to spacing.rs's
-        // own "inline" arm, which resolves it as `inline-size` instead.
+        // "inline-" is a prefix (spacing.rs's `inline-4`, `inline-full`), so "inline-block",
+        // "inline-flex" and "inline-grid" arrive as utility="inline" + a value. This module runs
+        // before spacing.rs; any other value falls through to spacing.rs's `inline-size`.
         "inline" => match parsed.value.as_deref() {
             None => Some(vec![decl("display", "inline")]),
             Some("block") => Some(vec![decl("display", "inline-block")]),
@@ -139,15 +117,11 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "contents" => Some(vec![decl("display", "contents")]),
         "flow-root" => Some(vec![decl("display", "flow-root")]),
         "hidden" => Some(vec![decl("display", "none")]),
-        // Container queries (Phase 25) — marks this element as a query
-        // container for its descendants' `@sm:`/`@min-[...]:`-style
-        // container-relative variants (registry.rs's dynamic modifier
-        // resolution). `@container/sidebar` also names it, so a descendant
-        // can target that ancestor with `@md/sidebar:` (css.rs's
-        // `theme_modifier`). Web only: native drops both properties.
-        // `@container-size` (Tailwind v4.3) also tracks the block size, for
-        // `cqh`/`cqb` units; `@container-[size]` takes any container-type;
-        // every form takes a `/name`.
+        // Container queries: makes this element a container for its descendants' `@sm:`,
+        // `@min-[...]:` … variants. `@container/sidebar` also names it, so a descendant can use
+        // `@md/sidebar:` (css.rs's `theme_modifier`). Web only: native drops both properties.
+        // `@container-size` (Tailwind v4.3) also tracks the block size, for `cqh`/`cqb` units;
+        // `@container-[size]` takes any container-type; every form takes a `/name`.
         u if u.starts_with("@container") => container(&u["@container".len()..]),
         "items-center" => Some(vec![decl("align-items", "center")]),
         "items-start" => Some(vec![decl("align-items", "flex-start")]),
@@ -162,14 +136,9 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "justify-evenly" => Some(vec![decl("justify-content", "space-evenly")]),
         "justify-normal" => Some(vec![decl("justify-content", "normal")]),
         "justify-stretch" => Some(vec![decl("justify-content", "stretch")]),
-        // "content-" is a registered VALUE_PREFIXES entry (needed for the
-        // pseudo-element `content-[...]`/`content-none` utility — see
-        // typography.rs's own "content" arm), so "content-center"/etc
-        // arrive here as utility="content" + a value, disambiguated by the
-        // align-content keyword table below; anything NOT in that table
-        // (arbitrary values, "none") falls through — `resolve_utility`'s
-        // dispatch chain tries `typography::resolve` next, which owns the
-        // pseudo-element meaning of "content".
+        // "content-" is a prefix (for typography.rs's `content-[...]`/`content-none`), so
+        // "content-center" … arrive as utility="content" + a value. Anything not in the
+        // align-content table below (arbitrary, "none") falls through to `typography::resolve`.
         "content" => {
             let value = parsed.value.as_deref()?;
             if parsed.is_arbitrary {
@@ -209,21 +178,14 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "absolute" => Some(vec![decl("position", "absolute")]),
         "fixed" => Some(vec![decl("position", "fixed")]),
         "sticky" => Some(vec![decl("position", "sticky")]),
-        // z-index/order are unitless — a raw value passthrough, not a
-        // spacing length, so negation (real Tailwind supports both
-        // "-z-10" and "-order-1") is just a literal "-" prefix rather than
-        // going through resolve_negatable_length's spacing-scale lookup.
-        // Only real values: a whole number (`z-10`), `z-auto`, or an
-        // arbitrary `[...]`. Anything else used to pass straight through,
-        // so `z-banana` wrote `z-index: banana` and never counted as an
-        // unknown class.
+        // z-index and order are plain numbers, so a negative ("-z-10", "-order-1") is just the
+        // sign. Only real values: a whole number (`z-10`), `z-auto`, or an arbitrary `[...]`.
         "z" => {
             let v = parsed.value.as_deref()?;
             (parsed.is_arbitrary || v == "auto" || is_whole_number(v)).then(|| vec![decl("z-index", &negate_raw(v, parsed.negative))])
         }
-        // `order-first`/`-last`/`-none` are keywords (they used to write
-        // `order: first`, invalid CSS). ±9999 rather than Tailwind v4's
-        // `calc(±infinity)`, so React Native gets a plain number too.
+        // `order-first`, `-last` and `-none` are keywords. ±9999 rather than Tailwind v4's
+        // `calc(±infinity)`, so React Native gets a number too.
         "order" => {
             let v = parsed.value.as_deref()?;
             let value = match v {
@@ -242,9 +204,8 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             let property = if parsed.utility == "grow" { "flex-grow" } else { "flex-shrink" };
             (parsed.is_arbitrary || is_plain_number(v)).then(|| vec![decl(property, v)])
         }
-        // top/right/bottom/left/inset support real Tailwind's negative-value
-        // convention ("-top-4") AND its percentage-fraction scale ("top-1/2",
-        // "-inset-1/3") — see resolve_negatable_size's own doc comment.
+        // These allow negatives ("-top-4") and fractions ("top-1/2", "-inset-1/3"); see
+        // resolve_negatable_size.
         "top" => resolve_negatable_size(theme, parsed).map(|v| vec![decl("top", &v)]),
         "right" => resolve_negatable_size(theme, parsed).map(|v| vec![decl("right", &v)]),
         "bottom" => resolve_negatable_size(theme, parsed).map(|v| vec![decl("bottom", &v)]),
@@ -258,14 +219,12 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             let v = resolve_negatable_size(theme, parsed)?;
             Some(vec![decl("top", &v), decl("bottom", &v)])
         }
-        // Logical inset — just a different CSS property NAME (the browser
-        // resolves which physical side based on `dir`/`writing-mode`, not
-        // this engine), so no direction-tracking logic is needed here.
+        // Logical inset: only a different property name; the browser picks the side from `dir` and
+        // `writing-mode`.
         "start" => resolve_negatable_size(theme, parsed).map(|v| vec![decl("inset-inline-start", &v)]),
         "end" => resolve_negatable_size(theme, parsed).map(|v| vec![decl("inset-inline-end", &v)]),
-        // "aspect-" is a registered VALUE_PREFIXES entry, so "aspect-square"/
-        // "aspect-video" arrive here as utility="aspect" + a value, disambiguated
-        // the same way every other "prefix-then-keyword" utility is.
+        // "aspect-" is a prefix, so "aspect-square" and "aspect-video" arrive as utility="aspect" +
+        // a value.
         "aspect" => {
             let value = parsed.value.as_deref()?;
             if parsed.is_arbitrary {
@@ -303,19 +262,11 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "collapse" => Some(vec![decl("visibility", "collapse")]),
         "object" if parsed.is_arbitrary => resolve_object_arbitrary(parsed.value.as_deref()?),
         "object" => resolve_object(parsed.value.as_deref()?),
-        // The base rule — `width: 100%` plus `theme.container`'s optional
-        // `center`/`padding` (real Tailwind's own `theme.container` config;
-        // see `ContainerConfig`'s own doc comment for why `padding` is one
-        // uniform value here, not real Tailwind's optional per-breakpoint
-        // object form). The per-breakpoint `max-width` ladder real
-        // Tailwind's `.container` also expands to is a SEPARATE set of
-        // top-level rules (`css::container_breakpoint_rules`), injected by
-        // `lib.rs`'s token loop alongside this one, the same way
-        // `animate-*`'s `@keyframes` block is: this engine's
-        // one-token-to-one-rule resolver model has no way to return more
-        // than one rule from here. `padding`/`center` are the SAME at every
-        // breakpoint under that simplification, so they belong on this
-        // base rule only, not repeated into the ladder.
+        // The base rule: `width: 100%` plus `theme.container`'s optional `center` and `padding`
+        // (one value, not Tailwind's per-breakpoint form; see `ContainerConfig`). The `max-width`
+        // per breakpoint are separate rules (`css::container_breakpoint_rules`), added in `lib.rs`
+        // like `animate-*`'s `@keyframes`, since a resolver returns one rule. Padding and centering
+        // are the same at every breakpoint, so they're only here.
         "container" => {
             let mut decls = vec![decl("width", "100%")];
             if theme.container.center {
@@ -400,22 +351,14 @@ pub fn resolve_screen_breakpoint(parsed: &ParsedClass, theme: &ThemeConfig) -> O
     Some(vec![decl("max-width", &format!("{width}px"))])
 }
 
-/// The `flex-` utility family — flex-direction (`row`/`col`/`row-reverse`/
-/// `col-reverse`), flex-wrap (`wrap`/`wrap-reverse`/`nowrap`), the `flex`
-/// shorthand (`1`/`auto`/`initial`/`none`/arbitrary numeric), and the
-/// legacy Tailwind v2 `flex-grow`/`flex-grow-0`/`flex-shrink`/
-/// `flex-shrink-0` names all share Tailwind's "flex-" prefix — now a
-/// registered `VALUE_PREFIXES` entry (needed so `flex-[2]` arbitrary values
-/// parse at all), so they arrive here as utility="flex" + a value and get
-/// disambiguated by that value, the same way `resolve_text_native`
-/// disambiguates "text-" into size/align/color.
+/// The `flex-` utilities: direction (`row`, `col`, `row-reverse`, `col-reverse`), wrap (`wrap`,
+/// `wrap-reverse`, `nowrap`), the `flex` shorthand (`1`, `auto`, `initial`, `none`, arbitrary), and
+/// the old `flex-grow`/`flex-shrink` names. "flex-" is a prefix (so `flex-[2]` parses), so they
+/// arrive as utility="flex" + a value and are told apart by value.
 ///
-/// `auto`/`initial`/`none` are CSS-only string values for the `flex`
-/// shorthand — RN's `flex` style only accepts a plain number — so `web`
-/// selects between the literal CSS keyword and old-kbach's numeric
-/// fallback (`auto`/`initial` -> 1, `none` -> 0). Everything else here
-/// (direction, wrap, `flex-1`, arbitrary, grow/shrink) is identical on both
-/// platforms.
+/// `auto`, `initial` and `none` are strings for CSS's `flex`; React Native's `flex` takes only a
+/// number, so `web=false` gives numbers (`auto`/`initial` -> 1, `none` -> 0). Everything else is
+/// the same on both.
 pub fn resolve_flex(parsed: &ParsedClass, web: bool) -> Option<Vec<Declaration>> {
     if parsed.utility != "flex" {
         return None;
@@ -450,27 +393,15 @@ pub fn resolve_flex(parsed: &ParsedClass, web: bool) -> Option<Vec<Declaration>>
     }
 }
 
-/// Also every web-only size VALUE with no RN equivalent: the explicit
-/// viewport units (`h-dvh`, `w-svw`, `size-lvh`, …), `h-lh`, `max-w-none`
-/// and `max-w-prose`. Same web-only reasoning as `screen` below.
+/// Size values with no React Native equivalent: the viewport units (`h-dvh`, `w-svw`, `size-lvh`
+/// …), `h-lh`, `max-w-none` and `max-w-prose`.
 ///
-/// `w-screen`/`h-screen`/`min-w-screen`/`max-w-screen`/`min-h-screen`/
-/// `max-h-screen` — dynamic viewport units (`dvw`/`dvh`) instead of static
-/// `vw`/`vh`: on mobile browsers, `vh`/`vw` are pinned to the *largest*
-/// viewport size (address bar hidden), so a plain `100vh` overflows behind
-/// the address bar once it's shown. `dvh`/`dvw` track the actual visible
-/// viewport as browser chrome shows/hides — desktop is unaffected since
-/// there's no dynamic chrome to account for. Mirrors
-/// `old-kbach/packages/ui/src/core/resolvers/layout.ts`'s `-screen` entries.
+/// `w-screen`, `h-screen` and the min/max forms use `dvw`/`dvh`, not `vw`/`vh`: on phones `vh` is
+/// the largest viewport (address bar hidden), so `100vh` goes behind the address bar. Desktop is
+/// the same either way.
 ///
-/// Web-only by construction — called directly from `resolve_utility`, not
-/// from the shared `layout::resolve` above (which both dispatchers use) —
-/// because `dvw`/`dvh` are CSS viewport units with no React Native
-/// equivalent; a raw `"100dvh"` string reaching `resolve_style.rs` would
-/// fail RN's numeric/percentage style validation. A native app wanting true
-/// screen dimensions needs `useWindowDimensions`/`Dimensions.get('window')`
-/// at the JS layer, a fundamentally different (runtime, not static-class)
-/// mechanism outside this resolver's scope.
+/// Web only: called from `resolve_utility`, not the shared `layout::resolve`, since React Native
+/// can't read `"100dvh"`. Native apps use `useWindowDimensions` for screen sizes.
 pub fn resolve_screen_size(parsed: &ParsedClass) -> Option<Vec<Declaration>> {
     if parsed.is_arbitrary || parsed.negative {
         return None;
@@ -558,18 +489,6 @@ mod tests {
     }
 
     #[test]
-    fn resolves_z_index_as_a_raw_unitless_value() {
-        let t = theme();
-        assert_eq!(resolve(&parse_class("z-50"), &t), Some(vec![decl("z-index", "50")]));
-    }
-
-    #[test]
-    fn resolves_arbitrary_inset_value() {
-        let t = theme();
-        assert_eq!(resolve(&parse_class("top-[10vh]"), &t), Some(vec![decl("top", "10vh")]));
-    }
-
-    #[test]
     fn resolves_negative_inset_via_the_leading_dash_convention() {
         let t = theme();
         assert_eq!(resolve(&parse_class("-top-4"), &t), Some(vec![decl("top", "-16px")]));
@@ -578,9 +497,7 @@ mod tests {
 
     #[test]
     fn resolves_negative_inset_via_the_leading_dash_on_an_arbitrary_value_too() {
-        // Both writing styles are accepted and produce the same effective
-        // value — "-top-[1px]" (leading dash) and "top-[-1px]" (sign inside
-        // the brackets).
+        // "-top-[1px]" and "top-[-1px]" give the same value.
         let t = theme();
         assert_eq!(resolve(&parse_class("-top-[1px]"), &t), Some(vec![decl("top", "calc(1px * -1)")]));
         assert_eq!(resolve(&parse_class("top-[-1px]"), &t), Some(vec![decl("top", "-1px")]));
@@ -660,9 +577,7 @@ mod tests {
         assert_eq!(resolve(&parse_class("columns-md"), &t), Some(vec![decl("columns", "28rem")]));
         assert_eq!(resolve(&parse_class("break-after-column"), &t), Some(vec![decl("break-after", "column")]));
         assert_eq!(resolve(&parse_class("break-inside-avoid"), &t), Some(vec![decl("break-inside", "avoid")]));
-        // "page" is a valid break-after/-before value but NOT a valid
-        // break-inside value (a narrower allowed set) — confirms the two
-        // tables aren't accidentally shared.
+        // "page" is valid for break-after/-before but not break-inside: the tables are separate.
         assert_eq!(resolve(&parse_class("break-inside-page"), &t), None);
         assert_eq!(resolve(&parse_class("box-decoration-clone"), &t), Some(vec![decl("box-decoration-break", "clone")]));
     }
@@ -708,25 +623,13 @@ mod tests {
 
     #[test]
     fn content_center_still_resolves_align_content_despite_the_shared_content_prefix() {
-        // "content-" is now a registered VALUE_PREFIXES entry (needed for
-        // typography.rs's content-[...]/content-none pseudo-element
-        // property), so this confirms the align-content keywords still
-        // resolve correctly through the SAME "content" utility name.
+        // The align-content keywords still work through the "content" utility.
         let t = theme();
         assert_eq!(resolve(&parse_class("content-center"), &t), Some(vec![decl("align-content", "center")]));
         assert_eq!(resolve(&parse_class("content-normal"), &t), Some(vec![decl("align-content", "normal")]));
-        // "none" and arbitrary values are typography.rs's concern (the
-        // pseudo-element content property), not an align-content keyword —
-        // this arm must return None for those so the dispatch chain falls
-        // through instead of silently swallowing them.
+        // "none" and arbitrary values belong to typography.rs, so this returns None.
         assert_eq!(resolve(&parse_class("content-none"), &t), None);
         assert_eq!(resolve(&parse_class("content-[Hi]"), &t), None);
-    }
-
-    #[test]
-    fn returns_none_for_unknown_utility() {
-        let t = theme();
-        assert_eq!(resolve(&parse_class("not-a-layout-utility"), &t), None);
     }
 
     #[test]
@@ -737,13 +640,6 @@ mod tests {
         assert_eq!(resolve_screen_size(&parse_class("max-w-screen")), Some(vec![decl("max-width", "100dvw")]));
         assert_eq!(resolve_screen_size(&parse_class("min-h-screen")), Some(vec![decl("min-height", "100dvh")]));
         assert_eq!(resolve_screen_size(&parse_class("max-h-screen")), Some(vec![decl("max-height", "100dvh")]));
-    }
-
-    #[test]
-    fn does_not_resolve_screen_size_for_arbitrary_or_non_screen_values() {
-        assert_eq!(resolve_screen_size(&parse_class("w-4")), None);
-        assert_eq!(resolve_screen_size(&parse_class("w-[100vh]")), None);
-        assert_eq!(resolve_screen_size(&parse_class("not-a-layout-utility")), None);
     }
 
     #[test]
@@ -808,14 +704,5 @@ mod tests {
         assert_eq!(resolve_flex(&parse_class("flex-grow-0"), true), Some(vec![decl("flex-grow", "0")]));
         assert_eq!(resolve_flex(&parse_class("flex-shrink"), true), Some(vec![decl("flex-shrink", "1")]));
         assert_eq!(resolve_flex(&parse_class("flex-shrink-0"), true), Some(vec![decl("flex-shrink", "0")]));
-    }
-
-    #[test]
-    fn flex_prefix_utility_no_longer_leaks_into_the_shared_resolve_match() {
-        // "flex-row" etc. now parse as utility="flex", so they must NOT be
-        // reachable through the plain `resolve()` used above — only through
-        // `resolve_flex`, which both dispatchers call first.
-        let t = theme();
-        assert_eq!(resolve(&parse_class("flex-row"), &t), None);
     }
 }

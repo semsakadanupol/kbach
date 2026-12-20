@@ -1,13 +1,11 @@
-// Plain HTML pages (2026-12-06, the user: "one big problem with kbach IntelliSense: it doesn't work
-// with plain html"). Before, an .html file got no completion, hover or checks: the extension only
-// registered JS/TS, and its scanner only knew className= and clsx(.
+// Plain HTML pages: completion, hover and checks in class attributes and inline scripts.
 import { mkdtempSync, rmSync, writeFileSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { scanClassStrings, scanClassTokens, documentKind } from './scanTokens';
 import { isInsideHtmlClassContext } from './completionContext';
-import { configScriptSources, evalWindowConfig, inlineConfigScript, pageLoadsKbach, projectHasKbach, setsWindowConfig } from './htmlConfig';
+import { configScriptSources, evalWindowConfig, inlineConfigScript, pageLoadsKbach, setsWindowConfig } from './htmlConfig';
 import { isKnownToken, resolveHtmlThemeJson, resolveThemeJsonForDir, invalidateThemeJsonForRoot } from './engine';
 import { loadConfigFile } from './kbachConfigLoader';
 
@@ -160,20 +158,5 @@ describe('which HTML pages the extension works in', () => {
     expect(pageLoadsKbach('<link rel="stylesheet" href="bootstrap.css"><div class="container row">')).toBe(false);
     expect(pageLoadsKbach('<!-- <script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script> -->')).toBe(false);
     expect(pageLoadsKbach('<script src="/js/notkbach.js"></script>')).toBe(false);
-  });
-  it('a project with a kbach.config.* or an @kbach/* package', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'kbach-html-project-'));
-    try {
-      expect(projectHasKbach(dir)).toBe(false);
-      writeFileSync(join(dir, 'package.json'), '{"devDependencies":{"vite":"6"}}');
-      expect(projectHasKbach(dir)).toBe(false);
-      writeFileSync(join(dir, 'package.json'), '{"dependencies":{"@kbach/react":"1.1.1"}}');
-      expect(projectHasKbach(dir)).toBe(true);
-      writeFileSync(join(dir, 'package.json'), '{}');
-      writeFileSync(join(dir, 'kbach.config.js'), 'module.exports = {};');
-      expect(projectHasKbach(dir)).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });

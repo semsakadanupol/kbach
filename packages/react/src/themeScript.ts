@@ -2,18 +2,16 @@ import type { ThemeMode } from './darkModeStore';
 import type { DarkModeStrategy } from './theme';
 
 /**
- * The script that puts the saved theme on `<html>` before the page first paints (2026-11-29), so a
- * visitor who chose dark mode doesn't see the light page for a moment while the app loads.
+ * The script that puts the saved theme on `<html>` before the first paint, so a visitor who chose
+ * dark mode doesn't see the light page for a moment.
  *
- * It does what darkModeStore.ts does at startup, earlier: reads the saved choice
- * (`localStorage['kbach-theme']`: 'light' | 'dark' | 'system'), falls back to `defaultMode` (the
- * same value as `<ThemeProvider defaultMode>`, 'system' by default), and sets `dark`/`light` on
- * `<html>` for the 'class' strategy and `data-theme` for 'attribute'. Without `darkMode` it sets
- * both, which is right for either strategy: darkModeStore's own first apply removes the one the
- * page doesn't use. Storage that throws (a sandboxed iframe, blocked cookies) is caught.
+ * It reads `localStorage['kbach-theme']` ('light' | 'dark' | 'system'), falls back to `defaultMode`
+ * ('system' by default), and sets `dark`/`light` on `<html>` for the 'class' strategy and
+ * `data-theme` for 'attribute'. Without `darkMode` it sets both; the store removes the one the page
+ * doesn't use. Storage that throws (a sandboxed iframe) is caught.
  *
- * The Vite plugin puts it in index.html by itself; with server rendering (Next.js, React Router),
- * render `<KbachThemeScript />` in `<head>`.
+ * The Vite plugin adds it to index.html; with server rendering, render `<KbachThemeScript />` in
+ * `<head>`.
  */
 export interface ThemeScriptOptions {
   /** The mode for a visitor with no saved choice, as `<ThemeProvider defaultMode>`. Default 'system'. */

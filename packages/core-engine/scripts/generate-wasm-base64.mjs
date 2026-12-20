@@ -1,29 +1,13 @@
 #!/usr/bin/env node
-// Generates a TS file exporting the built WASM binary as a base64 string —
-// consumed by @kbach/react-native's nativeBridge.web.ts (Expo Web /
-// react-native-web) via wasm-bindgen's `initSync({ module })`, instead of
-// the default `init()` export's runtime `fetch(new URL('kbach_core_engine_bg.wasm',
-// import.meta.url))`.
+// Writes a TS file with the built WASM as a base64 string, for @kbach/react-native's
+// nativeBridge.web.ts, which loads it with `initSync({ module })`.
 //
-// That fetch-based path — the one @kbach/react's own wasmLoader.ts uses
-// fine under Vite, since Vite's static-asset pipeline understands an
-// import.meta.url-relative fetch of a co-located binary file — does NOT
-// work under Metro (React Native's bundler, including Expo Web's Metro-based
-// web build): Metro's asset system only tracks files reached through a
-// statically-analyzable `require()`/`import`, and has no notion of a
-// runtime `new URL(..., import.meta.url)` fetch at all, so the .wasm binary
-// itself never gets copied into the bundled output directory — confirmed by
-// hand: a real `expo export --platform web` + Playwright load reproduces a
-// literal 404 fetching `.../kbach_core_engine_bg.wasm`. Embedding the bytes
-// as a base64 JS string sidesteps Metro's asset pipeline entirely — it's
-// just an ordinary (large) string constant Metro already knows how to
-// bundle, no special resolver/asset config needed in any consuming app's
-// metro.config.js.
+// The default `init()` fetches the .wasm through `new URL(..., import.meta.url)`. Vite handles
+// that; Metro doesn't copy the file, so Expo Web gets a 404. A base64 string is ordinary code Metro
+// bundles with no setup in the app.
 //
-// Usage: node generate-wasm-base64.mjs <output-path-relative-to-cwd>
-// Run manually after `npm run build` regenerates dist/kbach_core_engine_bg.wasm
-// — not wired into any prebuild/pretest hook, same reasoning as
-// generate-palette.mjs in this same directory.
+// Usage: node generate-wasm-base64.mjs <output-path-relative-to-cwd> Run by hand after `npm run
+// build` rebuilds dist/kbach_core_engine_bg.wasm.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { dirname, join } from 'path';

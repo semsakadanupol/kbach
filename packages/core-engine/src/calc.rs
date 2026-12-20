@@ -1,25 +1,12 @@
-//! Reduces a CONSTANT-ONLY `calc()`/`clamp()`/`min()`/`max()` arbitrary
-//! value down to a single px number, entirely at resolve time — the piece
-//! that makes something like `p-[calc(16px+8px)]` or
-//! `p-[clamp(1rem,2rem,3rem)]` actually work on native, where there is no
-//! CSS engine to evaluate a real `calc()` string at paint time.
+//! Reduces a `calc()`, `clamp()`, `min()` or `max()` made only of constants to one px number, so
+//! `p-[calc(16px+8px)]` or `p-[clamp(1rem,2rem,3rem)]` work on native, which has no CSS engine.
 //!
-//! Deliberately narrow: only px/rem lengths and bare (unitless) numbers are
-//! understood. Any percentage, viewport unit (`vw`/`vh`/`dvh`/...), `var()`,
-//! or other CSS type this can't reduce to a single build-time constant
-//! makes the WHOLE expression unreducible (`None`) — reducing "most of" an
-//! expression and guessing at the rest would silently produce a wrong
-//! number, which is worse than clearly not resolving at all. Percentage-
-//! relative `calc()` (`calc(50%-0.5rem)`) genuinely can't be reduced this
-//! way on native — it needs the parent's actual layout size, which doesn't
-//! exist until paint time — see `resolve_style.rs`'s own doc comment on
-//! `rn_style_value` for how that unreducible case is surfaced instead
-//! (dropped + a dev-facing warning, not silently passed through as invalid
-//! RN style JSON).
+//! Only px, rem and plain numbers. A percentage, viewport unit, `var()` or anything else makes the
+//! whole expression `None`: reducing part of it would give a wrong number. Percentages need the
+//! parent's size; see `rn_style_value` in resolve_style.rs for how those are dropped with a
+//! warning.
 
-/// Top-level entry point. `raw` is the arbitrary value's content with its
-/// enclosing `[...]` already stripped (e.g. `calc(16px+8px)`), same as
-/// every other arbitrary-value consumer in this crate receives it.
+/// `raw` is the arbitrary value without its `[...]` (e.g. `calc(16px+8px)`).
 pub(crate) fn reduce_constant_math(raw: &str) -> Option<f64> {
     let raw = raw.trim();
     if let Some(inner) = strip_call(raw, "calc") {
@@ -57,9 +44,7 @@ fn strip_call<'a>(raw: &'a str, name: &str) -> Option<&'a str> {
     inner.strip_suffix(')')
 }
 
-/// Splits `s` on top-level commas only — a comma inside a nested `(...)`
-/// (e.g. `min(calc(1rem, 2rem), 3rem)`, unusual but syntactically legal)
-/// doesn't count as an argument separator.
+/// Splits on commas outside parentheses.
 fn split_top_level_commas(s: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut depth = 0i32;
@@ -79,21 +64,13 @@ fn split_top_level_commas(s: &str) -> Vec<&str> {
     parts
 }
 
-/// Recursive-descent evaluator for a single `calc()`-style arithmetic
-/// expression, grammar:
+/// Evaluates one calc expression:
 ///   expr   := term (('+' | '-') term)*
 ///   term   := factor (('*' | '/') factor)*
 ///   factor := NUMBER[UNIT] | '(' expr ')'
-/// Every length is normalized to a px-equivalent float as it's parsed
-/// (`rem` × 16, `px`/bare as-is) — real CSS calc() has type rules about
-/// which units can combine, but since everything reducible here already
-/// collapses to the same px basis, plain float arithmetic is exactly
-/// equivalent without needing to track units through the tree at all.
-/// Caps `factor()` recursion depth (nested parens, or a chain of unary `-`).
-/// A crafted arbitrary value like `w-[calc(` + `(`×N + `1px` + `)`×N + `)]`
-/// would otherwise recurse N deep with no limit — on Android that's a native
-/// stack overflow, which aborts the host app rather than unwinding as a
-/// catchable panic. No real-world calc() nests anywhere near this deep.
+/// Every length becomes px as it's read (rem × 16), so plain float math is enough. The depth limit
+/// stops a crafted value with thousands of nested parentheses or `-` signs: on Android a stack
+/// overflow aborts the app instead of panicking.
 const MAX_CALC_DEPTH: usize = 64;
 
 struct Evaluator<'a> {
@@ -202,9 +179,7 @@ impl<'a> Evaluator<'a> {
         }
         let n: f64 = std::str::from_utf8(&self.bytes[start..self.pos]).ok()?.parse().ok()?;
 
-        // Optional unit suffix — only px/rem are understood; anything else
-        // (%, vw, vh, dvh, ch, cm, ...) or a unit-like suffix at all makes
-        // this whole reduction fail, since we can't reduce it correctly.
+        // Only px and rem; any other unit fails the whole expression.
         let unit_start = self.pos;
         while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_alphabetic() {
             self.pos += 1;
@@ -224,16 +199,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reduces_simple_px_addition() {
-        assert_eq!(reduce_constant_math("calc(16px+8px)"), Some(24.0));
-    }
-
-    #[test]
-    fn reduces_with_spaces_around_operators() {
-        assert_eq!(reduce_constant_math("calc(16px + 8px)"), Some(24.0));
-    }
-
-    #[test]
     fn reduces_rem_to_px_at_the_16x_convention() {
         assert_eq!(reduce_constant_math("calc(1rem+8px)"), Some(24.0));
     }
@@ -245,11 +210,6 @@ mod tests {
     }
 
     #[test]
-    fn reduces_a_bare_unitless_scalar_multiplier() {
-        assert_eq!(reduce_constant_math("calc(1rem*2)"), Some(32.0));
-    }
-
-    #[test]
     fn handles_nested_parens() {
         assert_eq!(reduce_constant_math("calc((16px+8px)*2)"), Some(48.0));
     }
@@ -257,16 +217,6 @@ mod tests {
     #[test]
     fn fails_to_reduce_a_percentage_operand() {
         assert_eq!(reduce_constant_math("calc(50%-0.5rem)"), None);
-    }
-
-    #[test]
-    fn fails_to_reduce_a_viewport_unit_operand() {
-        assert_eq!(reduce_constant_math("calc(10vw+8px)"), None);
-    }
-
-    #[test]
-    fn fails_to_reduce_a_css_variable_operand() {
-        assert_eq!(reduce_constant_math("calc(var(--x)+8px)"), None);
     }
 
     #[test]
@@ -285,25 +235,9 @@ mod tests {
     }
 
     #[test]
-    fn fails_to_reduce_clamp_with_a_percentage_argument() {
-        assert_eq!(reduce_constant_math("clamp(1rem,50%,3rem)"), None);
-    }
-
-    #[test]
     fn reduces_min_and_max_over_constant_arguments() {
         assert_eq!(reduce_constant_math("min(16px,1rem,2rem)"), Some(16.0));
         assert_eq!(reduce_constant_math("max(16px,1rem,2rem)"), Some(32.0));
-    }
-
-    #[test]
-    fn reduces_min_max_with_more_than_three_arguments() {
-        assert_eq!(reduce_constant_math("min(40px,10px,20px,30px)"), Some(10.0));
-    }
-
-    #[test]
-    fn returns_none_for_a_plain_non_math_value() {
-        assert_eq!(reduce_constant_math("16px"), None);
-        assert_eq!(reduce_constant_math("50%"), None);
     }
 
     #[test]

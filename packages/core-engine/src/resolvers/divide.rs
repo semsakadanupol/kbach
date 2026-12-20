@@ -1,28 +1,18 @@
-//! Child-combinator utilities — `divide-x`/`divide-y`/`divide-color-*` style
-//! an element's children (`> * + *`), not the element itself, and
-//! `space-x`/`space-y` do the same via margins. Structurally distinct from
-//! every other resolver: the marker property names below (`__divide-*`,
-//! `__space-*`) are translated into real CSS declarations AND trigger the
-//! child-combinator selector suffix in `css.rs` — mirroring old-kbach's
-//! `__divideX`/`__spaceX` internal marker-key pattern in
-//! `old-kbach/src/core/resolver.ts`.
+//! Child utilities: `divide-x`, `divide-y` and `divide-color-*` style an element's children (`> * +
+//! *`), and `space-x`/`space-y` do the same with margins. The marker properties below
+//! (`__divide-*`, `__space-*`) become real CSS in `css.rs` and add the child selector.
 //!
-//! `divide-x`/`divide-y` support an explicit width (`divide-x-2`) and a
-//! `-reverse` modifier (`divide-x-reverse`) alongside their bare 1px
-//! default, via the calc()-based CSS-variable technique `css.rs`'s
-//! `declarations_to_css` implements for the `__divide-x-width`/
-//! `__divide-x-reverse` markers below — see that function's own doc
-//! comment for the full reasoning. `space-x`/`space-y` get the identical
-//! `-reverse` treatment via the same mechanism.
+//! `divide-x`/`divide-y` take a width (`divide-x-2`) and `-reverse`, besides the bare 1px, through
+//! the calc() technique in `css.rs`'s `declarations_to_css`. `space-x`/`space-y` get `-reverse` the
+//! same way.
 
 use super::color::color_value;
 use super::{decl, resolve_length, resolve_negatable_length, Declaration};
 use crate::parser::ParsedClass;
 use crate::theme::ThemeConfig;
 
-/// Shared by divide-x/divide-y: bare (no value) -> 1px default, "reverse"
-/// -> the reverse-variable marker, numeric/arbitrary -> an explicit width
-/// via the shared spacing scale.
+/// For divide-x and divide-y: bare -> 1px, "reverse" -> the reverse marker, a number or arbitrary
+/// value -> that width.
 fn divide_width(theme: &ThemeConfig, parsed: &ParsedClass, width_marker: &str, reverse_marker: &str) -> Option<Vec<Declaration>> {
     if parsed.value.is_none() {
         return Some(vec![decl(width_marker, "1px")]);
@@ -42,9 +32,7 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
     match parsed.utility.as_str() {
         "divide-x" => divide_width(theme, parsed, "__divide-x-width", "__divide-x-reverse"),
         "divide-y" => divide_width(theme, parsed, "__divide-y-width", "__divide-y-reverse"),
-        // color_value's own arbitrary-passthrough and inline `/N`
-        // opacity-suffix handling (`divide-blue-6/50`) covers what this
-        // arm used to do manually.
+        // color_value handles arbitrary values and `/N` opacity (`divide-blue-6/50`).
         "divide-color" => color_value(theme, parsed).map(|v| vec![decl("__divide-color", &v)]),
         "space-x" if parsed.value.as_deref() == Some("reverse") && !parsed.is_arbitrary => {
             Some(vec![decl("__space-x-reverse", "1")])
@@ -56,20 +44,16 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         // negative space-between for overlapping layouts (avatar stacks).
         "space-x" => resolve_negatable_length(theme, parsed).map(|v| vec![decl("__space-x", &v)]),
         "space-y" => resolve_negatable_length(theme, parsed).map(|v| vec![decl("__space-y", &v)]),
-        // A plain `border-style` shorthand — harmless on the axis divide-x/
-        // divide-y already zeroed the width of, same reasoning real
-        // Tailwind's own identically-shaped generated rule relies on. Same
-        // "write the base divide-x/-y class before this one" ordering
-        // convention `dark:`/`active:` overrides already document
-        // elsewhere in this crate (no dedicated cascade sub-tier here).
+        // A plain `border-style`; harmless on the side divide-x/divide-y set to zero width, as in
+        // Tailwind. Write the divide-x/-y class before this one; there's no sub-tier for it.
         "divide-solid" => Some(vec![decl("__divide-style", "solid")]),
         "divide-dashed" => Some(vec![decl("__divide-style", "dashed")]),
         "divide-dotted" => Some(vec![decl("__divide-style", "dotted")]),
         "divide-double" => Some(vec![decl("__divide-style", "double")]),
         "divide-none" => Some(vec![decl("__divide-style", "none")]),
-        // `divide-blue-6` (Tailwind's spelling of `divide-color-blue-6`).
-        // There's no "divide-" prefix (it would split `divide-x`), so the
-        // whole token arrives as one name; strip it and read a color.
+        // `divide-blue-6` (Tailwind's spelling of `divide-color-blue-6`). There's no "divide-"
+        // prefix (it would split `divide-x`), so the whole class arrives as one name; strip it and
+        // read a color.
         other if other.starts_with("divide-") && parsed.value.is_none() => {
             let mut as_color = parsed.clone();
             as_color.value = Some(other["divide-".len()..].to_string());
@@ -126,7 +110,7 @@ mod tests {
     #[test]
     fn resolves_explicit_divide_width_and_reverse() {
         let t = theme();
-        // N px, like border-N (regression: this was 16px, a spacing step).
+        // N px, like border-N, not a spacing step.
         assert_eq!(resolve(&parse_class("divide-x-4"), &t), Some(vec![decl("__divide-x-width", "4px")]));
         assert_eq!(resolve(&parse_class("divide-y-2"), &t), Some(vec![decl("__divide-y-width", "2px")]));
         assert_eq!(resolve(&parse_class("divide-x-reverse"), &t), Some(vec![decl("__divide-x-reverse", "1")]));

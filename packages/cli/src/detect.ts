@@ -6,7 +6,7 @@ export type Framework = 'expo' | 'react-native-cli' | 'vite' | 'next';
 
 export interface Detection {
   framework: Framework;
-  /** Why this framework was picked — shown in the "Detecting..." step output. */
+  /** Why this framework was picked, shown after its name: "vite.config.ts found". */
   reason: string;
 }
 
@@ -26,12 +26,8 @@ function readPackageJson(root: string): PackageJson | null {
 }
 
 /**
- * Runs every framework signal against `root`'s package.json and returns
- * every match — NOT just the first, per the spec's own priority-order
- * table: the table is a tie-breaker for the interactive prompt, not a
- * silent "first match wins" rule, since more than one signal present
- * (e.g. a monorepo root with both a `web/` Vite app and a `mobile/` Expo
- * app hoisted into one package.json) must never be silently guessed.
+ * Every framework the project's package.json points to, not just the first. With more than one,
+ * `init` asks which, instead of guessing.
  */
 export function detectCandidates(root: string): Detection[] {
   const pkg = readPackageJson(root);

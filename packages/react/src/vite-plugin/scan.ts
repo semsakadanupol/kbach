@@ -1,9 +1,5 @@
-// Ported from old-kbach/src/vite-plugin.ts's extractClassStrings and its
-// helpers — proven, already-bug-fixed string extraction (same-quote
-// backreferences so an apostrophe inside a double-quoted attribute doesn't
-// truncate it; brace/paren-depth tracking so a nested object/call doesn't
-// stop the scan at the first `}`/`)`). Narrowed to this project's actual
-// surface: no styled() scanning (this project has no styled() HOC).
+// Finds class strings in source. A quote is matched by the same quote, so an apostrophe inside "…"
+// doesn't end it; braces and parentheses are counted, so nested code doesn't end the scan.
 
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { isAbsolute, join, relative, resolve } from 'path';
@@ -11,23 +7,10 @@ import { isLineComment, regexEnd, stringEnd } from './lexer';
 import { expandGroups } from './wasmNode';
 
 /**
- * Strips `//` and `/* *­/` comments out of `code` before any extraction rule
- * below runs, WITHOUT touching string/template content (a "//" inside a URL
- * string must survive). Without this, a JSDoc example like
- * `` // try `flex items-center` for centering `` gets tokenized as two real
- * classes by the unconditional template-literal rule further down — this
- * pre-pass fixes that for every rule at once, not just that one, since a
- * commented-out `className="..."` attribute has the identical problem.
- *
- * Deliberately not a full JS/TS tokenizer: a template literal's `${...}`
- * interpolation is tracked only via brace depth (consistent with
- * `pushTemplateLiteralBody`'s own one-level nesting elsewhere in this
- * file), so a comment genuinely nested inside an interpolation's own
- * expression isn't stripped — a rare case, and failing to strip it there
- * only risks under-stripping, never the false-positive class extraction
- * this function exists to prevent.
- *
- * Where a string or a regex literal ends is lexer.ts's business.
+ * Takes `//` and `/* *­/` comments out before scanning, leaving strings alone (a "//" in a URL
+ * stays), so a class name in a comment isn't scanned. A comment inside a template's `${…}` stays,
+ * which can only miss a comment, never add a class. Where strings and regexes end is lexer.ts's
+ * business.
  */
 function stripComments(code: string): string {
   let out = '';
@@ -89,9 +72,8 @@ function stripComments(code: string): string {
 }
 
 /**
- * A string or regex with its backticks blanked when there's an odd one out (`/["'`]/`): the
- * catch-all for template literals pairs backticks from the top of the file, so a lone one made it
- * read the code between the templates after it instead of the templates.
+ * A string or regex with an odd backtick has them blanked: the template catch-all pairs backticks
+ * from the top of the file, and a lone one turns every template after it inside out.
  */
 function pairedBackticks(literal: string): string {
   return literal.split('`').length % 2 === 0 ? literal.replace(/`/g, ' ') : literal;
@@ -101,36 +83,15 @@ function splitClassTokens(str: string): string[] {
   return str.split(/\s+/).filter(Boolean);
 }
 
-// Never a real class name, regardless of how it was extracted: leftover
-// ${...} interpolation syntax the extraction couldn't fully resolve, the
-// static remainder of a token whose other half was an interpolation
-// ("nested-" from `` `nested-${size}` ``), or ternary/quote punctuation left
-// over from a mismatched/partially-resolved expression. Negative-value
-// utilities (`-mt-4`) legitimately start with "-", so only a TRAILING dash
-// is filtered. Nor is anything without a letter or a digit: the "…" of
-// `className="…"` in an example.
+// Never a class: leftover `${…}`, the half of a token before an interpolation (`nested-` from ``
+// `nested-${size}` ``), or text without a letter or digit. A trailing `-` too; a leading one is a
+// negative utility.
 const NOT_A_CLASS_NAME_RE = /[${}]|-$|^[^\p{L}\p{N}]+$/u;
 
 /**
- * True if `token` contains a `(`/`)` that isn't nested inside a `[...]`
- * bracket pair WITHIN THAT SAME TOKEN — never valid Kbach syntax. Every
- * real use of `calc()`/`rgb()`/`var()`/etc. is always wrapped in an
- * arbitrary-value bracket (`w-[calc(50%-1rem)]`, `bg-[rgb(255,0,0)]`);
- * a bare, unbracketed paren never appears in a real utility. Reported
- * live: the scanner's own necessarily-broad rules (any `kb(...)`/`clsx(...)`
- * call-shaped text anywhere in the file, any backtick template literal —
- * see their own doc comments for why the trade-off is deliberate: missing
- * a real dynamic class silently is worse than an extra false-positive
- * candidate) occasionally sweep up plain prose that happens to contain a
- * literal `kb()` — e.g. documentation text like `kb() — runtime-assembled
- * class strings` inside a JSX heading, nowhere near an actual call. Since
- * that candidate then fails to resolve as any real utility, it produced a
- * spurious "Unknown class ... Typo?" warning with nothing to fix. This
- * check can't catch every such case (a bare English word with no
- * punctuation, like "runtime" alone, is syntactically indistinguishable
- * from a real single-word utility — see this repo's own AGENTS.md for
- * that known, narrower limitation), but it's a safe, zero-false-negative
- * filter for the parenthesized shape specifically.
+ * Whether `token` has a parenthesis outside brackets. Real classes keep `calc()`, `rgb()`… inside
+ * `[...]`, so such a token is prose the broad rules picked up (a heading reading `kb() —
+ * runtime-assembled class strings`).
  */
 function hasUnbracketedParen(token: string): boolean {
   let bracketDepth = 0;
@@ -139,13 +100,8 @@ function hasUnbracketedParen(token: string): boolean {
     if (ch === '[') bracketDepth++;
     else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
     else if ((ch === '(' || ch === ')') && bracketDepth === 0) {
-      // The one unbracketed parenthesis that IS Kbach syntax: Tailwind v4's
-      // CSS-variable shorthand, `p-(--gap)`, `text-(length:--size)`,
-      // `bg-blue-6/(--o)`, `supports-(--x):flex` — a variable name, with an
-      // optional type hint, right after a `-` or `/`. Skipped whole; the
-      // prose shapes this function exists for (`kb()`, `clsx(...)`) never
-      // look like that. Before, every class written this way was dropped
-      // here and never reached the engine in a static build.
+      // The one bare parenthesis Kbach has: the CSS-variable shorthand after a `-` or `/`
+      // (`p-(--gap)`, `text-(length:--size)`, `bg-blue-6/(--o)`). Skipped whole.
       const shorthand = ch === '(' && i > 0 && (token[i - 1] === '-' || token[i - 1] === '/') ? VAR_SHORTHAND_RE.exec(token.slice(i)) : null;
       if (shorthand === null) return true;
       i += shorthand[0].length - 1;
@@ -165,20 +121,14 @@ function pushTokens(str: string, into: Set<string>): void {
   }
 }
 
-// How far to look on each side of a template literal for the `>{`/`}<`
-// JSX-expression-child shape — generous enough for realistic whitespace/
-// newline formatting between the tag and the `{`, but still bounded so a
-// pathological file can't make this scan expensive.
+// How far to look on each side of a template literal for `>{` and `}<`.
 const JSX_CHILD_CONTEXT_WINDOW = 40;
 const JSX_CHILD_BEFORE_RE = />\s*\{\s*$/;
 const JSX_CHILD_AFTER_RE = /^\s*\}\s*</;
 
 /**
- * True if the template literal spanning `matchStart`..`matchEnd` in `code`
- * (backtick-to-backtick, inclusive) is a JSX expression child — `>{` right
- * before it, `}<` right after — the shape `<h2>{\`...\`}</h2>` produces.
- * See rule 4's own doc comment in `extractClassStrings` for why that shape
- * specifically is excluded from the catch-all template-literal scan.
+ * Whether the template literal from `matchStart` to `matchEnd` is a JSX child: `>{` right before
+ * it, `}<` right after (`<h2>{`…`}</h2>`). That's text, so rule 4 skips it.
  */
 function isJsxExpressionChildTemplateLiteral(code: string, matchStart: number, matchEnd: number): boolean {
   const before = code.slice(Math.max(0, matchStart - JSX_CHILD_CONTEXT_WINDOW), matchStart);
@@ -195,10 +145,8 @@ function pushTemplateLiteralBody(body: string, into: Set<string>): void {
   pushTokens(body.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, () => '$'), into);
 }
 
-// A string on either side of a comparison is a value being tested, not a
-// class: in `clsx(lang === 'diff' && 'bg-green-6/10')` only the second
-// string is classes. Without this, 'diff' was warned about as an unknown
-// class (and `tone === 'code' ? 'a' : 'b'` warned about "code").
+// A string in a comparison is a value, not classes: in `clsx(lang === 'diff' && 'bg-green-6/10')`
+// only the second one is.
 const COMPARED_BEFORE_RE = /[=!]==?\s*$/;
 const COMPARED_AFTER_RE = /^\s*[=!]==?/;
 
@@ -215,13 +163,8 @@ function pushClassLikeStrings(text: string, into: Set<string>): void {
   }
 }
 
-// Matches a JSX opening/self-closing tag's name, e.g. the `a` in `<a href=`
-// or `<a>`, the `img` in `<img />` — lowercase-only, since intrinsic HTML
-// elements in JSX must start lowercase (a capitalized `<Section>` is a
-// component reference, never a real DOM tag, and is naturally excluded by
-// this pattern rather than needing a separate filter). Used to drive
-// reset.ts's buildResetCSS() — only the tags a project actually renders
-// need their reset rules in the static kbach.css.
+// A lowercase JSX tag name (`<a`, `<img />`); components start with a capital. For the reset, which
+// only needs the tags a project uses.
 const JSX_TAG_RE = /<([a-z][a-zA-Z0-9]*)[\s/>]/g;
 
 /** Exported for tests only — internal to the plugin otherwise. */
@@ -240,20 +183,17 @@ export function extractClassStrings(rawCode: string): string[] {
 }
 
 /**
- * Every class candidate in the file (`tokens`, all of which get CSS), and the ones written where a
- * class is certain (`checked`): `className=`/`kb=` and the `clsx(`/`cn(`/`kb(`… arguments. Only
- * those are worth an "Unknown class" warning. Rule 4's catch-all reads every other template literal
- * too, so a sentence (`Read about ${title}`) or a CSS value (`-${h}px 0px`) there gets candidates
- * that are just words; generating nothing for them is harmless, warning about them was noise
- * (2026-12-17, reported from a real React Router app: "Read", "about", "0px", "co-worker." …).
+ * Every class candidate in the file (`tokens`, which all get CSS), and those written where a class
+ * is certain (`checked`): `className=`, `kb=` and composer-call arguments. Only those get an
+ * "Unknown class" warning: rule 4 reads every other template literal too, where words (`Read about
+ * ${title}`) aren't classes.
  */
 export function extractClassCandidates(rawCode: string): { tokens: string[]; checked: Set<string> } {
   const code = stripComments(rawCode);
   const found = new Set<string>();
 
-  // 1. Simple string attrs: className="..." or kb="...".
-  // A value may run over several lines. One that does and holds code isn't a
-  // value: the text `className="` in a string, paired with a later quote.
+  // 1. String attributes: className="..." or kb="...". A value spanning lines that holds code isn't
+  //    one: it's `className="` in a string, paired with a later quote.
   const simpleRe = /(?:className|kb)=(?:"([^"]{0,20000})"|'([^']{0,20000})')/g;
   let m: RegExpExecArray | null;
   while ((m = simpleRe.exec(code)) !== null) {
@@ -262,14 +202,8 @@ export function extractClassCandidates(rawCode: string): { tokens: string[]; che
     else pushTokens(value, found);
   }
 
-  // 2. JSX expression block: className={...} — brace-tracking for nested {}.
-  // `\b` anchors both patterns below to a whole identifier — without it,
-  // "kb"/"cn" match as bare substrings of any longer minified identifier
-  // (e.g. "...arkb={" or "reactCn("), and a stray huge minified/vendor file
-  // under an `include` dir could otherwise produce thousands of spurious
-  // matches. MAX_BLOCK_SCAN_LEN caps the manual depth-scan walk per match so
-  // a malformed/never-closing match can't walk to EOF of a large file —
-  // bounds each match's cost regardless of file size or match count.
+  // 2. className={...}, with nested braces counted. `\b` keeps `kb` and `cn` from matching inside
+  //    longer names in minified files, and MAX_BLOCK_SCAN_LEN stops a block that never closes.
   const MAX_BLOCK_SCAN_LEN = 20_000;
   const jsxExprRe = /\b(?:className|kb)=\{/g;
   while ((m = jsxExprRe.exec(code)) !== null) {
@@ -306,18 +240,8 @@ export function extractClassCandidates(rawCode: string): { tokens: string[]; che
     if (depth === 0) pushClassLikeStrings(block, found);
   }
 
-  // 4. Any other template literal in the file — catches one assigned to a
-  // variable and spread into className some other way. Harmless to double-
-  // scan one already caught above — `found` is a Set. Skips one shaped
-  // like a JSX expression child (`>{` ... `}<` — the only place a
-  // template literal can appear as JSX display text; a literal backtick
-  // character in real JSX text is just a character, never template-
-  // literal syntax) — that's plain prose, never a class source, and rules
-  // 1–3 already cover every className=/kb=/composer-call shape that
-  // actually assigns a template literal to styling. Reported live: a
-  // heading like `<h2>{\`kb() — runtime-assembled class strings\`}</h2>`
-  // had every word split out as its own false-positive class candidate
-  // ("runtime-assembled", "strings", …) with nothing to fix.
+  // 4. Any other template literal: one assigned to a variable and used as a className elsewhere.
+  //    Except a JSX child (`>{`…`}<`), which is text.
   const checked = new Set(found);
   const templateRe = /`([^`]{1,2000})`/g;
   while ((m = templateRe.exec(code)) !== null) {
@@ -334,12 +258,9 @@ const MAX_SCAN_DEPTH = 10;
 const DEFAULT_FILE_MATCH = /\.(tsx?|jsx?)$/;
 
 /**
- * Whether `file` is one the initial scan (`scanDir` over each of `includeDirs`) reads: a source
- * file under one of them, not in a skipped or dot folder. The dev server's watcher reports every
- * file under the project root, and its handlers used to scan any changed .js/.ts outside
- * node_modules: a production build written while it ran (`build/client/assets/three-….js`) was
- * scanned, and three.js's minified `"[\\[\\]\\.:\\/]"` became two broken rules in kbach.css
- * (2026-12-17). Now the watcher reads exactly what a fresh start does.
+ * Whether the first scan reads `file`: a source file under an include folder, not in a skipped or
+ * dot folder. The dev server's watcher reports every file under the root, a build's output
+ * included.
  */
 export function isScannedSourceFile(root: string, includeDirs: readonly string[], file: string): boolean {
   if (!DEFAULT_FILE_MATCH.test(file)) return false;
@@ -354,12 +275,8 @@ export function isScannedSourceFile(root: string, includeDirs: readonly string[]
 }
 
 /**
- * Recursively walks `dir`, calling `onFile` for every entry matching
- * `fileMatch` (source files by default). Shared by scanning source files
- * for class strings (the default) and — via a different `fileMatch` —
- * scanning the project's own stylesheets for literal class selectors (see
- * unknownClassWarnings.ts) — the walking logic (skip dirs, depth cap,
- * unreadable-file handling) is identical either way.
+ * Walks `dir` and calls `onFile` for each file matching `fileMatch`: source files by default, or
+ * the project's stylesheets (unknownClassWarnings.ts).
  */
 export function scanDir(
   dir: string,

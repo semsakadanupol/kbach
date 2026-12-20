@@ -2,18 +2,11 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { getGlobalThemeMode, seedDefaultMode, subscribeGlobalDarkMode, type ThemeMode } from './darkModeStore';
 
 /**
- * The exact shape `@react-native-async-storage/async-storage`'s default
- * export already has — pass it directly as `persist`. Any other async
- * key-value store (MMKV, SecureStore, a custom backend, ...) works too, as
- * long as it exposes these two methods with this signature. Kept minimal
- * on purpose: `ThemeProvider` never imports a storage library itself (see
- * `darkModeStore.ts`'s own doc comment on why this package forces no real
- * native dependency on consumers who don't want persistence) — deliberately
- * NOT a `boolean`-only option that reaches for AsyncStorage internally,
- * since Metro resolves every `require()`/`import` target at BUNDLE time
- * regardless of try/catch, so a library-internal "if installed, use it"
- * check can't actually degrade gracefully when the package is absent — an
- * injected adapter sidesteps that entirely.
+ * The shape of `@react-native-async-storage/async-storage`'s default export, so it can be passed
+ * straight to `persist`. Any async key-value store with these two methods works.
+ *
+ * The app passes the storage in. This package can't import AsyncStorage "if installed": Metro
+ * resolves every import at bundle time, so a missing package breaks the bundle.
  */
 export interface ThemeStorageAdapter {
   getItem(key: string): Promise<string | null>;
@@ -29,25 +22,17 @@ function isThemeMode(value: string | null): value is ThemeMode {
 export interface ThemeProviderProps {
   children: ReactNode;
   /**
-   * Applied once, on this provider's first mount, but ONLY if nothing has
-   * made an explicit mode choice yet (see
-   * `darkModeStore.ts::seedDefaultMode`) — an explicit prior choice always
-   * wins over a component's own default. If `persist` is also set and a
-   * persisted mode is found, the persisted mode wins over this fallback.
+   * Used once on first mount, only if no mode was chosen yet. A saved mode from `persist` wins over
+   * it.
    */
   defaultMode?: ThemeMode;
   /**
-   * Opt-in persistence across app launches — `false` by default (this
-   * package never persists on its own; see `darkModeStore.ts`'s doc
-   * comment). Pass a storage adapter to enable it:
+   * Keeps the mode across app launches. Off by default. Pass a storage adapter to turn it on:
    * ```tsx
    * import AsyncStorage from '@react-native-async-storage/async-storage';
    * <ThemeProvider persist={AsyncStorage}>...
    * ```
-   * The persisted value (if any) is read once on mount and applied via the
-   * same "don't clobber a real choice already in flight" guard
-   * `seedDefaultMode`/`defaultMode` uses; every later explicit mode change
-   * is written back automatically for as long as this provider stays
+   * The saved mode is read once on mount. Every later change is saved while this provider is
    * mounted.
    */
   persist?: ThemeStorageAdapter | false;
@@ -57,29 +42,18 @@ let mountedProviderCount = 0;
 let warnedMultipleProviders = false;
 
 /**
- * Optional — `useTheme()` reads `darkModeStore.ts`'s global store directly
- * and works anywhere without this mounted at all. The only thing this
- * component does is seed that store's initial `defaultMode` once, for apps
- * that want to declare a startup default in JSX rather than calling
- * `setGlobalThemeMode()` imperatively before their first render. It
- * renders `children` as-is — no Context.Provider, since there's no value
- * left to distribute; `useTheme()` never reads from Context.
+ * Optional: `useTheme()` reads the global store and works without it. This only sets the starting
+ * mode, and optionally saves it. It renders `children` as they are, with no Context.
  *
- * Because the store is global, MULTIPLE mounted providers would each try
- * to seed the exact same store rather than getting their own scoped
- * state — mounting more than one is very likely a mistake, so this warns
- * once in dev.
+ * The store is global, so a second provider is almost always a mistake; it warns once in
+ * development.
  */
 export function ThemeProvider({ children, defaultMode = 'system', persist = false }: ThemeProviderProps) {
   useEffect(() => {
     mountedProviderCount++;
     if (mountedProviderCount > 1 && !warnedMultipleProviders) {
       warnedMultipleProviders = true;
-      // Plain text, no ANSI/`%c` — this file runs on real native (RN's
-      // on-device LogBox, which renders raw text only) as well as Expo Web,
-      // so it can't assume a real browser console the way
-      // @kbach/react's own ThemeProvider.tsx can. One short line per fact
-      // instead reads cleanly in both places without needing any styling.
+      // Plain text: the on-device LogBox shows raw text only.
       console.warn(
         '[Kbach] Multiple <ThemeProvider> instances are mounted at once.\n' +
           'Dark mode is one global store — useTheme() reads it everywhere, not scoped per provider — so their defaultMode/persist seeds will fight over the same state.\n' +
@@ -91,15 +65,9 @@ export function ThemeProvider({ children, defaultMode = 'system', persist = fals
     };
   }, []);
 
-  // Seed the store's default exactly once per provider instance — a
-  // second effect run (e.g. React 18 Strict Mode's mount/unmount/remount
-  // in dev) must not re-seed, since by then the user may have already
-  // toggled the theme and a re-seed would stomp that back to the default.
-  // With `persist` set, the persisted value (if any) is read first and
-  // takes priority over `defaultMode` — `seedDefaultMode`'s own "only if
-  // no explicit choice yet" guard means neither this nor the persisted
-  // read can ever clobber a real toggle that happens to race ahead of the
-  // (inherently async) storage read.
+  // Seed only once per provider, so React Strict Mode's second mount can't undo a toggle. A saved
+  // mode wins over `defaultMode`. `seedDefaultMode` never overrides a choice that was made first,
+  // so a toggle before the async read finishes is kept.
   const seeded = useRef(false);
   useEffect(() => {
     if (seeded.current) return;
@@ -122,26 +90,17 @@ export function ThemeProvider({ children, defaultMode = 'system', persist = fals
     return () => {
       cancelled = true;
     };
-    // Deliberately NOT reactive to `defaultMode`/`persist` changing after
-    // mount — this is a one-time initial seed, not a controlled prop; a
-    // later change on a live provider shouldn't silently override whatever
-    // the user has since chosen.
+    // Not reactive on purpose: a later prop change must not override what the user picked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Write every later explicit mode change back to storage, for as long as
-  // this provider stays mounted. Deliberately does NOT fire for the initial
-  // seed above (`subscribeGlobalDarkMode` only notifies on `notify()`,
-  // which the seed path does call — so the just-read value gets written
-  // straight back once; harmless, since it's already what's in storage,
-  // just a redundant no-op write).
+  // Save every later mode change while mounted. The seed above also triggers one write of the value
+  // just read; that's harmless.
   useEffect(() => {
     if (!persist) return;
     return subscribeGlobalDarkMode(() => {
       persist.setItem(PERSIST_STORAGE_KEY, getGlobalThemeMode()).catch(() => {
-        // Storage write failed (quota/permissions/etc) — the in-memory
-        // mode is still correct for this session, it just won't survive
-        // the next launch. Nothing actionable to do here.
+        // Saving failed. The mode still works for this session.
       });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { listZipEntryNames } from '../../zipEntries';
+import { rel } from '../../ui';
 import type { DoctorCheckResult } from '../types';
 
 const APK_CANDIDATES = [
@@ -9,16 +10,8 @@ const APK_CANDIDATES = [
 ];
 
 /**
- * The specific "installed/updated kbach after your last native build"
- * failure mode react-native/AGENTS.md documents can't be told apart from
- * "never built at all" just by checking `node_modules` (packageInstalled.ts
- * only proves the JS package is on disk, not that the Android build has
- * ever picked it up) — this check actually opens the last built APK (a
- * zip) and looks for the real prebuilt `.so` react-native/android/src/main/
- * jniLibs ships as (`libkbach_core_engine.so`, confirmed against this
- * repo's own build output), then cross-checks the APK's own mtime against
- * the installed package's, since a present-but-STALE `.so` from a build
- * that predates a later `npm update` is the exact scenario worth flagging.
+ * Whether the last built APK has the engine (`libkbach_core_engine.so`), and was built after the
+ * package was installed. An APK from before an `npm update` has the old engine.
  */
 export function checkNativeModuleInApk(root: string): DoctorCheckResult | null {
   const hasAndroidDir = existsSync(join(root, 'android'));
@@ -40,7 +33,7 @@ export function checkNativeModuleInApk(root: string): DoctorCheckResult | null {
     return {
       label: 'Native module present in the last built APK',
       status: 'fail',
-      fix: 'No built APK found under android/app/build/outputs/apk/ — run: npx react-native run-android',
+      fix: 'No APK built yet. Build one: npx react-native run-android',
     };
   }
 
@@ -49,7 +42,7 @@ export function checkNativeModuleInApk(root: string): DoctorCheckResult | null {
     return {
       label: 'Native module present in the last built APK',
       status: 'fail',
-      fix: `Couldn't read ${apkPath} as a zip (unusual — a ZIP64 APK, or not a real APK) — rebuild to be safe: npx react-native run-android`,
+      fix: `Couldn't open ${rel(root, apkPath)}. Rebuild it: npx react-native run-android`,
     };
   }
 
@@ -58,7 +51,7 @@ export function checkNativeModuleInApk(root: string): DoctorCheckResult | null {
     return {
       label: 'Native module present in the last built APK',
       status: 'fail',
-      fix: `${apkPath} doesn't contain kbach's native module — run: npx react-native run-android`,
+      fix: `${rel(root, apkPath)} was built without Kbach. Rebuild: npx react-native run-android`,
     };
   }
 
@@ -67,7 +60,7 @@ export function checkNativeModuleInApk(root: string): DoctorCheckResult | null {
     return {
       label: 'Native module present in the last built APK',
       status: 'fail',
-      fix: `@kbach/react-native was installed/updated after ${apkPath} was built — rebuild: npx react-native run-android`,
+      fix: `@kbach/react-native changed after the last build. Rebuild: npx react-native run-android`,
     };
   }
 

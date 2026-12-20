@@ -10,11 +10,8 @@ export type { ThemeScriptOptions } from './themeScript';
 export { resolveKbachConfig, applyKbachConfig } from './config';
 export type { KbachConfig, KeyframesSteps } from './config';
 
-// Dark mode: `useTheme()` is the one hook — works anywhere, with or
-// without a `<ThemeProvider>` mounted, since it reads darkModeStore.ts's
-// global store directly. The raw store functions below remain exported
-// for non-React usage (event handlers, plain scripts) — anything that
-// isn't a React component and can't call a hook.
+// Dark mode: `useTheme()` works with or without `<ThemeProvider>`. The store's functions are
+// exported too, for code outside React.
 export { useTheme } from './useTheme';
 export type { ThemeState } from './useTheme';
 export { ThemeProvider } from './ThemeProvider';

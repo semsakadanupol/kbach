@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,9 +6,8 @@ import { build } from 'vite';
 import { kbach } from './index';
 
 /**
- * Variant groups through a real Vite build (2026-11-28), not just the plugin's functions: a
- * small project with a group in a JSX attribute and in a template literal, built with the
- * plugin. What reaches the bundle is the flat classes, and kbach.css has a rule for each.
+ * Variant groups in a real Vite build: the bundle gets the flat classes, and kbach.css a rule for
+ * each.
  */
 describe('variant groups in a real Vite build', () => {
   it('ships the flat classes and writes their CSS', async () => {

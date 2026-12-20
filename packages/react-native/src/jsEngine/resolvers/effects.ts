@@ -1,11 +1,4 @@
-/**
- * Port of `resolvers/effects.rs`'s `native_shadow_declarations` (and its
- * backing `native_shadow_value` tier table) only — the rest of effects.rs
- * (`shadow_value`'s web `box-shadow` scale, text-shadow, blend modes,
- * animate-*, transition/duration/delay/ease, cursor/select/pointer-events)
- * is web/CSS-only with no RN equivalent and stays excluded, mirroring
- * `resolve_utility_native`'s doc comment.
- */
+/** A copy of `resolvers/effects.rs`'s native shadows only. The rest of effects.rs is web-only. */
 import { decl, type Declaration } from '../shared';
 import type { ParsedClass } from '../parser';
 
@@ -34,11 +27,8 @@ function nativeShadowValue(key: string): NativeShadow | null {
 }
 
 /**
- * Emits flat declarations only (including two synthetic `shadow-offset-x`/
- * `shadow-offset-y` keys resolveStyle.ts merges into a nested
- * `shadowOffset: {width, height}` object). Arbitrary shadow values
- * (`shadow-[...]`) aren't supported — a raw CSS box-shadow string has no
- * mechanical translation into RN's discrete shadow keys.
+ * Gives flat declarations, including `shadow-offset-x` and `shadow-offset-y`, which resolveStyle.ts
+ * merges into `shadowOffset: {width, height}`. Arbitrary `shadow-[...]` isn't supported.
  */
 export function nativeShadowDeclarations(parsed: ParsedClass): Declaration[] | null {
   if (parsed.utility !== 'shadow' || parsed.isArbitrary) return null;

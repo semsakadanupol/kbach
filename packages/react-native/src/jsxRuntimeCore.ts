@@ -1,16 +1,6 @@
 /**
- * className-interception logic behind jsx-runtime.tsx — the NATIVE
- * (Android/iOS) entry only. Expo Web / react-native-web goes through
- * jsxRuntimeCoreWeb.ts instead (real CSS + `dataSet`, not a resolved
- * `style` object — genuinely different interception behavior, not just a
- * different resolve function, since real CSS selectors already react to a
- * DOM attribute change on their own with no React re-render involved at
- * all; see that file's own doc comment). See jsx-runtime.tsx's doc comment
- * for why native and web need to be separate entry files in the first
- * place (short version: @kbach/react-native ships pre-built dist/ output,
- * and Metro's `.web.js` platform-extension resolution only swaps between
- * two already-built sibling files, not source-level imports a single
- * tsup/esbuild build already flattened away).
+ * The `className` handling behind jsx-runtime.tsx, for native only. Expo Web uses
+ * jsxRuntimeCoreWeb.ts, where classes become real CSS that reacts to the page by itself.
  */
 import { jsx as _jsx, jsxs as _jsxs } from 'react/jsx-runtime';
 import { Fragment, useCallback, useRef, useState, useSyncExternalStore } from 'react';
@@ -32,29 +22,15 @@ export type { JSX } from 'react';
 
 export type ResolveStyleFn = (classString: string, pressed?: boolean) => StyleObject;
 
-// Matches a bare `var(--token-name)` reference anywhere in a className —
-// deliberately the SAME syntax real CSS custom properties use (not a
-// Kbach-specific spelling), since Expo Web already resolves this exact
-// text natively via real CSS with zero code here (see
-// jsxRuntimeCoreWeb.ts's own doc comment); this is what gives native an
-// equivalent for the same className, not a parallel dialect.
+// A `var(--token-name)` anywhere in a className: the same syntax as CSS, so one className works on
+// the web and on native.
 const DYNAMIC_TOKEN_MATCH_RE = /var\(--([a-zA-Z0-9-]+)\)/g;
 
 /**
- * Substitutes every `var(--name)` occurrence in `classStrRaw` whose `name`
- * is currently registered via `setDynamicToken()` with its literal current
- * value, BEFORE the string ever reaches `resolveStyle()` — so from
- * resolveStyle's own perspective, `w-[var(--sidebar-width)]` is just an
- * ordinary arbitrary value like `w-[240px]` would be, reusing every
- * existing arbitrary-value code path (including the calc()/clamp()
- * reduction and invalid-value warning added alongside this) for free,
- * rather than needing its own separate resolution logic. An UNREGISTERED
- * token name is left untouched — it then falls through to the same
- * "not a valid native value" warning any other unresolvable arbitrary CSS
- * text already gets (see resolve_style.rs's own `rn_style_value` doc
- * comment), which is correct: a `var()` naming nothing this app ever set
- * genuinely isn't resolvable on native, same as it would be invalid CSS on
- * web if nothing ever defined that custom property either.
+ * Replaces each `var(--name)` whose name was set with `setDynamicToken()` with its current value,
+ * before `resolveStyle()`. Then `w-[var(--sidebar-width)]` is an ordinary arbitrary value like
+ * `w-[240px]`. A name that was never set stays as it is and gets the usual "not a valid native
+ * value" warning.
  */
 function substituteDynamicTokens(classStrRaw: string): string {
   if (!classStrRaw.includes('var(--')) return classStrRaw;
@@ -64,20 +40,10 @@ function substituteDynamicTokens(classStrRaw: string): string {
   });
 }
 
-// Cheap pre-check before bothering to split+parse every token — matches
-// the SHAPE parsePercentRelativeExpr actually accepts (w-[calc(...%...)]/
-// h-[calc(...%...)], and now also w-[min(...%...)]/max(...)/clamp(...))
-// closely enough to gate the more expensive per-token work in
-// processElement's dispatch, without duplicating that function's own
-// parsing logic. Deliberately `.*`, not `[^)]*`, between the parens — a
-// nested paren (`w-[calc((100%/2)-10px)]`, now supported since
-// layoutCalc.ts's evaluator understands `/` and nesting) contains a `)`
-// of its own, which `[^)]*` can never match past regardless of
-// backtracking — that silently disqualified every nested-paren token from
-// this hint, so it never even reached the real parser at all. A false
-// POSITIVE here only costs an extra parse attempt that correctly returns
-// null; a false NEGATIVE silently drops a feature — so this errs toward
-// matching too much, never too little.
+// A quick check before parsing every token, matching what parsePercentRelativeExpr accepts:
+// `w-[...]` or `h-[...]` with a calc, min, max or clamp that has a `%`. `.*` rather than `[^)]*`,
+// so nested parentheses (`w-[calc((100%/2)-10px)]`) match. Too many matches only cost a parse; too
+// few would drop the feature.
 const PERCENT_RELATIVE_CALC_HINT_RE = /[wh]-\[(calc|min|max|clamp)\(.*%.*\)\]/;
 
 /** Every `w-[calc(...)]`/`h-[calc(...)]`/`w-[min(...)]`/`max(...)`/`clamp(...)` token in `classStrRaw` that resolves via `parsePercentRelativeExpr` — usually 0, at most 2 (one per property). */
@@ -98,38 +64,18 @@ function stripPercentRelativeCalcTokens(classStrRaw: string): string {
     .join(' ');
 }
 
-// hover:/focus:/disabled:/data-[...]:/aria-[...]:/the static aria-*
-// shortcuts — unlike dark:/active:/responsive, resolveStyle (the Rust
-// engine and its JS-fallback port alike) has no parameter slot for these
-// at all: its FFI signature (classString, themeJson, colorScheme, pressed,
-// width) is fixed, and widening it would mean regenerating the JNI
-// TurboModule spec AND rebuilding the committed Android .so binary — see
-// README.md's "PREBUILT BINARY" section for why that's a separately
-// fragile process this deliberately avoids touching. Instead, all of these
-// are resolved entirely HERE, above resolveStyle: each qualifying token is
-// rewritten (its own qualifying modifier names stripped from the chain)
-// when every one currently holds, or dropped entirely when any doesn't —
-// so resolveStyle only ever sees classes built from modifiers it already
-// understands, the same "rewrite before it reaches resolveStyle" approach
-// `substituteDynamicTokens` already uses for `var(--x)`.
+// hover:, focus:, disabled:, data-[...]:, aria-[...]: and the aria-* shortcuts are handled here,
+// before resolveStyle. resolveStyle's native signature (classString, themeJson, colorScheme,
+// pressed, width) has no room for them, and changing it means a new TurboModule spec and a new
+// `.so`. A class is kept, with those variants replaced, when they all hold, and dropped when one
+// doesn't.
 //
-// data-[...]:/aria-[...]:/the static aria-* shortcuts specifically read
-// straight off the element's OWN props (`hostRest['data-key']`/
-// `hostRest['aria-key']`) — no ReactiveElement wrapping needed for these
-// EITHER, same reasoning `disabled:` already established: whatever passed
-// this element its `aria-expanded`/`data-state` prop re-renders it
-// naturally via ordinary React prop flow the moment that value changes, no
-// extra subscription required. Real Tailwind's web equivalent matches a
-// literal DOM attribute value via `[data-key="value"]`/`[aria-key="value"]`
-// — the native counterpart here is the element's own prop of the same
-// name, not a DOM attribute (RN has no DOM), which is as close an
-// analogue as a flat props object can get.
+// data-[...]:, aria-[...]: and the aria-* shortcuts read the element's own props (`data-key`,
+// `aria-key`), as on the web they read the element's attributes. A prop change re-renders the
+// element anyway, so they need no subscription.
 const STATE_MODIFIER_NAMES = new Set(['hover', 'focus', 'disabled']);
 
-// The 9 static aria-* shortcuts registry.rs's own static MODIFIERS table
-// registers (`[aria-expanded="true"]` etc. on web) — kept in sync by hand
-// with that table, same as every other web/native parity pairing in this
-// file.
+// The 9 static aria-* shortcuts from registry.rs's MODIFIERS table. Keep the two lists the same.
 const STATIC_ARIA_SHORTCUT_NAMES = new Set([
   'aria-checked', 'aria-disabled', 'aria-expanded', 'aria-hidden',
   'aria-pressed', 'aria-readonly', 'aria-required', 'aria-selected', 'aria-busy',
@@ -141,25 +87,10 @@ interface ElementStates {
   disabled: boolean;
 }
 
-// Cheap pre-check, same shape/purpose as PERCENT_RELATIVE_CALC_HINT_RE —
-// gates the more expensive per-token splitRespectingBrackets work below.
-// `(^|\s|:)` — a modifier can be preceded by the start of a token, a space
-// (start of a NEW token), OR another modifier's own trailing ":" (chained,
-// e.g. "sm:dark:bg-red-6" or "hover:focus:bg-red-6") — not just `(^|\s)`,
-// which only catches a modifier written FIRST in its chain and silently
-// misses it whenever something else precedes it. Confirmed as a real,
-// reproducible gap (not a hypothetical): `/(^|\s)dark:/.test("sm:dark:bg-
-// red-6")` is `false`, meaning that element would never get wrapped in
-// ReactiveElement and its color would silently freeze on a dark-mode
-// toggle — exactly the historical symptom this whole file's reactivity
-// mechanism exists to prevent, just triggered by chain ORDER instead of a
-// missing subscription. Applies to every one of this file's own modifier-
-// presence regexes below, not just the state ones. `data-\[`/`aria-\[`
-// deliberately don't try to match their own closing `]:` here — the
-// bracket content can contain almost anything (colons included, e.g.
-// `data-[state=open]:`), so this only checks the opening shape is present
-// SOMEWHERE and lets the real per-token parse below sort out the rest; a
-// false positive here just costs one wasted split, never a wrong result.
+// A quick check before splitting each token. A variant can follow the start, a space, or another
+// variant's ":" ("sm:dark:bg-red-6"); checking only the start or a space misses chained variants.
+// The same holds for every check below. data-\[ and aria-\[ only check the start; the real parse
+// below handles the rest.
 const STATE_MODIFIER_HINT_RE =
   /(^|\s|:)(hover|focus|disabled|aria-checked|aria-disabled|aria-expanded|aria-hidden|aria-pressed|aria-readonly|aria-required|aria-selected|aria-busy):|data-\[|aria-\[/;
 
@@ -186,22 +117,12 @@ function isAriaTruthy(value: unknown): boolean {
 }
 
 /**
- * Resolves ONE modifier name's current truth for the "reads from this
- * element's own state/props" family this file handles above resolveStyle
- * — `null` for anything else (an ancestor/sibling/media modifier this
- * function has no opinion on, left for `resolveStyle` itself to handle or
- * not).
+ * Whether one variant holds, for the variants that read this element's own state or props; `null`
+ * for any other variant.
  *
- * Deliberately never looks past `hostRest` (THIS element's own props) —
- * there's no `group-disabled:`-style cascade on native to walk up through,
- * so a parent's `disabled`/`aria-*`/`data-*` prop is invisible here on
- * purpose. Confirmed as a real, easy-to-hit footgun: `<Pressable
- * disabled><Text className="disabled:...">` returns `null` for `Text`
- * (never `true`), so the modifier is silently treated as unsatisfied —
- * nothing warns, since from this function's own perspective a `null` here
- * is indistinguishable from "not one of my modifiers at all." See
- * this package's own AGENTS.md section 4 for the user-facing writeup of
- * the same thing.
+ * Only this element's props count: native has no `group-disabled:`. So in `<Pressable
+ * disabled><Text className="disabled:...">` the Text's `disabled:` never holds. See the package's
+ * AGENTS.md, "Variants".
  */
 function propBasedModifierState(name: string, states: ElementStates, hostRest: Record<string, unknown>): boolean | null {
   if (STATE_MODIFIER_NAMES.has(name)) return states[name as keyof ElementStates];
@@ -214,28 +135,15 @@ function propBasedModifierState(name: string, states: ElementStates, hostRest: R
 }
 
 /**
- * `resolve_style.rs`'s `STATE_HOLD_MARKER` — every prop-based state
- * modifier (`hover:`, `focus:`, `disabled:`, a `data-[...]:` or `aria-[...]:`
- * condition, a static `aria-*` shortcut) this file confirms holds
- * is REPLACED (not removed) by one of these in the token it hands
- * `resolveStyle`, so the count of narrowing modifiers — a token's
- * specificity — survives. `resolveStyle`'s two engines (native JNI and the
- * Expo Go JS fallback) both treat `_kbon` as an unconditionally-satisfied
- * modifier that counts toward specificity, so a satisfied `hover:bg-x`
- * beats a plain `bg-y` regardless of which comes first in the string —
- * the same way `dark:` already does.
+ * Same as `STATE_HOLD_MARKER` in resolve_style.rs. A state variant that holds is replaced with
+ * this, not removed, so it still counts toward specificity. Both engines treat `_kbon` as always
+ * true, so a held `hover:bg-x` beats a plain `bg-y` in either order, like `dark:`.
  */
 const STATE_HOLD_MARKER = '_kbon';
 
 /**
- * Rewrites an already-split `[...modifiers, utility]` array (see
- * `splitRespectingBrackets`): each modifier named in `namesToReplace`
- * becomes `STATE_HOLD_MARKER`, every other modifier and the utility are
- * left untouched. Replacing rather than deleting keeps the token's
- * modifier COUNT intact so `resolveStyle` can still weigh its specificity
- * against a plain class for the same property. Takes the pre-split parts
- * rather than re-splitting the token — `substituteStateModifiers` (the
- * only caller) already has them from its own presence check.
+ * Replaces each variant named in `namesToReplace` with `STATE_HOLD_MARKER` in an already split
+ * `[...variants, utility]` array. Replacing, not deleting, keeps the specificity.
  */
 function markSatisfiedStateModifiers(parts: string[], namesToReplace: Set<string>): string {
   const utility = parts[parts.length - 1] ?? '';
@@ -244,21 +152,12 @@ function markSatisfiedStateModifiers(parts: string[], namesToReplace: Set<string
 }
 
 /**
- * For each whitespace-separated token in `classStrRaw`: if it uses one or
- * more of hover:/focus:/disabled:/data-[...]:/aria-[...]:/the static aria-*
- * shortcuts, it's kept (with those specific modifiers rewritten to
- * `STATE_HOLD_MARKER`) only when EVERY one it names currently holds —
- * dropped entirely otherwise, since RN's flat style object has no cascade
- * to let an unapplied rule simply lose a specificity fight the way CSS
- * would. A token using none of these passes through unchanged.
+ * For each class that uses a state variant: keep it, with those variants replaced by
+ * `STATE_HOLD_MARKER`, when they all hold; drop it otherwise. React Native's flat style has no
+ * cascade, so a class that doesn't apply has to go. Other classes pass through.
  *
- * Token ORDER is preserved (never reordered, only filtered). Same-property
- * collisions are resolved by `resolveStyle` on "more satisfied modifiers
- * wins, ties by source order" — so `hover:bg-blue-6` beats a plain
- * `bg-red-6` whichever way round they're written, since the `_kbon` marker
- * this leaves in its place still counts as one narrowing modifier (see
- * `STATE_HOLD_MARKER`). Two equally-specific tokens (`bg-red-6 bg-blue-6`,
- * or `hover:bg-a focus:bg-b` while both hold) still go last-token-wins.
+ * The order is kept. resolveStyle settles a clash by specificity, then by order: `hover:bg-blue-6`
+ * beats `bg-red-6` either way round; two equally specific classes go last-wins.
  */
 function substituteStateModifiers(classStrRaw: string, states: ElementStates, hostRest: Record<string, unknown>): string {
   if (!STATE_MODIFIER_HINT_RE.test(classStrRaw)) return classStrRaw;
@@ -291,27 +190,13 @@ function makeElement(
 }
 
 /**
- * Resolves `classStrRaw` for a given press state and merges in `userStyle`.
- * `layoutOverrides` (only ever non-empty for a `w-[calc(...%...)]`/
- * `h-[calc(...%...)]` token — see `ReactiveElement`'s own `onLayout`
- * handling) is merged in AFTER the normal resolve, taking precedence —
- * those specific tokens are stripped out before `resolveStyle` ever sees
- * them (see `stripPercentRelativeCalcTokens`), so there's nothing to
- * collide with regardless, this is just where the computed value lands.
+ * Resolves `classStrRaw` for a press state and merges in `userStyle`. `layoutOverrides` (only for
+ * percentage calc and min/max/clamp tokens; see `ReactiveElement`) is merged on top; those tokens
+ * are removed before resolveStyle sees them.
  *
- * `states` (hover/focus/disabled) defaults to `{ hover: false, focus:
- * false, disabled: false }` when omitted — every caller still passes a
- * real value for `disabled` (read straight off the element's own `disabled`
- * prop, already reactive via ordinary prop flow with no extra wrapping
- * needed), but `hover`/`focus` are only ever tracked by `ReactiveElement`,
- * so the plain (non-reactive) call site below has no live value for them
- * and correctly treats a `hover:`/`focus:`-qualified class as never-active
- * rather than always-active — see `processElement`'s own routing check for
- * why an element using either one is never routed through the plain path
- * to begin with. `hostRest` is this element's own OTHER props (everything
- * but `className`/`style`) — read fresh on every call for
- * `data-[...]:`/`aria-[...]:`/the static aria-* shortcuts, same "always
- * live via ordinary prop flow" reasoning `disabled` already relies on.
+ * `states` defaults to all false. `disabled` comes from the element's own prop. Only
+ * `ReactiveElement` tracks `hover` and `focus`, so the plain path never treats them as active.
+ * `hostRest` is the element's other props, read for data-[...]:, aria-[...]: and aria-*.
  */
 function resolvedStyleFor(
   resolveStyle: ResolveStyleFn,
@@ -337,46 +222,20 @@ function resolvedStyleFor(
   return [resolved, userStyle];
 }
 
-// See STATE_MODIFIER_HINT_RE's own doc comment above for why these all use
-// `(^|\s|:)`, not just `(^|\s)` — a modifier chained after another one
-// (e.g. "sm:dark:", "hover:focus:") is otherwise silently missed.
+// `(^|\s|:)` so a chained variant ("sm:dark:") is found too.
 const DARK_MODIFIER_RE = /(^|\s|:)dark:/;
-// Named breakpoints (sm/md/lg/.../2xl) OR an arbitrary min-[...]:/max-[...]:
-// — both need this element to re-render on a width change (rotation,
-// split-screen, ...), same as dark: needs a re-render on a theme change.
-// Missing the arbitrary form here would be a real, silent bug: the class
-// would still resolve correctly once (nativeModifierState/
-// native_modifier_state both understand it now), just never react to a
-// LATER width change, since it'd never get wrapped in ReactiveElement at
-// all to begin with.
+// Named breakpoints and arbitrary `min-[...]:` / `max-[...]:` both need a re-render when the width
+// changes.
 const BREAKPOINT_MODIFIER_RE = /(^|\s|:)(sm|md|lg|xl|2xl):|(^|\s|:)(min|max)-\[[^\]]*\]:/;
 const HOVER_MODIFIER_RE = /(^|\s|:)hover:/;
 const FOCUS_MODIFIER_RE = /(^|\s|:)focus:/;
 /**
- * Does `classStrRaw` reference a mode-aware theme color (`{ light, dark }`)
- * by its plain name, with no `dark:`/other modifier anywhere already
- * marking it reactive? `DARK_MODIFIER_RE` etc. above only catch reactivity
- * that's visible in the class string's own TEXT — a plain `bg-surface`
- * class naming a mode-aware `surface` color looks, syntactically, identical
- * to an ordinary always-the-same-color class; nothing distinguishes them
- * without checking the theme, which is the one thing that actually knows
- * whether `surface` was declared as `{ light, dark }`.
+ * Whether the class string uses a `{ light, dark }` theme color through a plain class
+ * (`bg-surface`). The text alone can't show it; the theme can. Uses the same
+ * `classStringUsesModeAwareColor` as the JS engine: one lookup per color class, no resolve call.
  *
- * A plain, cheap theme lookup (`getTheme()` is already parsed/cached — see
- * theme.ts) via the SAME `classStringUsesModeAwareColor` the Expo Go
- * jsEngine fallback uses — no bridge/WASM round-trip needed, since
- * mode-awareness is a pure function of (class string, theme.colors),
- * entirely independent of the CURRENT color scheme. An earlier version of
- * this tried answering the question by resolving the class and peeking at a
- * marker in the result, which doubled the `resolveStyle` call count for
- * every color-bearing element on every render (caught by this file's own
- * "no reactivity overhead for a plain element" test suite) — this version
- * costs one local object-property lookup per color-family token instead.
- *
- * Confirmed via a real-device report: without this, a theme toggle only
- * visibly took effect on whichever tab happened to be open when it was
- * pressed — every other already-mounted screen kept the stale color
- * forever, since nothing ever told React to re-render it.
+ * Without it, a theme toggle updates only the screen that re-renders; other mounted screens keep
+ * the old color.
  */
 function usesModeAwareColor(classStrRaw: string): boolean {
   return classStringUsesModeAwareColor(classStrRaw, getTheme());
@@ -396,72 +255,17 @@ interface ReactiveProps {
 }
 
 /**
- * A `dark:`- or responsive-breakpoint-bearing element gets wrapped in this
- * tiny component instead of being emitted as a plain host element directly.
- * `jsx()`/`jsxs()` are plain functions invoked synchronously as part of
- * whatever OTHER component's render body wrote the JSX — they can't call
- * hooks themselves (they run conditionally/in loops along with the
- * surrounding JSX, which would violate the rules of hooks), so on their own
- * they only ever read `getGlobalDarkMode()`/the window width once, at
- * whatever moment that surrounding component happened to render. If nothing
- * in the tree ever calls `useTheme()`/`useWindowDimensions()` (or otherwise
- * subscribes) near enough to this element to force it to render again — the
- * common case, since `<ThemeProvider>` itself deliberately doesn't
- * subscribe (see its own doc comment) and most screens never call either
- * hook at all — this element's colors/layout would silently freeze at
- * whatever they were on first mount, never reacting to a theme change or a
- * device rotation/resize again.
+ * Elements with `dark:`, breakpoints, `var(--x)`, a mode-aware color, `hover:`/`focus:` or a
+ * percentage size are wrapped in this component. `jsx()` is a plain function and can't use hooks,
+ * so on its own it reads dark mode and the width once. This component subscribes to darkModeStore,
+ * dynamicTokens and `useWindowDimensions()`, and re-renders with a new `style` on the same host
+ * element, without a remount, like any other style prop change. The subscriptions are always made,
+ * so the hook list never changes.
  *
- * This component fixes that by subscribing to darkModeStore, dynamicTokens
- * (both via `useSyncExternalStore`), and `useWindowDimensions()` itself —
- * a REAL React component can call hooks, so this one re-renders on every
- * dark-mode, dynamic-token, or dimension change independent of what any
- * ancestor does, recomputing `finalStyle` fresh each time and passing it
- * down as an ordinary prop on the SAME host element instance (same `key`
- * as ever — see `elementKey` below). That's deliberately no different from
- * how any other prop-driven style update works in React Native (e.g. an
- * `Animated`/`Reanimated` value, or a `useState`-backed style toggled from
- * a button press) — ordinary reconciliation re-applies a changed `style`
- * prop to an already-mounted host component without remounting it, and
- * there's nothing dark-mode/breakpoint/token-specific that would make this
- * one case different. (An earlier version of this file forced a full
- * remount on every one of these changes via a synthetic `key` suffix, on
- * the theory that RN's reconciler needed one to repaint at all — removed
- * once it became clear the actual bug across all those "dark: still stale"
- * commits was upstream, in the darkModeStore/dynamicTokens subscriptions
- * themselves not firing at all in various builds, not in what happened
- * once they did fire. See git blame around 2026-08 for the removal if
- * that theory turns out to be wrong on a real device — the four key-suffix
- * helpers this used to call are gone, not merely dead code.) All three
- * store subscriptions are made unconditionally regardless of which
- * modifier(s)/token(s) the className actually uses — cheap, and keeps this
- * component's hook list fixed across renders.
- *
- * `w-[calc(...%...)]`/`h-[calc(...%...)]` — and now `min()`/`max()`/
- * `clamp()` with at least one percentage argument too (see layoutCalc.ts's
- * `parsePercentRelativeExpr`) — work differently from the other three:
- * there's no external store to subscribe to at all — the "current value"
- * IS this element's own layout,
- * which nothing knows ahead of time. `measuredBasis` (component-local
- * state, not a global store) tracks it: the FIRST render sets the
- * property to a plain `'100%'` — a real RN percentage RN's own layout
- * engine resolves correctly against the parent — purely to get an
- * `onLayout` event at all; once that fires, `measuredBasis` updates with
- * the real pixel size, and a second render computes the actual
- * `resolvePercentRelativeCalc` answer as a plain number. That's a genuine
- * measure-then-snap (briefly renders at `100%` before correcting) — there
- * is no way to know "100% of the parent" without asking RN to lay
- * something out first, same reason resolve_style.rs's constant-only
- * reducer can't handle this case at all. Re-probes on a genuine window-size
- * change (rotation, split-screen, ...) — NOT on every `onLayout` call: once
- * the computed pixel value is applied, that's itself a real layout change
- * from the `'100%'` probe render, so RN fires `onLayout` again reporting
- * it; treating that as a fresh basis would feed the already-corrected size
- * back into `resolvePercentRelativeCalc` as if it were 100% of the parent,
- * compounding smaller (or, for a percentage coefficient of exactly 100,
- * drifting without bound) on every subsequent render instead of settling
- * once. See `measure`'s own doc comment below for the guard that prevents
- * this.
+ * Percentage sizes (`w-[calc(...%...)]`, and min/max/clamp with a `%`; see layoutCalc.ts) have no
+ * store: the value depends on the element's layout. The first render uses `'100%'` to get an
+ * `onLayout`; then `measuredBasis` holds the parent size and the next render uses the real number.
+ * It measures again only when the window size changes, not on every `onLayout` (see `measure`).
  */
 function ReactiveElement({
   hostType,
@@ -475,23 +279,13 @@ function ReactiveElement({
 }: ReactiveProps): ReactElement {
   useSyncExternalStore(subscribeGlobalDarkMode, getGlobalDarkMode);
   useSyncExternalStore(subscribeDynamicTokens, getDynamicTokensVersion);
-  // The actual width value (not just the subscription) is needed now — see
-  // the windowSize-reset logic below — whereas every OTHER consumer of
-  // resolveStyle/resolvedStyleFor still reads width fresh via nativeBridge's
-  // own width parameter, not from here.
+  // The width value is needed for the reset below.
   const windowSize = useWindowDimensions();
 
   const [measuredBasis, setMeasuredBasis] = useState<{ width: number; height: number } | null>(null);
-  // Detects a genuine external resize (rotation, split-screen, ...) during
-  // render and resets measuredBasis to null so the next render re-probes at
-  // '100%' — the ONLY trustworthy way to learn the parent's current size,
-  // same reasoning the mount-time probe below already relies on. Comparing
-  // a ref against the current windowSize (React's own documented pattern
-  // for "adjust state when a prop/value changes without an extra effect
-  // frame") rather than a useEffect: this must take effect before the
-  // stale `measure` guard below gets a chance to ignore the next onLayout,
-  // and an effect would commit the stale layoutOverrides for one extra
-  // frame first.
+  // When the window size changes (rotation, split screen), reset `measuredBasis` so the next render
+  // measures at '100%' again. Done during render, not in an effect, so the old size isn't shown for
+  // one more frame.
   const lastWindowSizeRef = useRef(windowSize);
   if (lastWindowSizeRef.current.width !== windowSize.width || lastWindowSizeRef.current.height !== windowSize.height) {
     lastWindowSizeRef.current = windowSize;
@@ -500,34 +294,15 @@ function ReactiveElement({
     }
   }
   const measure = useCallback((e: LayoutChangeEvent) => {
-    // Only the FIRST onLayout after each reset (mount, or the windowSize
-    // reset above) is a real measurement of the parent — every SUBSEQUENT
-    // onLayout for this same element is self-caused: applying the computed
-    // absolute pixel value below is itself a genuine layout change from the
-    // '100%' probe render, so RN fires onLayout again reporting that new
-    // (already-correct) size. The naive version of this callback used to
-    // accept that as a new basis and recompute `calc.resolve()` against it
-    // — e.g. a 390px parent probes to 342 (100%-3rem), which itself then
-    // gets treated as the new "100%" and recomputed to 294, then 246, then
-    // 198, ... visibly shrinking every frame instead of settling once (see
-    // jsx-runtime.test.ts's regression test for this exact scenario, and
-    // never converges at all for a percentCoefficient of exactly 100).
-    // Ignoring every onLayout past the first means an explicit pixel width
-    // genuinely won't react to a parent resize that ISN'T accompanied by a
-    // window-dimension change (e.g. a sibling toggling visibility) — a real,
-    // narrower scope than before, but correctness beats that lost coverage.
+    // Only the first onLayout after a reset measures the parent. Later ones are caused by applying
+    // the computed size; using them would shrink the width every frame (390 → 342 → 294 …). So a
+    // parent that resizes without a window change isn't followed.
     const { width: w, height: h } = e.nativeEvent.layout;
     setMeasuredBasis((prev) => (prev === null ? { width: w, height: h } : prev));
   }, []);
 
-  // hover:/focus: — see `substituteStateModifiers`'s own doc comment for
-  // why these are tracked as plain local state here instead of threading
-  // through resolveStyle itself. Always called (rules of hooks — same
-  // "cheap, keeps this component's hook list fixed across renders"
-  // reasoning the three store subscriptions above already use), but the
-  // actual event-prop wiring below is scoped to elements whose className
-  // literally uses hover:/focus: respectively, same as every other
-  // conditional prop this component adds.
+  // hover: and focus: are kept as local state (see `substituteStateModifiers`). The hooks are
+  // always called; the event props are only added when the className uses hover: or focus:.
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
 
@@ -540,9 +315,7 @@ function ReactiveElement({
       const basis = measuredBasis?.[calc.property];
       layoutOverrides[calc.property] = basis === undefined ? '100%' : calc.resolve(basis);
     }
-    // Compose with the caller's own onLayout (if any) rather than silently
-    // replacing it — this is the one place ReactiveElement adds a prop
-    // beyond `style`/`key`, so it's the one place a collision is possible.
+    // Calls the caller's own onLayout too, instead of replacing it.
     const userOnLayout = hostRest.onLayout as ((e: LayoutChangeEvent) => void) | undefined;
     hostRestWithLayout = {
       ...hostRest,
@@ -555,15 +328,8 @@ function ReactiveElement({
     };
   }
 
-  // `onHoverIn`/`onHoverOut` are Pressable-specific in RN's own type
-  // surface (pointer support on iOS/Android/macOS/Windows — no-op on a
-  // touch-only device with no pointer, same as real Tailwind's `hover:`
-  // already correctly resolving to nothing on a touch-only browser via
-  // `@media (hover: hover)` — RN just has no such media-query gate, so it
-  // literally never fires instead), but composing them onto ANY host type
-  // is harmless: RN components silently ignore props they don't destructure,
-  // there being no real DOM underneath to warn about an unrecognized
-  // attribute. Composed with the caller's own handlers, same as onLayout.
+  // `onHoverIn`/`onHoverOut` fire with a pointer (mouse, trackpad), never on touch only. Other host
+  // types ignore them. The caller's own handlers are still called.
   if (HOVER_MODIFIER_RE.test(classStrRaw)) {
     const userOnHoverIn = hostRestWithLayout.onHoverIn as ((e: unknown) => void) | undefined;
     const userOnHoverOut = hostRestWithLayout.onHoverOut as ((e: unknown) => void) | undefined;
@@ -651,27 +417,13 @@ function processElement(
     return makeElement(isStaticChildren, type, rawProps, key);
   }
 
-  // Variant groups (`hover:(bg-blue-7 shadow-lg)`) and compose names (kbach.config.js's `compose`)
-  // become their flat classes before anything below reads the string. The reactivity checks look
-  // for `dark:`/`md:`/`hover:`/`focus:` after a space or a `:`, never after a group's `(`, and
-  // can't see the variants a compose name stands for: in 1.1.1-beta.0, where only the engines
-  // expanded groups, `active:(dark:bg-x)` never re-rendered on a theme toggle, `active:(md:p-8)`
-  // on a width change, and `active:(hover:x)` never got its hover handlers.
+  // Variant groups and compose names become flat classes first, so the checks below see every
+  // variant (`active:(dark:bg-x)` must still update on a theme toggle).
   const classStrRaw = flatClasses(classNameProp);
 
-  // `type` here can be a REAL RN host primitive (View, Text, Pressable, an
-  // Animated.* wrapper, ...) or a plain component YOU wrote — jsx()/jsxs()
-  // can't tell those apart (RN host components are real component
-  // references here, not plain strings the way "div" is on the web, so
-  // there's no cheap typeof check that would draw the line). Rather than
-  // guess, `className` is put back on the outgoing props below ALONGSIDE
-  // the computed `style` — a host primitive already gets everything it
-  // needs from `style` and silently ignores the extra unrecognized
-  // `className` prop (RN's native view managers never error on a prop
-  // they don't declare), while a custom component like `<PrimaryBg
-  // className="...">` now genuinely receives `className` again, exactly
-  // as its own props type expects — no manual `style`-forwarding required
-  // just to make a caller's className reach the component at all.
+  // `type` can be a host component (View, Text, Pressable …) or your own component, and jsx() can't
+  // tell which. So `className` is passed on next to the computed `style`: host components ignore
+  // it, and your component gets it.
 
   if (
     DARK_MODIFIER_RE.test(classStrRaw) ||
@@ -689,15 +441,12 @@ function processElement(
     ) as ReactElement;
   }
 
-  // No hover:/focus: to track reactively, so `disabled` is read directly
-  // off the prop the caller already passed — see `resolvedStyleFor`'s own
-  // doc comment for why that alone is enough for it to react correctly to
-  // a later prop change, with no ReactiveElement wrapping needed.
+  // No hover or focus here; `disabled` comes from the prop, which re-renders the element when it
+  // changes.
   const staticStates: ElementStates = { hover: false, focus: false, disabled: rest.disabled === true };
 
-  // Pressable is the one component that knows press state at all — style
-  // becomes a function so active: can react to it. Every other type keeps
-  // the plain, static resolution it always had (pressed is always false).
+  // Pressable knows the press state, so its style is a function and `active:` follows it. Other
+  // types use pressed = false.
   const finalStyle =
     type === Pressable
       ? (state: PressableStateCallbackType) => resolvedStyleFor(resolveStyle, classStrRaw, userStyle, state.pressed, rest, undefined, staticStates)
@@ -707,13 +456,8 @@ function processElement(
 }
 
 /**
- * `active:` needs different handling from every other modifier: whether an
- * element is "pressed" isn't a value that can be read once and reused like
- * `dark:`'s color scheme — only RN's `Pressable` ever knows it, and only
- * via a style FUNCTION it calls on every press/release
- * (`style={({pressed}) => ...}`). So for `type === Pressable` specifically,
- * `style` is built as a function instead of a static value; every other
- * element type is completely unaffected by this — same code path as before.
+ * `active:` needs Pressable's style function (`style={({pressed}) => ...}`), so for `type ===
+ * Pressable` the style is built as a function. Other types are unaffected.
  */
 export function createJsxFunctions(resolveStyle: ResolveStyleFn) {
   function jsx(type: unknown, props: Record<string, unknown> | null, key?: string): ReactElement {
@@ -728,11 +472,8 @@ export function createJsxFunctions(resolveStyle: ResolveStyleFn) {
 }
 
 /**
- * Shared jsxDEV behavior behind jsx-dev-runtime.tsx/jsx-dev-runtime.web.tsx
- * — Metro calls jsxDEV instead of jsx/jsxs in dev builds. Reuses whichever
- * platform's jsx/jsxs pair is passed in for the actual interception, then
- * patches _source/_self onto the result so React DevTools shows the
- * original file/line.
+ * The jsxDEV used by jsx-dev-runtime.tsx and jsx-dev-runtime.web.tsx. It calls the platform's jsx
+ * or jsxs, then adds _source and _self so React DevTools shows the original file and line.
  */
 type JsxFn = (type: unknown, props: Record<string, unknown> | null, key?: string) => ReactElement;
 
@@ -747,10 +488,8 @@ export function createJsxDEV(jsx: JsxFn, jsxs: JsxFn) {
   ): ReactElement {
     const element = (isStaticChildren ? jsxs : jsx)(type, props, key);
 
-    // React's dev JSX runtime freezes the returned element (and no longer
-    // even defines _source/_self as of React 19) — only patch when the
-    // object is still extensible. Same React-19 compatibility note as
-    // @kbach/react/jsx-dev-runtime.
+    // React's dev runtime may freeze the element, and React 19 has no _source/_self; only patch
+    // when the object can still be changed.
     if (source && element && typeof element === 'object' && Object.isExtensible(element)) {
       (element as any)._source = source;
       (element as any)._self = self;

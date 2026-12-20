@@ -16,4 +16,4 @@ serde_json = "1"
 # Android-only — never compiled in for the WASM build. jni's JNIEnv/JString
 # types don't need to exist (or even resolve) on wasm32-unknown-unknown.
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "0.21"
+jni = "0.22.4"

@@ -93,3 +93,19 @@ describe('package.json exports — explicit "react-native" condition (avoids a M
     expect(entry?.['react-native']).toBe(entry?.require);
   });
 });
+
+/**
+ * `react-native` is an OPTIONAL peer on purpose: the app always brings its
+ * own. As a required peer, security scanners judged this package by the
+ * oldest React Native the range allows (0.70–0.78, whose own dependencies
+ * have known CVEs), not by the one the app has installed. npm still checks
+ * the range when react-native is installed. `react` stays required.
+ */
+describe('package.json peers', () => {
+  it('keeps the react-native range, as an optional peer, and requires react', () => {
+    expect(packageJson.peerDependencies).toHaveProperty('react-native');
+    expect(packageJson.peerDependencies).toHaveProperty('react');
+    expect(packageJson.peerDependenciesMeta).toEqual({ 'react-native': { optional: true } });
+    expect(packageJson).not.toHaveProperty('dependencies');
+  });
+});

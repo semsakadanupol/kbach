@@ -52,6 +52,12 @@ up by hand, or the CLI reported it couldn't:
 npm install @kbach/react-native@beta
 ```
 
+`react-native` is an **optional** peer since 1.1.2-beta.2: the app brings its
+own, and npm doesn't add one to a project that has none. The `>=0.70.0` range
+is still checked against an installed one. (As a required peer, Socket judged
+this package by the oldest React Native in the range and its old CVEs.)
+`react` is still a required peer.
+
 The babel plugin is **required on every target, including Expo Go** — it
 injects the per-file `@jsxImportSource @kbach/react-native` pragma
 (babel-plugin.js) that routes `className` through this package's

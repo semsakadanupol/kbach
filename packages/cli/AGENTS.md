@@ -92,7 +92,9 @@ root. It updates every `llms.txt`; `npm run verify:generated` fails until you do
 - **Edit code with `recast`, never by joining strings,** so the user's formatting and
   comments stay. Two edits only add a line and are plain text: the CSS markers and
   the entry import.
-- **When unsure, don't edit.** Return `{ ok: false, reason }`; the user then gets the
+- **Config codemods go through `patchSource()`** (`src/codemods/ast.ts`): it parses,
+  prints, and gives `doctor` its "already set up" check. A codemod only holds the edit.
+- **When unsure, don't edit.** Return the reason as a string; the user then gets the
   snippet to paste.
 - **Write files with `writeFileAtomic()`,** so a crash can't leave half a file.
 - **Ask every question before the first write.** Then Ctrl+C really changes nothing.

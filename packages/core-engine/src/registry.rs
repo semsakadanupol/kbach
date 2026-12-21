@@ -8,15 +8,6 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DarkScheme {
-    Dark,
-    // No variant uses this yet (only "dark"); css.rs's wrap_dark_scheme already handles it, so a
-    // "light:" variant would only need a registry entry.
-    #[allow(dead_code)]
-    Light,
-}
-
 #[derive(Debug, Clone, Copy)]
 pub struct ModifierDef {
     /// A pseudo-class added to the selector, e.g. ":hover". See `pseudo_element` for the other
@@ -34,7 +25,8 @@ pub struct ModifierDef {
     pub descendant_selector: Option<&'static str>,
     /// Media query condition (without the "@media " prefix).
     pub media_query: Option<&'static str>,
-    pub dark_scheme: Option<DarkScheme>,
+    /// `dark:`. How it's written depends on the theme's dark mode (css.rs's `wrap_dark`).
+    pub dark: bool,
     pub is_responsive: bool,
     /// Wraps the rule in `@starting-style { ... }` (Tailwind v4's enter transitions). Only
     /// "starting".
@@ -53,7 +45,7 @@ const BASE: ModifierDef = ModifierDef {
     ancestor_selector: None,
     descendant_selector: None,
     media_query: None,
-    dark_scheme: None,
+    dark: false,
     is_responsive: false,
     starting_style: false,
     order: 0.0,
@@ -153,7 +145,7 @@ pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::n
     m.insert("details-content", ModifierDef { pseudo_element: Some("::details-content"), order: 18.59, ..BASE });
 
     // ── Dark mode (tier 30) ──────────────────────────────────────────────────
-    m.insert("dark", ModifierDef { dark_scheme: Some(DarkScheme::Dark), order: 30.0, ..BASE });
+    m.insert("dark", ModifierDef { dark: true, order: 30.0, ..BASE });
 
     // ── Other media-query modifiers (tier 35) ────────────────────────────────
     m.insert("motion-safe", ModifierDef { media_query: Some("(prefers-reduced-motion: no-preference)"), order: 35.0, ..BASE });
@@ -213,7 +205,8 @@ pub struct ResolvedModifier {
     /// The `@supports (...)` condition (without "@supports "), e.g. `"(display: grid)"` for
     /// `supports-[display:_grid]:`. css.rs wraps it like `media_query`.
     pub supports_query: Option<String>,
-    pub dark_scheme: Option<DarkScheme>,
+    /// `dark:`. How it's written depends on the theme's dark mode (css.rs's `wrap_dark`).
+    pub dark: bool,
     pub is_responsive: bool,
     /// The container query condition (without "@container "), e.g. `"(min-width: 400px)"` for
     /// `@min-[400px]:`. css.rs wraps it like `media_query`.
@@ -232,7 +225,7 @@ impl From<ModifierDef> for ResolvedModifier {
             descendant_selector: def.descendant_selector.map(String::from),
             media_query: def.media_query.map(String::from),
             supports_query: None,
-            dark_scheme: def.dark_scheme,
+            dark: def.dark,
             is_responsive: def.is_responsive,
             container_query: None,
             starting_style: def.starting_style,
@@ -324,7 +317,7 @@ impl Default for ResolvedModifier {
             descendant_selector: None,
             media_query: None,
             supports_query: None,
-            dark_scheme: None,
+            dark: false,
             is_responsive: false,
             container_query: None,
             starting_style: false,
@@ -429,7 +422,7 @@ fn self_condition(name: &str) -> Option<String> {
         && r.media_query.is_none()
         && r.container_query.is_none()
         && r.supports_query.is_none()
-        && r.dark_scheme.is_none()
+        && !r.dark
         && !r.is_responsive
         && !r.starting_style;
     if only_selector {
@@ -565,7 +558,7 @@ fn resolve_dynamic(name: &str) -> Option<ResolvedModifier> {
             && inner.pseudo_element.is_none()
             && inner.ancestor_selector.is_none()
             && inner.descendant_selector.is_none()
-            && inner.dark_scheme.is_none()
+            && !inner.dark
             && !inner.is_responsive
             && !inner.starting_style;
         if !only_at_rule {

@@ -12,7 +12,7 @@ import { parseColorFromText } from './colorValue';
 import { buildColorReplacement, isArbitraryColorToken } from './colorToken';
 import { isReactNativeProject, nativeUnsupportedReason } from './nativeUnsupported';
 import { findProjectRoot } from './projectRoot';
-import { CONFIG_FILES, LANGUAGES, clearDetectionCache, detectFile, type FileStatus } from './detectFile';
+import { CONFIG_FILES, LANGUAGES, SKIPPED_DIRS, clearDetectionCache, detectFile, isInSkippedDir, type FileStatus } from './detectFile';
 import { classesInCss, isUserStylesheet, pageCssClasses } from './userCss';
 import { readFileSync } from 'node:fs';
 import type { ColorEntry } from './defaultTheme';
@@ -545,10 +545,10 @@ function readStylesheet(fsPath: string): void {
 }
 
 /** Build output and dependencies aren't the project's own CSS. */
-const NOT_OWN_CSS = '**/{node_modules,dist,build,out,.next,.nuxt,.svelte-kit,.git,coverage}/**';
+const NOT_OWN_CSS = `**/{${SKIPPED_DIRS.join(',')}}/**`;
 
 function isOwnStylesheet(fsPath: string): boolean {
-  return isUserStylesheet(fsPath) && !/[\\/](?:node_modules|dist|build|out|\.next|\.nuxt|\.svelte-kit|\.git|coverage)[\\/]/.test(fsPath);
+  return isUserStylesheet(fsPath) && !isInSkippedDir(fsPath);
 }
 
 /**

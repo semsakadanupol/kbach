@@ -2,7 +2,7 @@
 //! every variant in the chain.
 
 use crate::parser::ParsedClass;
-use crate::registry::{self, DarkScheme};
+use crate::registry;
 use crate::resolvers::Declaration;
 use crate::theme::{DarkModeStrategy, ThemeConfig};
 use serde::Serialize;
@@ -283,16 +283,13 @@ fn apply_important(decl_text: &str) -> String {
 
 /// `selectors` is usually one; `marker:`/`selection:` have two (the element
 /// and its descendants), and an ancestor prefix has to go on each.
-fn wrap_dark_scheme(scheme: DarkScheme, strategy: DarkModeStrategy, selectors: &[String], decls: &str) -> String {
+fn wrap_dark(strategy: DarkModeStrategy, selectors: &[String], decls: &str) -> String {
     let under = |ancestor: &str| selectors.iter().map(|s| format!("{ancestor} {s}")).collect::<Vec<_>>().join(", ");
     let plain = selectors.join(", ");
-    match (scheme, strategy) {
-        (DarkScheme::Dark, DarkModeStrategy::Media) => format!("@media (prefers-color-scheme: dark) {{ {plain} {{ {decls} }} }}"),
-        (DarkScheme::Dark, DarkModeStrategy::Class) => format!("{} {{ {decls} }}", under(".dark")),
-        (DarkScheme::Dark, DarkModeStrategy::Attribute) => format!("{} {{ {decls} }}", under("[data-theme=\"dark\"]")),
-        (DarkScheme::Light, DarkModeStrategy::Media) => format!("@media (prefers-color-scheme: light) {{ {plain} {{ {decls} }} }}"),
-        (DarkScheme::Light, DarkModeStrategy::Class) => format!("{} {{ {decls} }}", under(".light")),
-        (DarkScheme::Light, DarkModeStrategy::Attribute) => format!("{} {{ {decls} }}", under("[data-theme=\"light\"]")),
+    match strategy {
+        DarkModeStrategy::Media => format!("@media (prefers-color-scheme: dark) {{ {plain} {{ {decls} }} }}"),
+        DarkModeStrategy::Class => format!("{} {{ {decls} }}", under(".dark")),
+        DarkModeStrategy::Attribute => format!("{} {{ {decls} }}", under("[data-theme=\"dark\"]")),
     }
 }
 
@@ -332,7 +329,7 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
     let mut media_wrappers: Vec<String> = Vec::new();
     let mut container_wrappers: Vec<String> = Vec::new();
     let mut supports_wrappers: Vec<String> = Vec::new();
-    let mut dark_scheme: Option<DarkScheme> = None;
+    let mut dark = false;
     let mut needs_important = parsed.important;
     let mut tiers: Vec<f64> = Vec::new();
     let mut min_width: Option<f64> = None;
@@ -401,9 +398,7 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
         if let Some(sq) = def.supports_query {
             supports_wrappers.push(sq);
         }
-        if let Some(scheme) = def.dark_scheme {
-            dark_scheme = Some(scheme);
-        }
+        dark |= def.dark;
         if def.forces_important {
             needs_important = true;
         }
@@ -468,9 +463,10 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
 
     let decl_text = if needs_important { apply_important(&decl_text) } else { decl_text };
 
-    let mut rule = match dark_scheme {
-        Some(scheme) => wrap_dark_scheme(scheme, theme.dark_mode, &selectors, &decl_text),
-        None => format!("{} {{ {decl_text} }}", selectors.join(", ")),
+    let mut rule = if dark {
+        wrap_dark(theme.dark_mode, &selectors, &decl_text)
+    } else {
+        format!("{} {{ {decl_text} }}", selectors.join(", "))
     };
 
     // Nested innermost first: `@starting-style`, then `@container`, `@supports`, and `@media`

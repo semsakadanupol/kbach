@@ -48,6 +48,23 @@ pub(crate) fn decl(property: &str, value: &str) -> Declaration {
     Declaration { property: property.to_string(), value: value.to_string() }
 }
 
+/// The named positions of `bg-*` and `object-*`. A corner can be written either way around
+/// (`left-top`, or Tailwind v4's `top-left`).
+pub(super) fn position(value: &str) -> Option<&'static str> {
+    Some(match value {
+        "top" => "top",
+        "bottom" => "bottom",
+        "left" => "left",
+        "right" => "right",
+        "center" => "center",
+        "left-top" | "top-left" => "left top",
+        "left-bottom" | "bottom-left" => "left bottom",
+        "right-top" | "top-right" => "right top",
+        "right-bottom" | "bottom-right" => "right bottom",
+        _ => return None,
+    })
+}
+
 /// A spacing step (`"4"`, `"1.75"`): `theme.spacing` first, so a theme can change any step, then
 /// Tailwind v4's formula, n × 4px, so every step works (`p-0.25`, `gap-1.75`), not just the listed
 /// ones. `"px"` is exactly 1px (`p-px`, `-mt-px`, `h-px` …) unless the theme changes it.

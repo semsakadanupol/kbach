@@ -7,8 +7,6 @@ const paint = (code: string, s: string) => (useColor ? `\x1b[${code}m${s}\x1b[0m
 
 export const green = (s: string) => paint('32', s);
 export const red = (s: string) => paint('31', s);
-export const yellow = (s: string) => paint('33', s);
-export const blue = (s: string) => paint('34', s);
 export const gray = (s: string) => paint('90', s);
 export const bold = (s: string) => paint('1', s);
 

@@ -16,7 +16,12 @@ export interface FileStatus {
 }
 
 // Dependencies and build output: classes there were written by someone else, or by a tool.
-const SKIPPED_DIR = /[\\/](?:node_modules|dist|build|out|\.next|\.nuxt|\.expo|\.svelte-kit|\.turbo|\.vercel|\.output|\.git|coverage)[\\/]/;
+export const SKIPPED_DIRS = ['node_modules', 'dist', 'build', 'out', '.next', '.nuxt', '.expo', '.svelte-kit', '.turbo', '.vercel', '.output', '.git', 'coverage'];
+
+export function isInSkippedDir(filePath: string): boolean {
+  return filePath.split(/[\\/]/).slice(0, -1).some((dir) => SKIPPED_DIRS.includes(dir));
+}
+
 const SKIPPED_FILE = /(?:\.min\.[cm]?js|\.d\.[cm]?ts|\.generated\.[cm]?[jt]sx?|\.bundle\.[cm]?js)$/i;
 // A bigger file is a bundle, or data. Checking it on every keystroke would slow the editor down.
 const MAX_LENGTH = 1_000_000;
@@ -101,7 +106,7 @@ export interface DetectOptions {
  */
 export function detectFile(filePath: string | null, languageId: string, text: string, options: DetectOptions = {}): FileStatus {
   if (!LANGUAGES.includes(languageId)) return { active: false, reason: 'Kbach reads JavaScript, TypeScript and HTML files' };
-  if (filePath && (SKIPPED_DIR.test(filePath) || SKIPPED_FILE.test(basename(filePath)))) {
+  if (filePath && (isInSkippedDir(filePath) || SKIPPED_FILE.test(basename(filePath)))) {
     return { active: false, reason: 'A dependency, build output or generated file' };
   }
   if (text.length > MAX_LENGTH) return { active: false, reason: 'Too large to check: over a million characters' };

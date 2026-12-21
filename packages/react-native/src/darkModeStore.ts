@@ -25,7 +25,7 @@ function resolveIsDark(m: ThemeMode): boolean {
 
 /**
  * Writes dark or light to the page in the form `getTheme().darkMode` asks for. Must match
- * `css.rs::wrap_dark_scheme`'s three strategies. Does nothing on native and for `'media'`. It
+ * `css.rs::wrap_dark`'s three strategies. Does nothing on native and for `'media'`. It
  * always clears the other strategies' markers, so changing the strategy leaves nothing old behind.
  */
 function applyToDom(dark: boolean): void {

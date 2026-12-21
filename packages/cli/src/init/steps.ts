@@ -7,6 +7,7 @@ import { writeFileAtomic } from '../fsAtomic';
 import { isInteractive } from '../isInteractive';
 import { writeKbachConfigIfNeeded, type DarkModeChoice } from '../configFile';
 import { writeAiRules } from '../aiRules';
+import type { PatchResult } from '../codemods/ast';
 import { Changes, cancelAndExit, elapsed, markWritten, progress, rel } from '../ui';
 import { gray, red } from '../style';
 import type { InitFlowOptions } from './types';
@@ -88,24 +89,21 @@ export async function installStep(opts: Flow, pkg: string): Promise<boolean> {
   return true;
 }
 
-type Patch = { ok: true; changed: boolean; code: string } | { ok: false; reason: string } | { changed: boolean; code: string };
-
 /**
  * Applies a codemod to `file`. Already done: says so. Unsure: leaves the file alone and shows the
  * snippet to paste.
  */
-export function editStep(opts: Flow, file: string, patch: (source: string) => Patch, what: string, snippet: string): void {
+export function editStep(opts: Flow, file: string, patch: (source: string) => PatchResult | { changed: boolean; code: string }, what: string, snippet: string): void {
   const result = patch(readFileSync(file, 'utf-8'));
-  if ('ok' in result && !result.ok) {
+  if ('reason' in result) {
     opts.changes.manual(`Couldn't safely edit ${rel(opts.root, file)} (${result.reason}). Add this yourself:`, snippet);
     return;
   }
-  const done = result as { changed: boolean; code: string };
-  if (!done.changed) {
+  if (!result.changed) {
     opts.changes.kept(file);
     return;
   }
-  if (!opts.dryRun) writeFileAtomic(file, done.code);
+  if (!opts.dryRun) writeFileAtomic(file, result.code);
   opts.changes.updated(file, what);
 }
 

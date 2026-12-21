@@ -2,7 +2,6 @@
 
 const path = require('path');
 const fs = require('fs');
-const template = require('@babel/template').default;
 
 /**
  * Adds a `@jsxImportSource @kbach/react-native` comment to each app file, so Metro's JSX goes
@@ -15,45 +14,27 @@ const template = require('@babel/template').default;
  * Plain CommonJS: it runs inside a Metro/Babel worker, which can't load TypeScript.
  */
 
-// Config path per root: undefined = not checked yet, null = no file. Only the path is cached, never
-// the AST (see `buildConfigStatement`).
-const _configPathCache = new Map();
-
-function resolveConfigPath(root) {
-  if (_configPathCache.has(root)) return _configPathCache.get(root);
-  const configPath = path.join(root, 'kbach.config.js');
-  const resolved = fs.existsSync(configPath) ? configPath : null;
-  _configPathCache.set(root, resolved);
-  return resolved;
-}
-
 // Compares paths ignoring case and separators: Metro's filename may not match `path.join`'s
 // spelling on Windows, and missing the config file here would make it require itself.
 function samePath(a, b) {
-  return !!a && !!b && path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+  return !!a && path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 }
 
 /**
- * Builds a new AST statement that applies `kbach.config.js`, or returns `null` if there's no file
- * at `root`. `root` is `process.cwd()` unless the plugin gets a `configRoot` option.
+ * A new AST statement that applies the config file.
  *
  * Never cache or reuse the node: Babel changes a node while it transforms a file, and a shared node
  * breaks Metro with "Invalid call at line <unknown>".
  *
  * No try/catch around the require: a broken config should fail the bundle where people can see it.
  */
-function buildConfigStatement(root) {
-  const configPath = resolveConfigPath(root);
-  if (configPath === null) return null;
-
-  const buildStatement = template(
-    `require('@kbach/react-native').applyKbachConfig(require(${JSON.stringify(configPath)}));`,
-  );
-  return buildStatement();
+function buildConfigStatement(template, configPath) {
+  return template(`require('@kbach/react-native').applyKbachConfig(require(${JSON.stringify(configPath)}));`)();
 }
 
-module.exports = function kbachReactNativeBabelPlugin(_babel, options) {
-  const configRoot = (options && options.configRoot) || process.cwd();
+/** `configRoot` (an option) is where `kbach.config.js` is: the folder Metro runs in by default. */
+module.exports = function kbachReactNativeBabelPlugin({ template }, options) {
+  const configPath = path.join((options && options.configRoot) || process.cwd(), 'kbach.config.js');
 
   return {
     name: 'kbach-react-native',
@@ -73,18 +54,10 @@ module.exports = function kbachReactNativeBabelPlugin(_babel, options) {
       }
 
       // Never add the statement to kbach.config.js itself; it would require itself.
-      if (samePath(filename, resolveConfigPath(configRoot))) return;
-
-      const configStatement = buildConfigStatement(configRoot);
-      if (configStatement) {
-        file.ast.program.body.unshift(configStatement);
-      }
+      if (!fs.existsSync(configPath) || samePath(filename, configPath)) return;
+      file.ast.program.body.unshift(buildConfigStatement(template, configPath));
     },
     visitor: {},
   };
 };
 
-/** Exported for tests only — clears the per-root config-path cache between test cases. */
-module.exports._resetForTests = function resetForTests() {
-  _configPathCache.clear();
-};

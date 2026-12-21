@@ -18,7 +18,7 @@
 
 use crate::calc::reduce_constant_math;
 use crate::parser::{parse_class, ParsedClass};
-use crate::registry::{self, DarkScheme};
+use crate::registry;
 use crate::resolvers::{resolve_utility, resolve_utility_native, substitute_mode_aware_color_token};
 use crate::theme::ThemeConfig;
 use serde_json::{Map, Number, Value};
@@ -175,7 +175,7 @@ fn native_modifier_state(modifier: &str, theme: &ThemeConfig, color_scheme: &str
         }
         return None;
     };
-    if let Some(DarkScheme::Dark) = def.dark_scheme {
+    if def.dark {
         return Some(color_scheme == "dark");
     }
     if def.pseudo.as_deref() == Some(":active") {
@@ -525,10 +525,8 @@ pub fn resolve_style_with_warnings(
     (style, warnings)
 }
 
-// Only the tests call this; production goes through resolve_style_with_warnings. It keeps the many
-// tests short (`resolve_style(...)` instead of `resolve_style_with_warnings(...).0`).
-// `#[allow(dead_code)]` because a release build never calls it.
-#[allow(dead_code)]
+/// `resolve_style_with_warnings` without the warnings, for the tests.
+#[cfg(test)]
 pub fn resolve_style(class_string: &str, theme: &ThemeConfig, color_scheme: &str, pressed: bool, width: f64) -> Map<String, Value> {
     resolve_style_with_warnings(class_string, theme, color_scheme, pressed, width).0
 }

@@ -11,7 +11,7 @@ export function parseHexRgb(hex: string): [number, number, number] | null {
 }
 
 function wrapDarkDecls(strategy: DarkModeStrategy, decls: string): string {
-  // Mirrors darkModeStore.ts's applyToDom/css.rs's wrap_dark_scheme — same
+  // Mirrors darkModeStore.ts's applyToDom/css.rs's wrap_dark — same
   // three strategies, same selector shapes, kept in sync deliberately.
   switch (strategy) {
     case 'class':

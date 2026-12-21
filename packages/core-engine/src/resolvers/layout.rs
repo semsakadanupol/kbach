@@ -1,4 +1,5 @@
-use super::{decl, resolve_negatable_size, Declaration};
+use super::spacing::named_size;
+use super::{decl, position, resolve_negatable_size, Declaration};
 use crate::parser::ParsedClass;
 use crate::theme::ThemeConfig;
 
@@ -21,23 +22,6 @@ pub(crate) fn is_plain_number(v: &str) -> bool {
 const OBJECT_FIT: &[(&str, &str)] =
     &[("contain", "contain"), ("cover", "cover"), ("fill", "fill"), ("none", "none"), ("scale-down", "scale-down")];
 
-const OBJECT_POSITION: &[(&str, &str)] = &[
-    ("top", "top"),
-    ("bottom", "bottom"),
-    ("left", "left"),
-    ("right", "right"),
-    ("center", "center"),
-    ("left-top", "left top"),
-    ("left-bottom", "left bottom"),
-    ("right-top", "right top"),
-    ("right-bottom", "right bottom"),
-    // Tailwind v4's spelling of the same four corners.
-    ("top-left", "left top"),
-    ("top-right", "right top"),
-    ("bottom-left", "left bottom"),
-    ("bottom-right", "right bottom"),
-];
-
 /// `object-[25%_75%]`, `object-(--pos)`: any object-position.
 fn resolve_object_arbitrary(value: &str) -> Option<Vec<Declaration>> {
     Some(vec![decl("object-position", value)])
@@ -47,7 +31,7 @@ fn resolve_object(value: &str) -> Option<Vec<Declaration>> {
     if let Some(fit) = OBJECT_FIT.iter().find(|(k, _)| *k == value).map(|(_, v)| *v) {
         return Some(vec![decl("object-fit", fit)]);
     }
-    OBJECT_POSITION.iter().find(|(k, _)| *k == value).map(|(_, v)| vec![decl("object-position", v)])
+    Some(vec![decl("object-position", position(value)?)])
 }
 
 fn overscroll_value(axis_property: &str, value: &str) -> Option<Vec<Declaration>> {
@@ -74,27 +58,6 @@ fn overflow_axis_value(axis_property: &str, value: &str) -> Option<Vec<Declarati
 
 const BREAK_AFTER_BEFORE: &[&str] = &["auto", "avoid", "all", "avoid-page", "page", "left", "right", "column"];
 const BREAK_INSIDE: &[&str] = &["auto", "avoid", "avoid-page", "avoid-column"];
-
-/// Tailwind's named `columns` sizes. `sm`-`7xl` are the same values as `spacing.rs`'s `named_size`;
-/// `3xs`, `2xs` and `xs` are only in this scale.
-fn columns_named_size(key: &str) -> Option<&'static str> {
-    Some(match key {
-        "3xs" => "16rem",
-        "2xs" => "18rem",
-        "xs" => "20rem",
-        "sm" => "24rem",
-        "md" => "28rem",
-        "lg" => "32rem",
-        "xl" => "36rem",
-        "2xl" => "42rem",
-        "3xl" => "48rem",
-        "4xl" => "56rem",
-        "5xl" => "64rem",
-        "6xl" => "72rem",
-        "7xl" => "80rem",
-        _ => return None,
-    })
-}
 
 pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
     match parsed.utility.as_str() {
@@ -287,7 +250,8 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
             if value == "auto" {
                 return Some(vec![decl("columns", "auto")]);
             }
-            if let Some(size) = columns_named_size(value) {
+            // Tailwind's `columns` sizes stop at 7xl
+            if let Some(size) = named_size(value).filter(|_| !matches!(value, "8xl" | "9xl")) {
                 return Some(vec![decl("columns", size)]);
             }
             let n: i64 = value.parse().ok()?;

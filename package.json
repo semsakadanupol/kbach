@@ -5,11 +5,7 @@
   "license": "MIT",
   "packageManager": "npm@11.13.0",
   "workspaces": [
-    "packages/*",
-    "apps/*",
-    "!apps/native-sandbox",
-    "!apps/expo-sandbox",
-    "!apps/kbach-docs"
+    "packages/*"
   ],
   "scripts": {
     "build": "turbo run build",

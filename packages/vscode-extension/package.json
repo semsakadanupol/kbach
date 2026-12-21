@@ -154,6 +154,7 @@
     "@kbach/react": "0.0.1-beta.0",
     "@types/node": "^22.20.8",
     "@types/vscode": "^1.97.0",
+    "esbuild": "^0.27.7",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

@@ -179,7 +179,6 @@ mod tests {
     #[derive(Deserialize)]
     struct RuleIn {
         rule: String,
-        #[allow(dead_code)]
         order: f64,
     }
 

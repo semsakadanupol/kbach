@@ -13,26 +13,9 @@
 //! gradient draws nothing, as in Tailwind.
 
 use super::color::color_value;
-use super::{decl, Declaration};
+use super::{decl, position, Declaration};
 use crate::parser::ParsedClass;
 use crate::theme::ThemeConfig;
-
-const POSITION: &[(&str, &str)] = &[
-    ("top", "top"),
-    ("bottom", "bottom"),
-    ("left", "left"),
-    ("right", "right"),
-    ("center", "center"),
-    ("left-top", "left top"),
-    ("left-bottom", "left bottom"),
-    ("right-top", "right top"),
-    ("right-bottom", "right bottom"),
-    // Tailwind v4's spelling of the same four corners.
-    ("top-left", "left top"),
-    ("top-right", "right top"),
-    ("bottom-left", "left bottom"),
-    ("bottom-right", "right bottom"),
-];
 
 const REPEAT: &[(&str, &str)] = &[
     ("repeat", "repeat"),
@@ -63,7 +46,7 @@ fn resolve_bg_keyword(value: &str, negative: bool) -> Option<Vec<Declaration>> {
     if negative {
         return resolve_gradient_image(value, true);
     }
-    if let Some(pos) = named(value, POSITION) {
+    if let Some(pos) = position(value) {
         return Some(vec![decl("background-position", pos)]);
     }
     match value {

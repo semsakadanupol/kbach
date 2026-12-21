@@ -1,77 +1,42 @@
 node_modules/
-dist/
-coverage/
-.turbo/
 *.tsbuildinfo
 *.vsix
 
-# Local secrets — never commit.
+# Secrets: never commit
 .env
 .env.*
 !.env.example
 .npmrc
 
-# apps/next-sandbox (Next.js build output + its auto-generated type-hints file)
-.next/
-next-env.d.ts
-
-# Rust
-target/
-dist-node/
-
-# cargo's intermediate build dir, redirected here (via CARGO_BUILD_BUILD_DIR)
-# to work around a Windows Application Control policy blocking build-script
-# execution under %TEMP% on this machine.
-.cargo-build-tmp/
-
-# WASM build artifacts are committed via packages/core-engine/dist instead of
-# the wasm-pack default output dir name (pkg/) — consumers (packages/react's
-# jsx-runtime, the Vite plugin) import the built .js/.wasm directly, so a
-# fresh clone needs it present without requiring a Rust toolchain + wasm-pack
-# build step first. Negate the generic "dist/" rule above just for this path
-# (both the directory and everything under it, per git's negation rules).
-pkg/
+# Build output. core-engine's dist/ is committed, so a clone works without Rust and wasm-pack.
+dist/
 !packages/core-engine/dist/
 !packages/core-engine/dist/**
-
-# Gradle build output for packages/react-native's bundled native module
-# (apps/native-sandbox has its own RN-template .gitignore covering its app
-# module already). "**/" prefix required — a bare "android/build/" in the
-# root .gitignore anchors to the repo root and won't match the deeper
-# packages/react-native/android/build/ path.
-**/android/build/
-**/android/.cxx/
-**/android/.gradle/
-
-# Eclipse/Buildship project metadata Gradle syncs auto-generate for any
-# Android library module opened via Android Studio/Buildship tooling — not
-# meant to be committed, same reasoning as the Gradle build output above.
-**/android/.classpath
-**/android/.project
-**/android/.settings/
-**/android/bin/
-
-# Old all-TypeScript implementation, kept locally as a read-only reference
-# during the from-scratch polyglot rewrite — not part of this repo's history.
-old-kbach/
-
-# packages/react's Vite plugin writes a generated, do-not-edit className
-# type-hints file here (see vite-plugin/classNameHints.ts) — regenerated on
-# every dev-server/build start, not meant to be committed or edited by hand.
+dist-node/
+pkg/
+target/
+.cargo-build-tmp/
+.turbo/
 .kbach/
 
-# Kept local, out of the pushed repo (by choice):
-#   .claude/   — Claude Code session/tooling state, per-machine
-#   .vscode/   — personal editor settings
-#   .github/   — CI config; not maintained here
-#   apps/*     — local dev/integration sandboxes; not part of the published packages.
-#                apps/kbach-docs is the documentation site's own git repository
-#                (github.com/semsakadanupol/kbach-docs) checked out here, not part of this one
-# All still present on disk, just not tracked.
+# Test output
+coverage/
+.vitest/
+
+# Android: Gradle's output, and what Android Studio writes
+**/android/build/
+**/android/bin/
+**/android/.cxx/
+**/android/.gradle/
+**/android/.settings/
+**/android/.classpath
+**/android/.project
+
+# Copied from the root by the extension's package script
+packages/vscode-extension/LICENSE
+
+# Kept on this computer only. apps/kbach-docs is its own repository (semsakadanupol/kbach-docs).
 .claude/
 .vscode/
 .github/
-apps/*
-
-# Copied from the root LICENSE by the VS Code extension package script (vsce needs it in the extension folder)
-packages/vscode-extension/LICENSE
+apps/

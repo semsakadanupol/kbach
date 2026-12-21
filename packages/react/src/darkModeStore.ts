@@ -43,7 +43,7 @@ function resolveIsDark(m: ThemeMode): boolean {
 
 /**
  * Writes the mode to the DOM the way the theme's strategy says, which must match the selectors
- * `css.rs::wrap_dark_scheme` writes. 'media' writes nothing: the CSS follows the system itself.
+ * `css.rs::wrap_dark` writes. 'media' writes nothing: the CSS follows the system itself.
  *
  * It clears the other strategies' markers too, since the strategy can change while the page runs.
  */

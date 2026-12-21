@@ -3,11 +3,11 @@ use crate::parser::ParsedClass;
 use crate::theme::ThemeConfig;
 
 /// Named sizes (Tailwind's `max-w-*` scale), here for `w`, `h`, `min-w`, `max-w`, `min-h` and
-/// `max-h` alike. Checked before the spacing scale. `sm`-`7xl` are Tailwind's values; `8xl` and
+/// `max-h` alike, and for `columns` (layout.rs). Checked before the spacing scale. `sm`-`7xl` are Tailwind's values; `8xl` and
 /// `9xl` continue its +8rem steps.
 ///
 /// They don't clash with the `sm:`, `md:` … variants: those are before a `:`, these after a `-`.
-fn named_size(key: &str) -> Option<&'static str> {
+pub(super) fn named_size(key: &str) -> Option<&'static str> {
     Some(match key {
         // Tailwind v4's three smallest container sizes (`--container-3xs`
         // … `--container-xs`), below `sm`.

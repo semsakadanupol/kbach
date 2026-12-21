@@ -43,7 +43,6 @@
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup && node scripts/bundle-licenses.mjs",
     "dev": "tsup --watch",
     "test": "vitest run --no-isolate",
-    "test:coverage": "vitest run --coverage --passWithNoTests",
     "lint": "tsc --noEmit"
   },
   "devDependencies": {

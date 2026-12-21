@@ -1,5 +1,5 @@
-//! The JNI bridge for Android, like lib.rs's wasm exports: it converts JNI strings and calls the
-//! same functions, so there's no second copy of the logic.
+//! The JNI bridge for Android: it converts JNI strings and calls `resolve_style_json`, the same
+//! function the wasm export uses.
 //!
 //! Compiled for Android only (see the `jni` dependency under `[target.'cfg(target_os =
 //! "android")'.dependencies]` in Cargo.toml).
@@ -7,12 +7,10 @@
 //! The Java package is `com.kbachnative`, with no underscore: JNI writes "_" in names as "_1",
 //! which is easy to get wrong by hand.
 //!
-//! The exports are `nativeGenerateCss` and `nativeResolveStyle`, not `generateCss` and
-//! `resolveStyle`: KbachModule.kt overrides Codegen's `generateCss`/`resolveStyle`, and
-//! `@JvmStatic` companion functions with the same names would clash in bytecode. JNI binds by the
-//! extern's name, so these `#[no_mangle]` names must match KbachModule.kt.
+//! The export is `nativeResolveStyle`, not `resolveStyle`: KbachModule.kt overrides Codegen's
+//! `resolveStyle`, and a `@JvmStatic` companion function with the same name would clash in
+//! bytecode. JNI binds by the extern's name, so the `#[no_mangle]` name must match KbachModule.kt.
 
-use crate::resolve_class_string;
 use crate::resolve_style::resolve_style_json;
 use jni::errors::Result;
 use jni::objects::{JClass, JObject, JString};
@@ -40,16 +38,6 @@ fn to_java<'local>(unowned: &mut EnvUnowned<'local>, resolve: impl FnOnce(&mut E
         Outcome::Ok(s) => s,
         _ => std::ptr::null_mut(),
     }
-}
-
-#[no_mangle]
-pub extern "system" fn Java_com_kbachnative_KbachModule_nativeGenerateCss<'local>(
-    mut env: EnvUnowned<'local>,
-    _class: JClass<'local>,
-    class_string: JString<'local>,
-    theme_json: JString<'local>,
-) -> jstring {
-    to_java(&mut env, |env| resolve_class_string(&read(env, &class_string), &read(env, &theme_json)))
 }
 
 /// Returns a JSON style object (`{ "display": "flex", "backgroundColor": "#3b82f6" }`) instead of

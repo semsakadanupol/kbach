@@ -1,42 +1,23 @@
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, type Dirent } from 'node:fs';
 import { join } from 'node:path';
 
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', '.git', '.next', '.turbo', 'coverage']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage']);
 const MAX_DEPTH = 6;
 
-/** Depth-limited search for a file literally named `kbach.css` anywhere under `root`. */
-export function findKbachCssFile(root: string, dir = root, depth = 0): string | null {
-  if (depth > MAX_DEPTH) return null;
-  let entries: string[];
+/** The nearest `kbach.css` under `dir`, or null. Skips hidden folders, dependencies and build output. */
+export function findKbachCssFile(dir: string, depth = 0): string | null {
+  let entries: Dirent[];
   try {
-    entries = readdirSync(dir);
+    entries = readdirSync(dir, { withFileTypes: true });
   } catch {
     return null;
   }
-  for (const entry of entries) {
-    if (entry.startsWith('.') || SKIP_DIRS.has(entry)) continue;
-    const full = join(dir, entry);
-    let st;
-    try {
-      st = statSync(full);
-    } catch {
-      continue;
-    }
-    if (st.isFile() && entry === 'kbach.css') return full;
-  }
-  for (const entry of entries) {
-    if (entry.startsWith('.') || SKIP_DIRS.has(entry)) continue;
-    const full = join(dir, entry);
-    let st;
-    try {
-      st = statSync(full);
-    } catch {
-      continue;
-    }
-    if (st.isDirectory()) {
-      const found = findKbachCssFile(root, full, depth + 1);
-      if (found) return found;
-    }
+  if (entries.some((e) => e.isFile() && e.name === 'kbach.css')) return join(dir, 'kbach.css');
+  if (depth === MAX_DEPTH) return null;
+  for (const e of entries) {
+    if (!e.isDirectory() || e.name.startsWith('.') || SKIP_DIRS.has(e.name)) continue;
+    const found = findKbachCssFile(join(dir, e.name), depth + 1);
+    if (found) return found;
   }
   return null;
 }

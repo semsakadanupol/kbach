@@ -1,7 +1,7 @@
 /**
  * A copy of `resolve_style.rs`: turns a class string into a flat React Native style object. The
  * public entry of the JS engine, used where no native module or WASM is available (Expo Go; see
- * nativeBridge.js.ts).
+ * nativeBridge.ts).
  *
  * On native only three variant kinds apply: dark, active and screen sizes. Every other variant
  * parses but never applies, as in the Rust engine.

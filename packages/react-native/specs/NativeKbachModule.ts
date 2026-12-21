@@ -10,7 +10,6 @@ import type { TurboModule } from 'react-native';
 import { TurboModuleRegistry } from 'react-native';
 
 export interface Spec extends TurboModule {
-  generateCss(classString: string, themeJson: string): string;
   // A plain `number` becomes a Kotlin `Double`, which is what KbachModule.kt takes.
   resolveStyle(classString: string, themeJson: string, colorScheme: string, pressed: boolean, width: number): string;
 }

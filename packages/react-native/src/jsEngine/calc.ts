@@ -9,25 +9,25 @@ export function reduceConstantMath(raw: string): number | null {
   const trimmed = raw.trim();
   const calc = stripCall(trimmed, 'calc');
   if (calc !== null) {
-    return new Evaluator(calc).parseExprToEnd();
+    return evaluateCalc(calc, PX_OPS);
   }
   const clamp = stripCall(trimmed, 'clamp');
   if (clamp !== null) {
     const args = splitTopLevelCommas(clamp);
     if (args.length !== 3) return null;
-    const [min, preferred, max] = args.map((a) => new Evaluator(a).parseExprToEnd());
+    const [min, preferred, max] = args.map((a) => evaluateCalc(a, PX_OPS));
     if (min === null || preferred === null || max === null) return null;
     // Real CSS clamp(MIN, PREFERRED, MAX) semantics: max(MIN, min(PREFERRED, MAX)).
     return Math.max(min, Math.min(preferred, max));
   }
   const min = stripCall(trimmed, 'min');
   if (min !== null) {
-    const values = splitTopLevelCommas(min).map((a) => new Evaluator(a).parseExprToEnd());
+    const values = splitTopLevelCommas(min).map((a) => evaluateCalc(a, PX_OPS));
     return values.some((v) => v === null) ? null : Math.min(...(values as number[]));
   }
   const max = stripCall(trimmed, 'max');
   if (max !== null) {
-    const values = splitTopLevelCommas(max).map((a) => new Evaluator(a).parseExprToEnd());
+    const values = splitTopLevelCommas(max).map((a) => evaluateCalc(a, PX_OPS));
     return values.some((v) => v === null) ? null : Math.max(...(values as number[]));
   }
   return null;
@@ -60,115 +60,88 @@ export function splitTopLevelCommas(s: string): string[] {
 }
 
 /**
+ * What a `calc()` value is made of. This file reduces to plain px numbers; layoutCalc.ts keeps
+ * "percent + px" pairs. Null from any of these fails the whole expression.
+ */
+export interface CalcOps<T> {
+  /** `unit` is as written: '', 'px', 'rem', '%' … */
+  number(n: number, unit: string): T | null;
+  add(a: T, b: T): T;
+  subtract(a: T, b: T): T;
+  multiply(a: T, b: T): T | null;
+  divide(a: T, b: T): T | null;
+}
+
+const PX_OPS: CalcOps<number> = {
+  number: constantPx,
+  add: (a, b) => a + b,
+  subtract: (a, b) => a - b,
+  multiply: (a, b) => a * b,
+  divide: (a, b) => (b === 0 ? null : a / b),
+};
+
+/** Px for the units that are constant on native, null for any other (`%`, `vw`, `ch` …). */
+export function constantPx(n: number, unit: string): number | null {
+  if (unit === '' || unit === 'px') return n;
+  return unit === 'rem' ? n * 16 : null;
+}
+
+/**
  * Evaluates one `calc()` expression, with the same grammar as calc.rs:
  *   expr   := term (('+' | '-') term)*
  *   term   := factor (('*' | '/') factor)*
- *   factor := NUMBER[UNIT] | '(' expr ')'
+ *   factor := '-' factor | NUMBER[UNIT] | '(' expr ')'
+ * Null if any part of it can't be used: reducing only some of it would give a wrong number.
  */
-class Evaluator {
-  private readonly s: string;
-  private pos = 0;
+export function evaluateCalc<T>(s: string, ops: CalcOps<T>): T | null {
+  let pos = 0;
 
-  constructor(s: string) {
-    this.s = s;
-  }
+  const peek = (): string | undefined => {
+    while (/\s/.test(s[pos] ?? '')) pos++;
+    return s[pos];
+  };
 
-  parseExprToEnd(): number | null {
-    const value = this.expr();
-    if (value === null) return null;
-    this.skipWs();
-    return this.pos === this.s.length ? value : null;
-  }
-
-  private skipWs(): void {
-    while (this.pos < this.s.length && /\s/.test(this.s[this.pos]!)) this.pos++;
-  }
-
-  private peek(): string | undefined {
-    this.skipWs();
-    return this.s[this.pos];
-  }
-
-  private expr(): number | null {
-    let value = this.term();
-    if (value === null) return null;
-    for (;;) {
-      const ch = this.peek();
-      if (ch === '+') {
-        this.pos++;
-        const rhs = this.term();
-        if (rhs === null) return null;
-        value += rhs;
-      } else if (ch === '-') {
-        this.pos++;
-        const rhs = this.term();
-        if (rhs === null) return null;
-        value -= rhs;
-      } else {
-        return value;
-      }
+  const expr = (): T | null => {
+    let value = term();
+    while (value !== null && (peek() === '+' || peek() === '-')) {
+      const op = s[pos++] === '+' ? ops.add : ops.subtract;
+      const rhs = term();
+      value = rhs === null ? null : op(value, rhs);
     }
-  }
+    return value;
+  };
 
-  private term(): number | null {
-    let value = this.factor();
-    if (value === null) return null;
-    for (;;) {
-      const ch = this.peek();
-      if (ch === '*') {
-        this.pos++;
-        const rhs = this.factor();
-        if (rhs === null) return null;
-        value *= rhs;
-      } else if (ch === '/') {
-        this.pos++;
-        const divisor = this.factor();
-        if (divisor === null || divisor === 0) return null;
-        value /= divisor;
-      } else {
-        return value;
-      }
+  const term = (): T | null => {
+    let value = factor();
+    while (value !== null && (peek() === '*' || peek() === '/')) {
+      const op = s[pos++] === '*' ? ops.multiply : ops.divide;
+      const rhs = factor();
+      value = rhs === null ? null : op(value, rhs);
     }
-  }
+    return value;
+  };
 
-  private factor(): number | null {
-    const ch = this.peek();
-    if (ch === undefined) return null;
+  const factor = (): T | null => {
+    const ch = peek();
     if (ch === '(') {
-      this.pos++;
-      const value = this.expr();
-      if (value === null || this.peek() !== ')') return null;
-      this.pos++;
+      pos++;
+      const value = expr();
+      if (peek() !== ')') return null;
+      pos++;
       return value;
     }
     if (ch === '-') {
-      this.pos++;
-      const value = this.factor();
-      return value === null ? null : -value;
+      pos++;
+      const value = factor();
+      const zero = ops.number(0, '');
+      return value === null || zero === null ? null : ops.subtract(zero, value);
     }
-    return this.numberWithUnit();
-  }
+    const m = /^([0-9.]+)(%|[a-zA-Z]*)/.exec(s.slice(pos));
+    if (!m || !Number.isFinite(Number(m[1]))) return null;
+    pos += m[0].length;
+    return ops.number(Number(m[1]), m[2]!);
+  };
 
-  private numberWithUnit(): number | null {
-    this.skipWs();
-    const start = this.pos;
-    while (this.pos < this.s.length && (/[0-9]/.test(this.s[this.pos]!) || this.s[this.pos] === '.')) this.pos++;
-    if (this.pos === start) return null;
-    const n = Number(this.s.slice(start, this.pos));
-    if (!Number.isFinite(n)) return null;
-
-    const unitStart = this.pos;
-    while (this.pos < this.s.length && /[a-zA-Z]/.test(this.s[this.pos]!)) this.pos++;
-    const unit = this.s.slice(unitStart, this.pos);
-    switch (unit) {
-      case '':
-        return n;
-      case 'px':
-        return n;
-      case 'rem':
-        return n * 16;
-      default:
-        return null;
-    }
-  }
+  const value = expr();
+  return peek() === undefined ? value : null;
 }

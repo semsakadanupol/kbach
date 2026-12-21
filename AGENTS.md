@@ -15,7 +15,8 @@ the engine is built. Each package's own details are in its own file.
 **On this page:** [Read this first](#read-this-first) ·
 [How Kbach works](#how-kbach-works) · [kbach.config.js](#kbachconfigjs) ·
 [Colors](#colors) · [Variants](#variants) · [Variant groups](#variant-groups) ·
-[Compose](#compose) · [Differences from Tailwind](#differences-from-tailwind-css) ·
+[Compose](#compose) · [Kbach's own classes](#kbachs-own-classes) ·
+[Differences from Tailwind](#differences-from-tailwind-css) ·
 [How the engine is built](#how-the-engine-is-built) ·
 [Engine internals](#engine-internals) · [Problems](#problems)
 
@@ -42,16 +43,16 @@ Not sure about a class? Check the package's file, or run `npx @kbach/cli doctor`
 | Package | Runs on | Classes become styles |
 | :-- | :-- | :-- |
 | `@kbach/react` | Web | **At build time:** it scans your source and writes one CSS file |
-| `@kbach/react-native` | Android, iOS, Expo Go, Expo Web | **At render time:** a style object per element |
+| `@kbach/react-native` | Expo: Expo Go and Expo builds (Android, iOS), Expo Web | **At render time:** a style object per element |
 | `@kbach/browser` | Any HTML page | **In the browser:** as the page loads, then on every change |
-| `@kbach/core-engine` | Inside the others | Rust, compiled to WASM (web) and a JNI `.so` (Android) |
+| `@kbach/core-engine` | Inside the others | Rust, compiled to WASM. On a phone, `@kbach/react-native` runs a JavaScript copy of its style code |
 | `@kbach/cli`, `kbach-vscode` | Your computer | Tools only; never part of an app |
 
 How web and native differ:
 
 | | `@kbach/react` | `@kbach/react-native` |
 | :-- | :-- | :-- |
-| Variants | All | Android, iOS and Expo Go: some. Expo Web: all |
+| Variants | All | On a phone: some. Expo Web: all |
 | `dark:` | Plain CSS | Checked on every render (Expo Web: CSS) |
 | Classes built at run time | `kb()` after `initKbach()` | Always work |
 | `calc()` | Real CSS | Worked out once; `%` in width/height is measured; `vw`/`vh` dropped |
@@ -139,6 +140,7 @@ Names follow Tailwind CSS v4. What's worth knowing:
 | `@md/main:` | Asks the ancestor marked `@container/main` |
 | `*:hover:…` | Written **after** `*:`, a variant is about the children; **before** it, about the element |
 | `not-…:` | Works on breakpoints, `dark:`, container queries and `supports-` too |
+| `stuck:`, `snapped:`, `scrollable:` | Style things **inside** the element marked `@container-scroll-state` (that one is the `sticky` or snapping element, or the scroller). One side: `stuck-top:`, `snapped-x:`, `scrollable-bottom:` |
 | `[@media(min-width:900px)]:` | Any at-rule in brackets |
 | `marker:`, `selection:` | Reach the element's children too |
 | `disabled:` | Always `!important`, on purpose |
@@ -173,7 +175,7 @@ A browser splits `class` on spaces, so groups must become flat classes first:
 | React Native | The engine, while resolving; no build step |
 | Editor tools | `classesWithOffsets` in `@kbach/react/tools` |
 
-All use one expander, `groups.rs`. The Expo Go copy (`jsEngine/groups.ts`) and the
+All use one expander, `groups.rs`. The phone copy (`jsEngine/groups.ts`) and the
 editor one are tested against the same cases,
 `core-engine/tests/variant-groups.json`.
 
@@ -198,9 +200,30 @@ list of strings, and can use groups and other names (up to 8 deep).
   `btn` may mean something else in your source. The engine writes its rules under
   the name (`.btn-primary`).
 
-In code: `compose.rs`, and `jsEngine/compose.ts` for Expo Go, both tested against
+In code: `compose.rs`, and `jsEngine/compose.ts` for phones, both tested against
 `core-engine/tests/compose.json`. Rules from a name sort just below normal ones
 (`ORDER_OFFSET`).
+
+## Kbach's own classes
+
+Tailwind CSS has none of these. All are **web only**.
+
+| Classes | What they do |
+| :-- | :-- |
+| `animate-fade-in-up`, `animate-shake`, `animate-shimmer` … | About 50 ready-made animations: entrances (`-in`), exits (`-out`), attention and loops. Up, down, left and right are the way the element **moves** |
+| `animate-duration-300`, `animate-delay-200`, `animate-ease-spring`, `animate-repeat-3`, `animate-once`, `animate-reverse`, `animate-paused`, `animate-distance-8`, `animate-scale-50` … | Options for the element's animation, in any order and under any variant |
+| `stagger-100`, `stagger-reverse-100` | On the parent: each child's animation starts 100ms after the one before. 12 children, then the rest together |
+| `animate-on-view`, `animate-on-scroll`, `animate-range-entry` | Play the animation by scrolling. Without browser support it plays once, as usual |
+| `pt-safe`, `bottom-safe-or-4`, `p-safe-offset-2`, `h-screen-safe` | A phone's notch and home bar. The page needs `viewport-fit=cover` in its viewport `<meta>` |
+| `p-fluid-8`, `gap-fluid-4/12`, `text-fluid-4xl` | Grow with the screen, from 320px to 1280px wide. `-fluid-8` starts at half. `-fluid-cq-…` follows the container instead (256px to 768px) |
+| `grid-cols-fit-64`, `grid-cols-fill-64`, `grid-cols-fit-64/4` | As many columns as fit, each at least 64 wide; `/4` is the most |
+| `anchor/menu` on a button, `anchored/menu anchor-bottom` on its popup | Holds the popup beside the button with no JavaScript, and flips it at the screen's edge |
+| `corner-squircle`, `corner-t-bevel` | The shape of `rounded-*` corners |
+| `clip-star`, `clip-hexagon`, `clip-slant-b` … | Cut the element to a shape |
+| `text-stroke-2`, `text-stroke-red-6`, `text-gradient` | Outlined text; a gradient through the letters. `text-transparent` needs a stroke color, or the outline is transparent too |
+| `ease-spring`, `ease-out-back`, `ease-bounce` … | More curves, also as `animate-ease-*` |
+
+Names in the config win: an `animation.shake` of your own replaces `animate-shake`.
 
 ## Differences from Tailwind CSS
 
@@ -219,7 +242,7 @@ Every class in Tailwind 4.3.5's own list works, and values follow v4.3 (so
 | No `theme(…)` in brackets (`--spacing()` and `--alpha()` work) | Has it |
 
 **Web only**, because React Native has no such thing: grid, tables, masks, rings,
-filters, gradients, transitions, viewport units (`h-dvh`), logical sides (`ps-4`)
+filters, gradients, transitions, [Kbach's own classes](#kbachs-own-classes), viewport units (`h-dvh`), logical sides (`ps-4`)
 and anything using a CSS variable.
 
 **Naming rule for public text:** say "Tailwind CSS-compatible class names", never
@@ -240,36 +263,32 @@ not only whether a rule appears.
 | `wasm-pack --target web` | `dist/` | The browser: react, browser, Expo Web |
 | `wasm-pack --target nodejs` | `dist-node/` | Build plugins, the VS Code extension, tests |
 | `finish-packages.mjs` | Removes wasm-pack's extra files | |
-| `build:android` (needs the NDK) | `.so` files in `packages/react-native/android/src/main/jniLibs/` | Android |
+
+`@kbach/react-native` ships no native code, so it runs in Expo Go. On a phone it uses
+`src/jsEngine/`, a JavaScript copy of `resolve_style.rs`; its parity test compares the two
+through `dist-node/`. A change to how a class looks on a phone goes in both.
 
 ### After any Rust change
 
-1. `npm run build` in `packages/core-engine`. **Read the output:** without the NDK
-   the Android step only warns. It can also miss the NDK under `turbo` on
-   Windows, so run it directly in the package.
-2. `npm run generate:wasm-base64` in `packages/react-native` (Expo Web's copy).
-3. Rebuild `packages/browser` (it copies the `.wasm`).
-4. `npm run verify:generated` at the root. It fails if any copy is old.
-
-To be sure about an `.so`, look for a string from your change:
-
-```sh
-grep -ao "<text from your change>" packages/react-native/android/src/main/jniLibs/arm64-v8a/libkbach_core_engine.so
-```
-
-An old `.so` gives no error; Android just behaves as before.
+1. `npm run build` in `packages/core-engine`.
+2. `npm run generate:wasm-base64` and `npm run generate:web-glue` in
+   `packages/react-native` (Expo Web's copy).
+3. New class names or variants: `npm run generate:vocabulary` in `packages/react`
+   (the editor's word list).
+4. Rebuild `packages/browser` (it copies the `.wasm`).
+5. `npm run verify:generated` at the root. It fails if any copy is old.
+6. Changed `resolve_style.rs`? Make the same change in `packages/react-native/src/jsEngine/`
+   and run its tests: the parity test fails until both agree.
 
 ### Traps
 
 - **Run every cargo build through `rustEnv()`** (`scripts/rust-env.mjs`). It keeps
   your computer's folder names out of the published files.
-- **`core-engine#build` has `"cache": false` in `turbo.json`.** Keep it: a cached
-  build would skip the Android step and its warning.
+- **`core-engine#build` has `"cache": false` in `turbo.json`.** Keep it: turbo would
+  restore only `dist/`, not `dist-node/`, and doesn't see the root `Cargo.lock`.
 - **Changed a Rust dependency?** Run `generate-rust-notices.mjs`, then
   `generate-notices.mjs <package>/THIRD_PARTY_NOTICES.md` for each package. Edit only
-  the root `THIRD_PARTY_NOTICES.md`; the packages' copies are generated. A library
-  published without its license file (jni 0.22) gets a copy from its repository in
-  `packages/core-engine/licenses/<name>/`.
+  the root `THIRD_PARTY_NOTICES.md`; the packages' copies are generated.
 
 ### Test what people install
 
@@ -290,10 +309,10 @@ class → parser → registry (variants) → resolvers (utilities) → css.rs   
                                                              → resolve_style.rs  native: style object
 ```
 
-**Three engines must agree on native styles:** Rust for the web, Rust for native,
-and the JavaScript one for Expo Go and iOS (`react-native/src/jsEngine/`).
-`parity.test.ts` there compares them. Add a case for every change that reaches
-native.
+**Two copies of the native styles must agree:** `resolve_style.rs` (the docs'
+playground and class tables use it) and the JavaScript one that phones run
+(`react-native/src/jsEngine/`). `parity.test.ts` there compares them. Add a case
+for every change that reaches native.
 
 - **Rule order** (`build_rule`): the highest variant tier, then the second and
   third as small tie-breaks, so `dark:active:` always beats `dark:hover:`.
@@ -314,8 +333,21 @@ native.
   | `transition-*`, `duration-*`, `ease-*` | `--kb-duration` (150ms by default), `--kb-ease` |
   | `drop-shadow-*`, `text-shadow-*` and their colors | A color variable; a color alone draws nothing |
   | Gradients and masks | One variable per color stop or side |
+  | `animate-<name>` and its options | `--kb-animate-*`. An option also sets the plain property, for animations from the config |
+
 
   Native drops every value that uses a CSS variable.
+- **`--kb-animate-*` must not reach the children,** or a parent's delay would be
+  theirs too. `lib.rs` writes `@property … { inherits: false }` for each one, and
+  whatever collects the rules keeps one copy of each `@property` and `@keyframes`.
+- **Built-in keyframes move with `translate`, `scale` and `rotate`, never
+  `transform`,** so the element keeps its own `transform` classes meanwhile. Only
+  Tailwind's four (`spin`, `ping`, `pulse`, `bounce`) use it.
+- **Only those four can be named** in brackets or in a config `animation` as they
+  are. The others need their `kb-` name (`animate-[kb-shake_1s]`), since a plain
+  `shake` may be the app's own.
+- **`anchored` is `fixed`, not `absolute`.** An absolute popup only has the room of its
+  `relative` parent, so it lands on its own button and never flips at the screen's edge.
 - **"Did you mean"** comes only from `suggest.rs`: the 50–950 shade as 1–12, or a
   one-letter typo checked against the real engine.
 
@@ -327,6 +359,8 @@ native.
 | Hover styles don't show on a phone | Right: touch screens don't hover. Add `active:` |
 | `text-shadow-blue-6` alone does nothing | A color needs a size: `text-shadow-md text-shadow-blue-6` |
 | `md:` stopped working | `theme.screens` replaced the built-in sizes. Use `extend.screens` |
-| A Rust change doesn't reach Android | The `.so` is old: see [After any Rust change](#after-any-rust-change) |
+| `pt-safe` adds nothing on a phone | The viewport `<meta>` has no `viewport-fit=cover` |
+| `stuck:` does nothing on the sticky element | It works on what's **inside** it: see [Variants](#variants) |
+| A Rust change doesn't show on a phone | Phones run `jsEngine/`, a JavaScript copy: see [After any Rust change](#after-any-rust-change) |
 
 More in each package's file.

@@ -385,6 +385,23 @@ pub(crate) fn container_condition(query: &str) -> Option<(String, f64)> {
     query.strip_prefix("max-").and_then(bracket).map(|v| (format!("(width < {v})"), 45.1))
 }
 
+/// The `@container` condition of a scroll-state variant. Alone it's any side (`stuck`), or one:
+/// - `stuck`: a `sticky` element that is held at an edge
+/// - `snapped`: the item a snapping scroller rests on
+/// - `scrollable`: there's more to scroll to that way
+fn scroll_state(name: &str) -> Option<String> {
+    let (state, side) = name.split_once('-').map_or((name, None), |(state, side)| (state, Some(side)));
+    let sides: &[&str] = match state {
+        "stuck" | "scrollable" => &["top", "right", "bottom", "left"],
+        "snapped" => &["x", "y"],
+        _ => return None,
+    };
+    match side {
+        None => Some(format!("scroll-state({state})")),
+        Some(side) => sides.contains(&side).then(|| format!("scroll-state({state}: {side})")),
+    }
+}
+
 /// `(hover: hover)` when the wrapped variant is `hover` (`group-hover`,
 /// `peer-hover`, `in-hover`, `has-hover`), as for `hover:` itself.
 fn hover_media(wrapped: &str) -> Option<String> {
@@ -626,6 +643,10 @@ fn resolve_dynamic(name: &str) -> Option<ResolvedModifier> {
     // (`CONTAINER_SIZES`).
     if let Some((condition, order)) = name.strip_prefix('@').and_then(container_condition) {
         return Some(container_query_only(condition, order));
+    }
+    // `stuck:`, `snapped-x:`, `scrollable-top:`: the state of the nearest `@container-scroll-state`.
+    if let Some(condition) = scroll_state(name) {
+        return Some(container_query_only(condition, 45.3));
     }
     // The plain `[&...]:` form, checked last. Every named form needs text before its `[`, so none
     // of them can match a bracket at the start.

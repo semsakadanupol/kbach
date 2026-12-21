@@ -22,14 +22,14 @@ const PAGES: Record<Exclude<Command, 'help'>, string> = {
   init: [
     `${bold('kbach init')} [folder] [options]`,
     '',
-    'Sets Kbach up in a Vite, Next.js, Expo or React Native project: installs the package,',
+    'Sets Kbach up in a Vite, Next.js or Expo project: installs the package,',
     'then edits the config files. It shows the plan first and asks its questions before',
     'it writes anything. Running it again changes nothing.',
     '',
     section('It changes', [
       ['Vite', 'kbach() in vite.config, and the kbach.css import in the entry file'],
       ['Next.js', 'the PostCSS plugin, and two markers in globals.css'],
-      ['Expo, React Native', 'the babel plugin in babel.config.js'],
+      ['Expo', 'the babel plugin in babel.config.js'],
     ]),
     '',
     section('Options', OPTIONS.filter(([o]) => o !== '-v, --version')),

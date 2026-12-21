@@ -1,5 +1,5 @@
 import * as p from '@clack/prompts';
-import { detectCandidates, FRAMEWORK_LABEL, FRAMEWORK_PACKAGE, type Framework } from '../detect';
+import { detectCandidates, isReactNativeWithoutExpo, FRAMEWORK_LABEL, FRAMEWORK_PACKAGE, WITHOUT_EXPO_HINT, type Framework } from '../detect';
 import { detectPackageManager, type PackageManager } from '../pm';
 import { findApps } from '../monorepo';
 import { checkPackageInstalled } from './checks/packageInstalled';
@@ -8,7 +8,6 @@ import { checkKbachCssGenerated } from './checks/kbachCssGenerated';
 import { checkConfigSyntax } from './checks/configSyntax';
 import { checkBabelPluginWiring } from './checks/babelWiring';
 import { checkPostcssConfigWiring, checkGlobalsCssMarkers } from './checks/postcssWiring';
-import { checkNativeModuleInApk } from './checks/nativeModuleInApk';
 import { checkDuplicateInstances } from './checks/duplicateInstances';
 import { elapsed } from '../ui';
 import { kbachTag, green, red, gray } from '../style';
@@ -31,13 +30,8 @@ export function runChecks(root: string, framework: Framework | null, pm: Package
     results.push(checkViteConfigWiring(root), checkKbachCssGenerated(root));
   } else if (framework === 'next') {
     results.push(checkPostcssConfigWiring(root), checkGlobalsCssMarkers(root));
-  } else if (framework === 'expo' || framework === 'react-native-cli') {
-    results.push(checkBabelPluginWiring(root));
-    if (framework === 'react-native-cli') {
-      const apk = checkNativeModuleInApk(root);
-      if (apk) results.push(apk);
-    }
-    results.push(...checkDuplicateInstances(root));
+  } else if (framework === 'expo') {
+    results.push(checkBabelPluginWiring(root), ...checkDuplicateInstances(root));
   }
 
   const config = checkConfigSyntax(root);
@@ -58,7 +52,8 @@ export async function runDoctor(flags: DoctorFlags): Promise<number> {
 
   if (flags.json) {
     const apps = framework ? [] : findApps(flags.cwd).map((a) => ({ path: a.path, framework: a.framework }));
-    console.log(JSON.stringify({ ok: !!framework && failed.length === 0, framework, packageManager: pm, checks: results, ...(apps.length ? { apps } : {}) }, null, 2));
+    const hint = !framework && isReactNativeWithoutExpo(flags.cwd) ? { hint: WITHOUT_EXPO_HINT } : {};
+    console.log(JSON.stringify({ ok: !!framework && failed.length === 0, framework, packageManager: pm, checks: results, ...(apps.length ? { apps } : {}), ...hint }, null, 2));
     return framework && failed.length === 0 ? 0 : 1;
   }
 
@@ -66,12 +61,14 @@ export async function runDoctor(flags: DoctorFlags): Promise<number> {
 
   if (!framework) {
     const apps = findApps(flags.cwd);
-    if (apps.length) {
+    if (isReactNativeWithoutExpo(flags.cwd)) {
+      p.log.warn(WITHOUT_EXPO_HINT);
+    } else if (apps.length) {
       p.log.warn('This is a monorepo root. Check an app:');
       const width = Math.max(...apps.map((a) => a.path.length)) + 3;
       p.log.message(apps.map((a) => `npx @kbach/cli doctor ${a.path.padEnd(width)}${gray(FRAMEWORK_LABEL[a.framework])}`).join('\n'));
     } else {
-      p.log.warn('No Vite, Next.js, Expo or React Native found in package.json, so there is nothing to check.');
+      p.log.warn('No Vite, Next.js or Expo found in package.json, so there is nothing to check.');
     }
     p.outro(red('Nothing checked.'));
     return 1;

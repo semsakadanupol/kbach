@@ -20,8 +20,9 @@ export function generate_css(class_string: string, theme_json: string): string;
 export function generate_css_attr(class_string: string, theme_json: string): string;
 
 /**
- * Resolves `class_string` to a flat React Native style object as JSON, like the Android JNI
- * bridge's `resolveStyle`. Both call the same `resolve_style::resolve_style_json`.
+ * Resolves `class_string` to a flat React Native style object as JSON. @kbach/react-native's JS
+ * engine is a copy of this (its parity test compares the two), and the docs' playground and class
+ * tables call it for their React Native previews.
  */
 export function resolve_style_json(class_string: string, theme_json: string, color_scheme: string, pressed: boolean, width: number): string;
 

@@ -21,7 +21,7 @@ having touched anything.
 
 - Run what exercises the change: the package's tests (`npm run test`, `cargo test`), and
   its lint or typecheck.
-- **After a Rust change, rebuild the WASM and the `.so` files.** The source alone does
+- **After a Rust change, rebuild the WASM and its copies.** The source alone does
   nothing for users. See [After any Rust change](AGENTS.md#after-any-rust-change).
 - Add a test that shows the bug, where practical.
 

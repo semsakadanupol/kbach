@@ -10,7 +10,7 @@ const VALUE_PREFIXES: &[&str] = &[
     // Color. Opacity, blend, text-shadow, position and size prefixes before the plain "bg-" and
     // "text-". "bg-position-" and "bg-size-" are for arbitrary values only, as in Tailwind v4; the
     // named positions and sizes (bg-top, bg-cover …) stay under "bg-" (background.rs).
-    "bg-opacity-", "text-opacity-", "bg-blend-", "text-shadow-", "bg-position-", "bg-size-", "bg-", "text-",
+    "bg-opacity-", "text-opacity-", "bg-blend-", "text-shadow-", "text-stroke-", "bg-position-", "bg-size-", "bg-", "text-",
     // Border. Sides, axes and "border-spacing-" before the plain "border-", which every
     // "border-spacing-*" class also starts with.
     "border-spacing-x-", "border-spacing-y-", "border-spacing-",
@@ -50,7 +50,10 @@ const VALUE_PREFIXES: &[&str] = &[
     // Effects. "ring-offset-" before "ring-", "outline-offset-" before
     // "outline-" — same longer-before-shorter rule.
     "ring-offset-", "ring-", "outline-offset-", "outline-", "shadow-", "opacity-",
-    "duration-", "delay-", "ease-", "cursor-", "mix-blend-", "animate-",
+    "duration-", "delay-", "ease-", "cursor-", "mix-blend-",
+    // Animations (animation.rs): the options before "animate-", which every name starts with.
+    "animate-duration-", "animate-delay-", "animate-ease-", "animate-repeat-", "animate-distance-", "animate-scale-",
+    "animate-range-", "animate-", "stagger-reverse-", "stagger-",
     // Typography. "font-stretch-" and "font-features-" before "font-". "tab-" (tab-size) doesn't
     // collide with "table-". "align-" (vertical-align) is the only prefix of its kind, so
     // `align-middle` and `align-[4px]` both reach the "align" arm.
@@ -104,6 +107,8 @@ const VALUE_PREFIXES: &[&str] = &[
     // "bg-position-") before "mask-"; every other mask utility is told apart by value under
     // "mask-".
     "mask-position-", "mask-size-", "mask-",
+    // Anchored popups (anchor.rs), corner shapes and clipping (shape.rs), web only.
+    "anchor-", "corner-", "clip-",
     // Interactivity completeness: zoom, scrollbar-thumb-/scrollbar-track-
     // (full theme-color lookups, same shape as caret-/accent- in color.rs).
     "zoom-", "scrollbar-thumb-", "scrollbar-track-",

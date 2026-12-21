@@ -79,8 +79,10 @@ list, and can miss a class.
 
 It comes from `@kbach/react/tools` (`MODIFIERS`, `BASE_UTILITIES`, `COLOR_PREFIXES`),
 which the docs' playground uses too. `packages/react/scripts/generate-vocabulary.mjs`
-makes it from two sources: class names in the engine's own tests, and every spacing
-class, each checked against the engine.
+makes it from the engine's source: every name it matches on, alone and after each prefix
+that takes a value, keeping only what the engine resolves. A new word appears by itself;
+numbers and values made of parts (`safe-or-4`) are listed in the script. Color classes
+aren't in it, since they come from the project's theme.
 
 After a change in the engine run `npm run generate:vocabulary` in `packages/react`, and
 after a change in the palette `npm run generate:colors` here.

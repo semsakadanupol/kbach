@@ -1,7 +1,8 @@
 # @kbach/react-native
 
-Utility classes for React Native and Expo. The same class names and config as
-[`@kbach/react`](https://www.npmjs.com/package/@kbach/react).
+Utility classes for Expo. The same class names and config as
+[`@kbach/react`](https://www.npmjs.com/package/@kbach/react). Plain JavaScript, no
+native code: it runs in Expo Go, in Expo builds on Android and iOS, and on Expo Web.
 
 **Documentation: [kbach.vercel.app](https://kbach.vercel.app)**
 
@@ -17,14 +18,13 @@ Utility classes for React Native and Expo. The same class names and config as
 npx @kbach/cli init
 ```
 
-It finds Expo or the React Native CLI and sets everything up. To do it by hand:
+It finds Expo and sets everything up. To do it by hand:
 
 1. `npm install @kbach/react-native`
 2. Add the plugin to `babel.config.js`. **It's needed everywhere, Expo Go included;**
    without it `className` does nothing.
 
    ```js
-   // Expo
    module.exports = function (api) {
      api.cache(true);
      return {
@@ -34,21 +34,8 @@ It finds Expo or the React Native CLI and sets everything up. To do it by hand:
    };
    ```
 
-   ```js
-   // React Native CLI
-   module.exports = {
-     presets: ['module:@react-native/babel-preset'],
-     plugins: ['@kbach/react-native/babel-plugin'],
-   };
-   ```
-
-3. Start again with a clean cache:
-
-   | Project | Command |
-   | :-- | :-- |
-   | Expo Go, Expo Web | `npx expo start --clear` |
-   | Expo dev client, EAS | `npx expo prebuild`, then `npx expo run:android` |
-   | React Native CLI | `npx react-native start --reset-cache`, then rebuild the app |
+3. Start again with a clean cache: `npx expo start --clear`. There's no native code,
+   so a development build doesn't need rebuilding.
 
 ## Good to know
 
@@ -58,7 +45,8 @@ It finds Expo or the React Native CLI and sets everything up. To do it by hand:
 - **Sizes in brackets are px or rem:** `w-[240px]`, not `w-[10vw]`.
 - **`disabled:` reads the element's own prop.** Give the `<Text>` inside a disabled
   button its own `disabled`.
-- **iOS and Expo Go** use a JavaScript engine that covers a little less than Android.
+- **Typos don't warn on a phone.** The VS Code extension (`kbach-vscode`) flags them
+  as you type.
 
 ## Your own colors and sizes
 

@@ -69,8 +69,8 @@ fn split_top_level_commas(s: &str) -> Vec<&str> {
 ///   term   := factor (('*' | '/') factor)*
 ///   factor := NUMBER[UNIT] | '(' expr ')'
 /// Every length becomes px as it's read (rem × 16), so plain float math is enough. The depth limit
-/// stops a crafted value with thousands of nested parentheses or `-` signs: on Android a stack
-/// overflow aborts the app instead of panicking.
+/// stops a crafted value with thousands of nested parentheses or `-` signs: a stack overflow
+/// kills the WASM instance instead of panicking.
 const MAX_CALC_DEPTH: usize = 64;
 
 struct Evaluator<'a> {

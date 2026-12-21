@@ -71,3 +71,11 @@ describe('package.json peers', () => {
     expect(packageJson).not.toHaveProperty('dependencies');
   });
 });
+
+/** Expo Go can't load native code, so the package ships none: no Android folder, no Codegen spec. */
+describe('package.json — no native code', () => {
+  it('lists only JavaScript and text files', () => {
+    expect(packageJson.files).toEqual(['dist', 'llms.txt', 'src/babel-plugin.js', 'AGENTS.md', 'THIRD_PARTY_NOTICES.md']);
+    expect(packageJson).not.toHaveProperty('codegenConfig');
+  });
+});

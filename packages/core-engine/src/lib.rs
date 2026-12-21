@@ -2,8 +2,6 @@ mod calc;
 mod compose;
 mod css;
 mod groups;
-#[cfg(target_os = "android")]
-mod jni_bridge;
 mod parser;
 mod registry;
 mod resolve_style;
@@ -29,8 +27,6 @@ struct GenerateCssResult {
 /// rule, order }] }`, one call per class string. `order` lets the TypeScript side insert each rule
 /// at the right place in the stylesheet (see `packages/react/src/kb.ts`), so same-specificity rules
 /// don't depend on render order.
-///
-/// The WASM export and the Android JNI bridge (`jni_bridge.rs`) both call this.
 ///
 /// `theme_json` is a JSON `ThemeConfig`. A theme that doesn't parse returns the class string with
 /// no rules, instead of panicking.
@@ -79,6 +75,9 @@ fn rules_for_utility(token: &str, selector_as: Option<&str>, theme: &theme::Them
     for (name, body) in resolvers::animation_keyframes(&decls, theme) {
         out.push(css::build_keyframes_rule(&name, &body));
     }
+    for name in resolvers::uninherited_variables(&decls) {
+        out.push(css::build_property_rule(name));
+    }
     // (only the selector reads `original`: resolving is done above)
     let offset = match selector_as {
         Some(name) => {
@@ -87,8 +86,17 @@ fn rules_for_utility(token: &str, selector_as: Option<&str>, theme: &theme::Them
         }
         None => 0.0,
     };
-    let built = if attribute { css::build_rule_for_attribute(&parsed, &decls, theme) } else { css::build_rule(&parsed, &decls, theme) };
-    if let Some(mut rule) = built {
+    let build = |parsed: &parser::ParsedClass, decls: &[resolvers::Declaration]| {
+        if attribute { css::build_rule_for_attribute(parsed, decls, theme) } else { css::build_rule(parsed, decls, theme) }
+    };
+    if let Some(mut rule) = build(&parsed, &decls) {
+        // "stagger-*" gives each child its own delay
+        for (child, delay) in resolvers::stagger_rules(&parsed) {
+            out.extend(build(&child, &delay).map(|mut r| {
+                r.order -= offset;
+                r
+            }));
+        }
         // "container" also needs its `max-width` steps (see `css::container_breakpoint_rules`).
         if parsed.utility == "container" {
             let ladder = if attribute {
@@ -137,8 +145,9 @@ pub fn generate_css_attr(class_string: &str, theme_json: &str) -> String {
     resolve_class_string_for_attribute(class_string, theme_json)
 }
 
-/// Resolves `class_string` to a flat React Native style object as JSON, like the Android JNI
-/// bridge's `resolveStyle`. Both call the same `resolve_style::resolve_style_json`.
+/// Resolves `class_string` to a flat React Native style object as JSON. @kbach/react-native's JS
+/// engine is a copy of this (its parity test compares the two), and the docs' playground and class
+/// tables call it for their React Native previews.
 #[wasm_bindgen]
 pub fn resolve_style_json(class_string: &str, theme_json: &str, color_scheme: &str, pressed: bool, width: f64) -> String {
     resolve_style::resolve_style_json(class_string, theme_json, color_scheme, pressed, width)
@@ -245,8 +254,54 @@ mod tests {
         let result = parse_result(&generate_css("animate-spin", r#"{"colors":{},"spacing":{}}"#));
         assert_eq!(result.rules.len(), 2);
         let joined = result.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
-        assert!(joined.contains(".animate-spin { animation: kb-spin 1s linear infinite }"));
+        assert!(joined.contains(".animate-spin { animation: kb-spin var(--kb-animate-duration, 1s) "));
         assert!(joined.contains("@keyframes kb-spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }"));
+    }
+
+    #[test]
+    fn an_animation_option_stays_off_the_children_and_sorts_after_the_animation() {
+        let result = parse_result(&generate_css("animate-delay-200 animate-fade-in", "{}"));
+        let order = |text: &str| result.rules.iter().find(|r| r.rule.contains(text)).unwrap_or_else(|| panic!("{text}")).order;
+        assert!(result.rules.iter().any(|r| r.rule == "@property --kb-animate-delay { syntax: \"*\"; inherits: false }"));
+        assert!(order("animation-delay: 200ms") > order("animation: kb-fade-in"));
+    }
+
+    #[test]
+    fn stagger_writes_a_rule_per_child_and_keeps_its_variants() {
+        let rules: Vec<String> = parse_result(&generate_css("md:stagger-100", r#"{"screens":{"md":768}}"#)).rules.into_iter().map(|r| r.rule).collect();
+        assert_eq!(rules.len(), 13);
+        assert!(rules.iter().all(|r| r.starts_with("@media (min-width: 768px) { ")), "{rules:?}");
+        assert!(rules.iter().any(|r| r.contains(".md\\:stagger-100 > *:nth-child(2) { animation-delay: ")), "{rules:?}");
+        assert!(rules.iter().any(|r| r.contains(" > *:nth-child(n+13) { ")), "{rules:?}");
+    }
+
+    #[test]
+    fn an_anchored_popup_sorts_below_every_other_class() {
+        let result = parse_result(&generate_css("absolute anchored/menu", "{}"));
+        let order = |text: &str| result.rules.iter().find(|r| r.rule.contains(text)).unwrap().order;
+        assert!(order("position-anchor: --menu") < order(".absolute"));
+    }
+
+    #[test]
+    fn scroll_state_variants_query_the_container() {
+        let rule = |class: &str| parse_result(&generate_css(class, "{}")).rules.first().map(|r| r.rule.clone());
+        assert_eq!(rule("stuck:underline").as_deref(), Some("@container scroll-state(stuck) { .stuck\\:underline { text-decoration-line: underline } }"));
+        assert!(rule("stuck-top:underline").unwrap().starts_with("@container scroll-state(stuck: top) {"));
+        assert!(rule("snapped-x:underline").unwrap().starts_with("@container scroll-state(snapped: x) {"));
+        assert!(rule("not-scrollable-bottom:underline").unwrap().starts_with("@container not scroll-state(scrollable: bottom) {"));
+        assert!(rule("@container-scroll-state").unwrap().contains("container-type: scroll-state"));
+        assert_eq!(rule("stuck-x:underline"), None);
+    }
+
+    #[test]
+    fn text_outlines_and_gradients() {
+        let rule = |class: &str| parse_result(&generate_css(class, r##"{"colors":{"blue-6":"#2563eb"}}"##)).rules.first().map(|r| r.rule.clone()).unwrap_or_default();
+        assert!(rule("text-stroke").contains("-webkit-text-stroke-width: 1px; paint-order: stroke fill"));
+        assert!(rule("text-stroke-0.5").contains("-webkit-text-stroke-width: 0.5px"));
+        assert!(rule("text-stroke-[0.05em]").contains("-webkit-text-stroke-width: 0.05em"));
+        assert!(rule("text-stroke-blue-6/50").contains("-webkit-text-stroke-color: rgba(37,99,235,0.5)"), "{}", rule("text-stroke-blue-6/50"));
+        assert!(rule("text-gradient").contains("-webkit-background-clip: text; background-clip: text; color: transparent"));
+        assert_eq!(rule("text-stroke-nope"), "");
     }
 
     // Custom keyframes from kbach.config.js (extend.keyframes + extend.animation), as the JS side sends
@@ -320,7 +375,7 @@ mod tests {
     }
 
     #[test]
-    fn wasm_resolve_style_json_matches_the_jni_bridges_style_object_shape() {
+    fn wasm_resolve_style_json_gives_a_react_native_style_object() {
         let theme_json = r##"{
             "colors": { "blue-6": "#2563eb", "blue-8": "#1e40af" },
             "spacing": { "4": 16 },
@@ -338,7 +393,7 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&dark).unwrap();
         assert_eq!(parsed["backgroundColor"], "#1e40af");
 
-        // Same width-gated responsive behavior as the JNI path.
+        // Breakpoints follow the width passed in.
         let narrow = resolve_style_json("sm:flex", theme_json, "light", false, 400.0);
         assert_eq!(narrow, "{}");
         let wide = resolve_style_json("sm:flex", theme_json, "light", false, 800.0);

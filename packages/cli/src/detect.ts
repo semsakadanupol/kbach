@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findFirstExisting } from './fsFind';
 
-export type Framework = 'expo' | 'react-native-cli' | 'vite' | 'next';
+export type Framework = 'expo' | 'vite' | 'next';
 
 export interface Detection {
   framework: Framework;
@@ -43,16 +43,6 @@ export function detectCandidates(root: string): Detection[] {
     });
   }
 
-  if (deps['react-native'] && !deps.expo) {
-    const hasNativeDirs = existsSync(join(root, 'android')) || existsSync(join(root, 'ios'));
-    candidates.push({
-      framework: 'react-native-cli',
-      reason: hasNativeDirs
-        ? '"react-native" dependency + android/ or ios/ found'
-        : '"react-native" dependency',
-    });
-  }
-
   if (deps.vite && deps.react && !deps['react-native']) {
     const configFound = findFirstExisting(root, ['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs']);
     if (configFound) {
@@ -67,16 +57,28 @@ export function detectCandidates(root: string): Detection[] {
   return candidates;
 }
 
+/**
+ * A React Native app without Expo. @kbach/react-native is made for Expo, so `init` and `doctor` say
+ * how to add Expo instead of setting up something Kbach doesn't support.
+ */
+export function isReactNativeWithoutExpo(root: string): boolean {
+  const pkg = readPackageJson(root);
+  if (!pkg) return false;
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  return !!deps['react-native'] && !deps.expo;
+}
+
+export const WITHOUT_EXPO_HINT =
+  'This React Native app has no Expo, and Kbach supports React Native through Expo. Add Expo with: npx install-expo-modules@latest, then run this again.';
+
 export const FRAMEWORK_LABEL: Record<Framework, string> = {
   expo: 'Expo',
-  'react-native-cli': 'React Native CLI',
   vite: 'Vite',
   next: 'Next.js',
 };
 
 export const FRAMEWORK_PACKAGE: Record<Framework, '@kbach/react' | '@kbach/react-native'> = {
   expo: '@kbach/react-native',
-  'react-native-cli': '@kbach/react-native',
   vite: '@kbach/react',
   next: '@kbach/react',
 };

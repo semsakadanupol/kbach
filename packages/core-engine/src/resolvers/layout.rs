@@ -279,7 +279,7 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
 }
 
 /// What follows `@container` in the class: nothing (inline-size),
-/// `-normal`, `-size`, `-[<container-type>]`, each with an optional `/name`.
+/// `-normal`, `-size`, `-scroll-state`, `-[<container-type>]`, each with an optional `/name`.
 fn container(rest: &str) -> Option<Vec<Declaration>> {
     let (kind, name) = match rest.rsplit_once('/') {
         Some((kind, name)) => (kind, Some(name)),
@@ -289,6 +289,8 @@ fn container(rest: &str) -> Option<Vec<Declaration>> {
         "" => "inline-size".to_string(),
         "-normal" => "normal".to_string(),
         "-size" => "size".to_string(),
+        // for `stuck:`, `snapped:` and `scrollable:` inside it (registry.rs)
+        "-scroll-state" => "scroll-state".to_string(),
         _ => {
             let raw = crate::parser::arbitrary_modifier(kind.strip_prefix('-')?)?;
             raw.bytes().all(|b| b.is_ascii_alphabetic() || b == b'-' || b == b' ').then_some(raw)?

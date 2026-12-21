@@ -34,9 +34,11 @@ init?"). `src/args.ts` parses; `src/help.ts` has the help pages.
 | Found | Framework | Installs |
 | :-- | :-- | :-- |
 | `expo` | Expo | `@kbach/react-native` |
-| `react-native`, no `expo` | React Native CLI | `@kbach/react-native` |
 | `vite`, `react` and a `vite.config.*` file, no `react-native` | Vite | `@kbach/react` |
 | `next` | Next.js | `@kbach/react` |
+
+`react-native` without `expo` sets up nothing: `@kbach/react-native` is made for Expo, so
+`init` and `doctor` print `WITHOUT_EXPO_HINT` (add Expo with `npx install-expo-modules`).
 
 If it finds more than one, `init` asks. If it finds none, it looks for a monorepo's
 apps (`src/monorepo.ts`: the `workspaces` in `package.json`, else
@@ -63,7 +65,6 @@ It runs in this order, so a cancel at a question leaves the project as it was:
 | Vite | `kbach()` in `vite.config.*`, before `react()`; `import './kbach.css'` in the entry file | `npm run dev` |
 | Next.js | The plugin in `postcss.config.*`; the two markers at the end of `globals.css` | `npm run dev` |
 | Expo | The plugin in `babel.config.js` (created if missing) | `npx expo start --clear` |
-| React Native CLI | The plugin in `babel.config.js` (created if missing) | Offers to rebuild the Android app; the default is no |
 
 - Dark mode is asked only for Vite and Next.js; on a phone it follows the device.
   `kbach.config.js` is created only for an answer other than "follow the system",
@@ -128,9 +129,8 @@ Config shapes it can edit:
 | `kbach()` is in `vite.config` | Vite |
 | `kbach.css` exists, isn't empty and is imported | Vite |
 | The PostCSS plugin and the CSS markers are there | Next.js |
-| The babel plugin is there | Expo, React Native CLI |
-| There's only one `react` and one `react-native` | Expo, React Native CLI |
-| The newest APK has Kbach's library, and was built after Kbach was installed | React Native CLI |
+| The babel plugin is there | Expo |
+| There's only one `react` and one `react-native` | Expo |
 
 ## Problems
 

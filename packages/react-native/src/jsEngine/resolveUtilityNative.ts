@@ -136,8 +136,33 @@ function resolveOpacityNative(parsed: ParsedClass): Declaration[] | null {
   return v === null ? null : [decl('opacity', v)];
 }
 
+/** `object-cover` and the other four: how an `<Image>` fills its box. The positions are web only. */
+function resolveObjectFitNative(parsed: ParsedClass): Declaration[] | null {
+  if (parsed.value !== null) return null;
+  const fit = parsed.utility.startsWith('object-') ? parsed.utility.slice(7) : null;
+  return fit === 'contain' || fit === 'cover' || fit === 'fill' || fit === 'none' || fit === 'scale-down' ? [decl('object-fit', fit)] : null;
+}
+
+/**
+ * `container`: the full width, with the config's `center` and `padding` (`extend.container`). The
+ * max-width steps are web only: in an app, the screen is the width. A padding per screen size
+ * (`{ DEFAULT: '1rem', md: '2rem' }`) uses its `DEFAULT`.
+ */
+function resolveContainerNative(parsed: ParsedClass, theme: ThemeConfig): Declaration[] | null {
+  if (parsed.utility !== 'container' || parsed.value !== null) return null;
+  const config = theme.container ?? {};
+  const out = [decl('width', '100%')];
+  if (config.center) out.push(decl('margin-left', 'auto'), decl('margin-right', 'auto'));
+  const padding: unknown = config.padding;
+  const pad = typeof padding === 'string' ? padding : typeof padding === 'object' && padding !== null ? (padding as Record<string, unknown>).DEFAULT : undefined;
+  if (typeof pad === 'string') out.push(decl('padding-left', pad), decl('padding-right', pad));
+  return out;
+}
+
 export function resolveUtilityNative(parsed: ParsedClass, theme: ThemeConfig): Declaration[] | null {
   return (
+    resolveContainerNative(parsed, theme) ??
+    resolveObjectFitNative(parsed) ??
     layout.resolveFlex(parsed, false) ??
     layout.resolve(parsed, theme) ??
     spacing.resolve(parsed, theme) ??

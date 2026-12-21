@@ -1,9 +1,8 @@
-// The environment every engine build runs cargo with (wasm-pack's two builds, the Android .so
-// files, and verify-generated's .so check).
+// The environment every engine build runs cargo with (wasm-pack's two builds).
 //
 // Rust writes source paths into the binary for panic messages: the crate's own files, dependencies
 // under CARGO_HOME, and the standard library under RUSTUP_HOME. Without this, the published .wasm
-// and .so files would carry the build machine's home folder (and its user name).
+// would carry the build machine's home folder (and its user name).
 // --remap-path-prefix rewrites those prefixes to neutral ones, so the output is the same on every
 // machine (verify-generated compares bytes).
 //

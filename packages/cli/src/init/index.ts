@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import * as p from '@clack/prompts';
-import { detectCandidates, FRAMEWORK_LABEL, type Framework } from '../detect';
+import { detectCandidates, isReactNativeWithoutExpo, FRAMEWORK_LABEL, WITHOUT_EXPO_HINT, type Framework } from '../detect';
 import { detectPackageManager, type PackageManager } from '../pm';
 import { findApps } from '../monorepo';
 import { isInteractive } from '../isInteractive';
@@ -11,7 +11,6 @@ import { VERSION } from '../version';
 import { askQuestions, noTerminalNotice, type Answers, type Flow } from './steps';
 import { runViteInit, vitePlan } from './vite';
 import { runExpoInit, expoPlan } from './expo';
-import { runReactNativeCliInit, reactNativeCliPlan } from './reactNativeCli';
 import { runNextInit, nextPlan } from './next';
 
 export interface InitCliFlags {
@@ -25,7 +24,6 @@ const FLOWS: Record<Framework, { web: boolean; plan: (root: string) => string[];
   vite: { web: true, plan: vitePlan, run: runViteInit },
   next: { web: true, plan: nextPlan, run: runNextInit },
   expo: { web: false, plan: expoPlan, run: runExpoInit },
-  'react-native-cli': { web: false, plan: reactNativeCliPlan, run: runReactNativeCliInit },
 };
 
 interface Target {
@@ -64,6 +62,11 @@ async function pickTarget(root: string, start: string): Promise<Target | null> {
     return { root, framework, reason: 'picked' };
   }
 
+  if (isReactNativeWithoutExpo(root)) {
+    p.log.error(WITHOUT_EXPO_HINT);
+    return null;
+  }
+
   const apps = findApps(root);
   if (apps.length) {
     if (!isInteractive()) {
@@ -82,13 +85,13 @@ async function pickTarget(root: string, start: string): Promise<Target | null> {
     return null;
   }
   if (!isInteractive()) {
-    p.log.error(`No Vite, Next.js, Expo or React Native found in ${where}'s package.json.`);
+    p.log.error(`No Vite, Next.js or Expo found in ${where}'s package.json.`);
     return null;
   }
-  p.log.warn(`No Vite, Next.js, Expo or React Native found in ${where}'s package.json.`);
+  p.log.warn(`No Vite, Next.js or Expo found in ${where}'s package.json.`);
   const framework = await choose(
     'Which one is it?',
-    (['vite', 'next', 'expo', 'react-native-cli'] as Framework[]).map((f) => ({ value: f, label: FRAMEWORK_LABEL[f] })),
+    (['vite', 'next', 'expo'] as Framework[]).map((f) => ({ value: f, label: FRAMEWORK_LABEL[f] })),
   );
   return { root, framework, reason: 'picked' };
 }

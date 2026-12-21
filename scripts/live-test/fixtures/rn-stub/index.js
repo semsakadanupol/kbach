@@ -1,5 +1,4 @@
-// Just enough of react-native for @kbach/react-native to render in Node. TurboModuleRegistry
-// returns globalThis.__kbachNative (the native engine), or null (Expo Go's JS engine).
+// Just enough of react-native for @kbach/react-native to render in Node.
 const React = require('react');
 
 let width = 400;
@@ -23,8 +22,6 @@ module.exports = {
       (cb) => (listeners.add(cb), () => listeners.delete(cb)),
       () => snapshot,
     ),
-  TurboModuleRegistry: { get: () => globalThis.__kbachNative ?? null },
-  NativeModules: {},
   __setWidth(w) {
     width = w;
     snapshot = { width, height: 800 };
@@ -33,4 +30,4 @@ module.exports = {
 };
 
 // (never runs: the names, for Node to find them when an ES module imports this file)
-0 && (module.exports = { View, Text, Pressable, Platform, Appearance, Dimensions, useWindowDimensions, TurboModuleRegistry, NativeModules });
+0 && (module.exports = { View, Text, Pressable, Platform, Appearance, Dimensions, useWindowDimensions });

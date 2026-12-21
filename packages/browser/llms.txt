@@ -37,7 +37,18 @@ Kbach rules. Follow them in every class you write.
    babel.config.js. On a phone there is no grid, no gradients, no filters, no
    transitions or animations, no group-*, peer-*, before: or after:. Use
    flex-row for rows (a View is a column). Values in brackets: px or rem only.
-8. Dark mode switches use useTheme() from '@kbach/react' or
+8. Kbach also has classes Tailwind does not (web only). Use them instead of
+   writing keyframes, media queries or JavaScript for the same thing:
+   - animate-fade-in-up, animate-zoom-in, animate-shake, animate-shimmer, with
+     animate-delay-200, animate-duration-700, animate-once; stagger-100 on a
+     list's parent; animate-on-view to play it on scroll. Put motion-safe:
+     before animations that move.
+   - pt-safe, pb-safe-or-4, h-screen-safe for a phone's notch and home bar.
+   - p-fluid-8, gap-fluid-4/12, text-fluid-4xl grow with the screen.
+   - grid-cols-fit-64: as many columns as fit, no breakpoints needed.
+   - anchor/menu on a button and anchored/menu anchor-bottom on its popup.
+   - corner-squircle, clip-hexagon, text-gradient, text-stroke-2, ease-spring.
+9. Dark mode switches use useTheme() from '@kbach/react' or
    '@kbach/react-native': { mode, isDark, setMode, toggle }.
 
 Full documentation: https://kbach.vercel.app

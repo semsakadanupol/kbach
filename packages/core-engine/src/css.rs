@@ -22,6 +22,12 @@ pub fn build_keyframes_rule(name: &str, body: &str) -> BuiltRule {
     BuiltRule { rule: format!("@keyframes {name} {{ {body} }}"), order: -1.0 }
 }
 
+/// `@property`, so a variable set on an element stays off its children (see
+/// `resolvers::uninherited_variables`). A browser without it lets them inherit.
+pub fn build_property_rule(name: &str) -> BuiltRule {
+    BuiltRule { rule: format!("@property {name} {{ syntax: \"*\"; inherits: false }}"), order: -1.0 }
+}
+
 /// Which selector form `build_rule` writes. react-native-web doesn't pass `className` to the page,
 /// so @kbach/react-native's Expo Web path puts the classes in a `data-kb` attribute (through
 /// `dataSet`) and needs `[data-kb~="..."]` selectors.
@@ -433,7 +439,9 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
     order += match parsed.utility.as_str() {
         "via" => 0.1,
         "to" => 0.2,
-        _ => 0.0,
+        // the base an anchored popup starts from, which every other class on it can change
+        u if u.starts_with("anchored") => -0.05,
+        _ => crate::resolvers::animation_order_offset(parsed),
     };
 
     // (A `content-*` utility under `before:`/`after:` already declares

@@ -12,12 +12,11 @@
 //
 // Usage: node verify-generated.mjs
 
-import { execFileSync, spawnSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import { readFileSync, mkdtempSync, mkdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { basename, dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { rustEnv } from './rust-env.mjs';
 
 const thisDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(thisDir, '..', '..', '..');
@@ -68,45 +67,6 @@ try {
   }
 } finally {
   rmSync(tmpDir, { recursive: true, force: true });
-}
-
-// --- Android .so drift check --------------------------------------------
-// Rebuilds the committed .so files into a temp dir with cargo-ndk and byte-compares them. They
-// carry panic line numbers, so even a comment change in the Rust source makes them differ.
-// Without the NDK or cargo-ndk (CI included) the check is skipped with a warning.
-const soTargets = [
-  { ndkTarget: 'arm64-v8a', committed: 'packages/react-native/android/src/main/jniLibs/arm64-v8a/libkbach_core_engine.so' },
-  { ndkTarget: 'x86_64', committed: 'packages/react-native/android/src/main/jniLibs/x86_64/libkbach_core_engine.so' },
-];
-
-const soTmpDir = join(tmpDir, 'android-so');
-mkdirSync(soTmpDir, { recursive: true });
-const coreEngineDir = join(repoRoot, 'packages', 'core-engine');
-const ndkArgs = ['ndk', ...soTargets.flatMap(({ ndkTarget }) => ['-t', ndkTarget]), '-o', soTmpDir, 'build', '--release', '--lib'];
-const ndkResult = spawnSync('cargo', ndkArgs, { cwd: coreEngineDir, stdio: 'pipe', env: rustEnv() });
-
-if (ndkResult.status !== 0) {
-  console.warn(
-    '\n⚠ Skipping Android .so drift check — cargo-ndk/the Android NDK isn\'t available in ' +
-      'this environment. Run `npm run build:android -w @kbach/core-engine` on a machine with ' +
-      'the toolchain (`cargo install cargo-ndk`, ANDROID_NDK_HOME, and the ' +
-      'aarch64-linux-android/x86_64-linux-android Rust targets) to verify by hand.\n',
-  );
-} else {
-  for (const { ndkTarget, committed } of soTargets) {
-    const committedPath = join(repoRoot, committed);
-    const freshPath = join(soTmpDir, ndkTarget, 'libkbach_core_engine.so');
-    const committedBytes = readFileSync(committedPath);
-    const freshBytes = readFileSync(freshPath);
-
-    if (!committedBytes.equals(freshBytes)) {
-      failed = true;
-      console.error(`\n✗ ${committed} is out of date with the current core-engine source.`);
-      console.error(`  Regenerate it: npm run build:android -w @kbach/core-engine\n`);
-    } else {
-      console.log(`✓ ${committed} is up to date`);
-    }
-  }
 }
 
 if (failed) {

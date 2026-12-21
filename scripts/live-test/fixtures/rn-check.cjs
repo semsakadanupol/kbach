@@ -1,18 +1,13 @@
 // The published @kbach/react-native's JSX runtime, with the react-native stub: groups and compose
-// on Expo Go's JS engine (`js`) or the native path (`native`, the engine's Node build).
-//   node rn-check.cjs js|native
+// on its JS engine, the one Expo Go and Expo builds use.
+//   node rn-check.cjs
 const path = require('node:path');
 const { act } = require('react');
 const TestRenderer = require('react-test-renderer');
 const RN = require('react-native');
 
-const mode = process.argv[2];
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.__DEV__ = false;
-if (mode === 'native') {
-  const engine = require('@kbach/core-engine/node');
-  globalThis.__kbachNative = { resolveStyle: (c, t, s, p, w) => engine.resolve_style_json(c, t, s, p, w) };
-}
 const dist = path.join(path.dirname(require.resolve('@kbach/react-native/package.json')), 'dist');
 const { jsx } = require(path.join(dist, 'jsx-runtime.js'));
 const { applyKbachConfig, toggleGlobalDarkMode, getGlobalDarkMode } = require(path.join(dist, 'index.js'));
@@ -84,7 +79,7 @@ for (const written of ['btn p-2', 'p-2 btn']) {
 const failed = results.filter(([, ok]) => !ok);
 console.log(
   failed.length
-    ? `FAIL React Native, ${mode} engine (${results.length - failed.length}/${results.length})\n${failed.map(([n, , d]) => `  - ${n}: ${d}`).join('\n')}`
-    : `ok   React Native, ${mode} engine (${results.length} checks)`,
+    ? `FAIL React Native (${results.length - failed.length}/${results.length})\n${failed.map(([n, , d]) => `  - ${n}: ${d}`).join('\n')}`
+    : `ok   React Native (${results.length} checks)`,
 );
 process.exitCode = failed.length ? 1 : 0;

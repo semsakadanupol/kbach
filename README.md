@@ -14,7 +14,7 @@ In an existing project:
 npx @kbach/cli init
 ```
 
-It finds your framework (Vite, Next.js, Expo or React Native CLI), installs the
+It finds your framework (Vite, Next.js or Expo), installs the
 right package and sets it up. For a plain HTML page, add one tag instead:
 
 ```html
@@ -26,7 +26,7 @@ right package and sets it up. For a plain HTML page, add one tag instead:
 | Package | What it's for |
 | :-- | :-- |
 | [`@kbach/react`](packages/react) | React on the web: Vite, Next.js, any PostCSS build |
-| [`@kbach/react-native`](packages/react-native) | React Native: Android, iOS, Expo Go, Expo Web |
+| [`@kbach/react-native`](packages/react-native) | Expo: Expo Go and Expo builds on Android and iOS, and Expo Web |
 | [`@kbach/browser`](packages/browser) | Plain HTML, from a CDN, no build |
 | [`@kbach/cli`](packages/cli) | `init` sets a project up, `doctor` checks it |
 | [`kbach-vscode`](packages/vscode-extension) | VS Code extension: completion, hover, warnings |
@@ -43,12 +43,10 @@ npm run verify:generated   # every generated copy of the engine is current
 | To build | You need |
 | :-- | :-- |
 | The engine (`packages/core-engine`) | Rust with the `wasm32-unknown-unknown` target, and `wasm-pack` |
-| The Android library (`.so`) | Also `cargo-ndk` and the Android NDK |
 
-> **The Android `.so` files are committed binaries.** A Rust change reaches
-> Android only after `npm run build` in `packages/core-engine` rebuilds them.
-> Without the NDK that step is skipped with a warning, so read the build output.
-> Details: [How the engine is built](AGENTS.md#how-the-engine-is-built).
+> A Rust change reaches the packages only after `npm run build` in
+> `packages/core-engine` and the copy steps in
+> [After any Rust change](AGENTS.md#after-any-rust-change).
 
 ## More
 

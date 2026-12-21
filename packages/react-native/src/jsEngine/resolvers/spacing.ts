@@ -6,6 +6,9 @@ import type { ThemeConfig } from '../../theme';
 /** Named container-scale sizes (Tailwind's `max-w-*` scale, applied to w/h/min-w/max-w/min-h/max-h alike). */
 function namedSize(key: string): string | null {
   switch (key) {
+    case '3xs': return '16rem';
+    case '2xs': return '18rem';
+    case 'xs': return '20rem';
     case 'sm': return '24rem';
     case 'md': return '28rem';
     case 'lg': return '32rem';

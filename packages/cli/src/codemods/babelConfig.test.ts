@@ -25,7 +25,7 @@ describe('patchBabelConfigPlugin', () => {
     expect(result.code).toContain("plugins: ['@kbach/react-native/babel-plugin']");
   });
 
-  it('adds a new plugins array to the plain object-export form (React Native CLI)', () => {
+  it('adds a new plugins array to the plain object-export form', () => {
     const result = patchBabelConfigPlugin(RN_CLI_OBJECT_FORM, PLUGIN);
     expect(result.ok).toBe(true);
     if (!result.ok) return;

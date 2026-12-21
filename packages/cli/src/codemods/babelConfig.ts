@@ -2,7 +2,7 @@ import { b, isModuleExports, isString, isWired, n, patchSource, pluginsProperty,
 
 /**
  * The object a `babel.config.js` exports: Expo's `module.exports = function (api) { …; return {…}
- * }` (arrow functions too), or React Native CLI's `module.exports = {…}`. Anything else is null.
+ * }` (arrow functions too), or the plain `module.exports = {…}`. Anything else is null.
  */
 function findExportedConfigObject(ast: any): any {
   let target: any = null;

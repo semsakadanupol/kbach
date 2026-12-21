@@ -85,6 +85,9 @@ const CASES = [
   // a realistic combined string
   'flex-2 border-2 border-x p-px -translate-1/2 rounded-4xl leading-12',
   'rounded-sm shadow-sm outline-2 ring-2 text-sm leading-6',
+  // image fit, the three smallest named sizes, and container
+  'object-contain', 'object-cover', 'object-fill', 'object-none', 'object-scale-down',
+  'w-3xs', 'w-2xs', 'w-xs', 'max-w-xs', 'min-w-2xs', 'size-xs', 'h-xs', 'basis-xs', 'container',
 ];
 
 describe('jsEngine <-> Rust native engine parity', () => {
@@ -137,6 +140,12 @@ describe('jsEngine <-> Rust native engine parity', () => {
     'bg-blue-6/(--o)', 'bg-[#ff0000]/(--o)', 'text-[14px]/(--lh)', '@container-size', '@container-size/main', '@container-[size]',
     'max-w-screen-md', 'bg-linear-to-r/oklch', 'grayscale-50', 'grid-cols-13', 'shadow-xl/20', 'shadow-[#333]', 'scale-(--s)',
     'transform-[rotateX(10deg)]', 'list-[upper-roman]', 'contain-[layout_paint]', 'content-none',
+    // Kbach's own: animations, safe areas, fluid sizes, anchored popups, shapes, outlined text
+    'animate-fade-in-up', 'animate-delay-200', 'animate-once', 'animate-on-view', 'animate-scale-50', 'stagger-100', 'ease-spring',
+    'p-safe', 'pt-safe-or-4', 'mb-safe-offset-2', 'top-safe', 'h-screen-safe', 'h-safe-top', 'w-screen-safe',
+    'p-fluid-8', 'gap-fluid-4/12', 'w-fluid-[10px,20px]', 'text-fluid-4xl', 'text-fluid-cq-lg/tight', 'grid-cols-fit-64',
+    'anchor/menu', 'anchored/menu', 'anchor-bottom', 'min-w-anchor', 'corner-squircle', 'corner-t-bevel', 'clip-star',
+    'text-stroke', 'text-stroke-2', 'text-stroke-red-6', 'text-gradient', '@container-scroll-state', 'stuck:p-4', 'scrollable-top:opacity-50',
   ])('%s is web-only: no style on either engine', (cls) => {
     expect(rust(cls)).toEqual({});
     expect(js(cls)).toEqual({});
@@ -211,6 +220,13 @@ describe('jsEngine <-> Rust native engine parity', () => {
   it.each(['z-banana', 'order-banana', 'grow-banana', 'shrink-banana', 'z-1.5', 'text-sm/banana', 'text-sm/', 'align-banana'])('%s is not a class on either engine', (cls) => {
     expect(rust(cls)).toEqual({});
     expect(js(cls)).toEqual({});
+  });
+
+  it('container takes center and padding from the config, on both engines', () => {
+    const theme = { ...defaultTheme, container: { center: true, padding: '2rem' } };
+    const r = JSON.parse(resolve_style_json('container', JSON.stringify(theme), 'light', false, 400));
+    expect(resolveStyleJs('container', theme, 'light', false, 400)).toEqual(r);
+    expect(r).toEqual({ width: '100%', marginLeft: 'auto', marginRight: 'auto', paddingLeft: 32, paddingRight: 32 });
   });
 
   it('border-2 is 2 on both engines', () => {

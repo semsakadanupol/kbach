@@ -2,6 +2,9 @@
 //! Option<Vec<Declaration>>`; `resolve_utility` below asks them in turn until one recognizes the
 //! utility.
 
+mod adaptive;
+mod anchor;
+mod animation;
 mod background;
 mod border;
 mod color;
@@ -13,6 +16,7 @@ mod interactivity;
 mod layout;
 mod mask;
 mod scroll;
+mod shape;
 mod spacing;
 mod transform;
 mod typography;
@@ -20,6 +24,7 @@ mod typography;
 use crate::parser::ParsedClass;
 use crate::theme::ThemeConfig;
 
+pub(crate) use animation::{order_offset as animation_order_offset, stagger_rules, uninherited_variables};
 pub use color::{expand_mode_aware_color_classes, substitute_mode_aware_color_token};
 
 /// The `@keyframes` blocks (name and body) a class's declarations need: every one its `animation`
@@ -29,7 +34,7 @@ pub use color::{expand_mode_aware_color_classes, substitute_mode_aware_color_tok
 pub fn animation_keyframes(decls: &[Declaration], theme: &ThemeConfig) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for d in decls.iter().filter(|d| d.property == "animation" || d.property == "animation-name") {
-        for block in effects::keyframes_in(&d.value, theme) {
+        for block in animation::keyframes_in(&d.value, theme) {
             if !out.iter().any(|(name, _)| *name == block.0) {
                 out.push(block);
             }
@@ -209,8 +214,9 @@ pub fn resolve_utility(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<
         .or_else(|| border::resolve_web_only(parsed, theme))
         .or_else(|| typography::resolve(parsed, theme))
         .or_else(|| effects::resolve(parsed, theme))
+        .or_else(|| animation::resolve(parsed, theme))
         .or_else(|| divide::resolve(parsed, theme))
-        .or_else(|| grid::resolve(parsed))
+        .or_else(|| grid::resolve(parsed, theme))
         .or_else(|| transform::resolve(parsed, theme))
         .or_else(|| filters::resolve(parsed))
         .or_else(|| filters::resolve_drop_shadow_color(parsed, theme))
@@ -219,6 +225,10 @@ pub fn resolve_utility(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<
         .or_else(|| scroll::resolve(parsed, theme))
         .or_else(|| mask::resolve(parsed))
         .or_else(|| mask::resolve_gradient(parsed, theme))
+        .or_else(|| anchor::resolve(parsed))
+        .or_else(|| shape::resolve(parsed))
+        // Last: it only takes values nothing above knows, so a theme's own `safe` spacing wins.
+        .or_else(|| adaptive::resolve(parsed, theme))
 }
 
 /// The React Native dispatcher. Layout, spacing and border resolve as they are (`resolve_style.rs`

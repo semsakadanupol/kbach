@@ -65,9 +65,8 @@ function stripPercentRelativeCalcTokens(classStrRaw: string): string {
 }
 
 // hover:, focus:, disabled:, data-[...]:, aria-[...]: and the aria-* shortcuts are handled here,
-// before resolveStyle. resolveStyle's native signature (classString, themeJson, colorScheme,
-// pressed, width) has no room for them, and changing it means a new TurboModule spec and a new
-// `.so`. A class is kept, with those variants replaced, when they all hold, and dropped when one
+// before resolveStyle. They read the element's own props and state, which aren't part of
+// resolveStyle's cache key (class string, pressed, color scheme, width). A class is kept, with those variants replaced, when they all hold, and dropped when one
 // doesn't.
 //
 // data-[...]:, aria-[...]: and the aria-* shortcuts read the element's own props (`data-key`,

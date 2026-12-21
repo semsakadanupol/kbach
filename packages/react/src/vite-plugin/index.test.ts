@@ -98,6 +98,29 @@ describe('kbach() plugin — kbach.config.js auto-discovery', () => {
     expect(css.match(/@keyframes kb-spin {/g)).toHaveLength(1); // animate-spin-slow and hover:animate-spin share it
   });
 
+  it('writes the built-in animations, their options and a stagger: each @property and @keyframes once, options after the animation', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(
+      join(dir, 'src', 'App.tsx'),
+      '<ul className="stagger-100 p-fluid-8 pt-safe-or-4"><li className="animate-delay-200 animate-fade-in-up hover:animate-delay-0 md:animate-fade-in-up" /></ul>',
+      'utf-8',
+    );
+    const plugin = kbach();
+    await (plugin.configResolved as (r: { root: string }) => Promise<void>)({ root: dir });
+    (plugin.buildStart as () => void)();
+
+    const css = readFileSync(join(dir, 'src', 'kbach.css'), 'utf-8').replace(/\s+/g, ' ');
+    expect(css.match(/@property --kb-animate-delay \{/g)).toHaveLength(1);
+    expect(css.match(/@keyframes kb-fade-in-up \{/g)).toHaveLength(1);
+    expect(css.indexOf('.animate-fade-in-up {')).toBeLessThan(css.indexOf('.animate-delay-200 {'));
+    expect(css.match(/animation-delay: calc\(var\(--kb-stagger\) \*/g)).toHaveLength(12);
+    expect(css).toContain('padding: clamp(');
+    // whole lengths may become spacing variables, never the tail of a decimal one
+    expect(css).not.toMatch(/\d\.\d*var\(/);
+    expect(css.indexOf('padding: clamp(')).toBeLessThan(css.indexOf('padding-top: max(env(safe-area-inset-top, 0px)'));
+  });
+
   it('an explicit config option always wins over auto-discovery', async () => {
     dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
     mkdirSync(join(dir, 'src'));

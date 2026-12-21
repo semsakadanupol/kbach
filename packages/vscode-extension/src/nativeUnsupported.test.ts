@@ -62,6 +62,22 @@ describe('nativeUnsupportedReason', () => {
     expect(nativeUnsupportedReason('col-span-2')).toContain('col-span-2');
   });
 
+  it('flags the other web-only utilities and variants', () => {
+    for (const token of [
+      'animate-fade-in', 'hover:animate-spin', '-animate-delay-100', 'stagger-100', 'pt-safe', 'bottom-safe-or-4', '-mt-safe', 'h-screen-safe', 'h-safe-top',
+      'p-fluid-8', 'text-fluid-4xl', 'anchor/menu', 'anchored', 'anchor-bottom-start', 'min-w-anchor', 'corner-squircle', 'clip-star', 'text-stroke-2', 'text-gradient',
+      'stuck:shadow-lg', 'not-snapped:opacity-50', 'scrollable-top:block',
+    ]) {
+      expect(nativeUnsupportedReason(token), token).not.toBeNull();
+    }
+  });
+
+  it('does not take similar names for them', () => {
+    for (const token of ['items-center-safe', 'justify-end-safe', 'text-2xl', 'bg-clip-text', 'rounded-lg', 'h-screen', 'w-full']) {
+      expect(nativeUnsupportedReason(token), token).toBeNull();
+    }
+  });
+
   it('does not flag ordinary, fully-supported native modifiers', () => {
     expect(nativeUnsupportedReason('dark:bg-blue-6')).toBeNull();
     expect(nativeUnsupportedReason('hover:bg-blue-7')).toBeNull();

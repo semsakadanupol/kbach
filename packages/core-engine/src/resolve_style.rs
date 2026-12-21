@@ -331,7 +331,7 @@ fn rn_style_value(property: &str, value: &str) -> (Option<Value>, Option<String>
     (None, Some(warning))
 }
 
-/// The entry for the JNI and WASM exports: parses `theme_json`, resolves, and returns JSON. A theme
+/// The entry for the WASM export: parses `theme_json`, resolves, and returns JSON. A theme
 /// that doesn't parse gives an empty object instead of panicking.
 ///
 /// Values dropped as invalid on native come back under `"__kbachWarnings"` in the same object;

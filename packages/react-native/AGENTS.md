@@ -1,7 +1,7 @@
 # `@kbach/react-native`: reference for contributors and AI assistants
 
-Kbach for React Native. Each `className` becomes a **style object at render
-time**. The config file, colors, variants and the engine are in the
+Kbach for Expo. Each `className` becomes a **style object at render time**. It
+ships no native code, so it runs in Expo Go as well as in Expo builds. The config file, colors, variants and the engine are in the
 [main reference](https://github.com/semsakadanupol/kbach/blob/main/AGENTS.md).
 
 > **Three things to know first**
@@ -42,18 +42,18 @@ It does everything below and is safe to run again. By hand:
    };
    ```
 
-   The React Native CLI uses a plain object and
-   `presets: ['module:@react-native/babel-preset']`.
 3. Then, depending on the project:
 
    | Project | Next step |
    | :-- | :-- |
-   | Expo Go, Expo Web | `npx expo start --clear` |
-   | Expo dev client, EAS | `npx expo prebuild`, then `npx expo run:android` |
-   | React Native CLI | `npx react-native start --reset-cache`, then rebuild the app |
+   | Expo Go, Expo Web, a development build | `npx expo start --clear` |
+   | EAS | Nothing more: there's no native code to rebuild |
 
-After changing `babel.config.js` or `kbach.config.js`, restart with `--clear` or
-`--reset-cache`. A plain restart may keep the old result.
+After changing `babel.config.js` or `kbach.config.js`, restart with `--clear`. A
+plain restart may keep the old result.
+
+A React Native app without Expo can add it with `npx install-expo-modules@latest`;
+`init` says so instead of setting up a project without Expo.
 
 ## How it works
 
@@ -62,14 +62,12 @@ The babel plugin does two things in each of your files:
 1. Sends JSX through Kbach's runtime (`@jsxImportSource`), so `className` works.
 2. Applies `kbach.config.js` before the first render, if the file exists.
 
-Then one of three engines makes the style:
+Then one of two engines makes the style:
 
 | Running on | Engine | Covers |
 | :-- | :-- | :-- |
-| Android (dev client, CLI) | Rust, in the app | Everything React Native can show |
+| Android and iOS: Expo Go, development and release builds | JavaScript (`src/jsEngine/`) | Everything React Native can show: see [What works where](#what-works-where) |
 | Expo Web | Rust, as WASM | Everything, as real CSS |
-| Expo Go | JavaScript (`src/jsEngine/`) | [Most of it](#what-works-where) |
-| **iOS, every build** | JavaScript (`src/jsEngine/`) | Same as Expo Go: there's no iOS native module yet |
 
 `react-native` is an **optional** peer dependency: your app brings its own. npm
 still refuses a version older than 0.70.
@@ -105,16 +103,21 @@ container queries, `*:`, `**:`, `before:`, `after:` and other pseudo-elements.
 
 ## What works where
 
-| | Android | Expo Go and iOS | Expo Web |
-| :-- | :-- | :-- | :-- |
-| Layout, spacing, borders, radius, colors, text, shadows | Yes | Yes | Yes |
-| 2D transforms, `rotate-x/y`, `backface-*` | Yes | Yes | Yes |
-| `object-*`, `container`, `w-3xs` / `w-2xs` / `w-xs` | Yes | No | Yes |
-| "Unknown class" warnings | Yes | No | Yes |
-| Grid, filters, gradients, rings | No | No | Yes |
-| Transitions, animations | No | No | Yes |
+| | Phone (Android, iOS) | Expo Web |
+| :-- | :-- | :-- |
+| Layout, spacing, borders, radius, colors, text, shadows | Yes | Yes |
+| 2D transforms, `rotate-x/y`, `backface-*` | Yes | Yes |
+| `object-contain` … `object-scale-down` (on `<Image>`), `container` | Yes | Yes |
+| "Unknown class" warnings at run time | No: the VS Code extension shows them as you type | Yes |
+| Grid, filters, gradients, rings | No | Yes |
+| Transitions, animations | No | Yes |
+| [Kbach's own classes](https://github.com/semsakadanupol/kbach/blob/main/AGENTS.md#kbachs-own-classes) (`pt-safe`, `p-fluid-8` …) | No | Yes |
+
+- `container` on a phone is the full width, with the config's `center` and `padding`
+  (a padding per screen size uses its `DEFAULT`). The max-width steps are web only.
 
 - For a focus outline use `border-*` or `shadow-*`, since rings don't exist here.
+- For the notch and home bar use `react-native-safe-area-context`; `pt-safe` is web only.
 - `text-lg` sets only the font size. Add `leading-*` for a line height.
 
 ## Dark mode
@@ -225,13 +228,16 @@ A new export needs a line on the docs' React Native API page (checked there).
 | :-- | :-- |
 | `babel-plugin.js` | The two changes in [How it works](#how-it-works) |
 | `jsxRuntimeCore.ts` | Reads props, and decides what makes an element redraw |
-| `nativeBridge.ts` | Picks the engine |
+| `nativeBridge.ts` | Runs the JavaScript engine, with a cache and the dev warnings |
 | `jsEngine/` | The JavaScript engine |
 
 Traps:
 
-- **The JavaScript engine must match the Rust one.** Add a case to
-  `jsEngine/parity.test.ts` for every change in either (build `core-engine` first).
+- **The JavaScript engine must match `resolve_style.rs`.** The docs' playground and
+  class tables use the Rust one. Add a case to `jsEngine/parity.test.ts` for every
+  change in either (build `core-engine` first).
+- **No native code.** Expo Go can't load it. `packageExports.test.ts` checks that
+  `files` lists only JavaScript and text.
 - **Groups and compose names are expanded before the redraw checks**
   (`flatClasses`), or a `dark:` inside one wouldn't react to a theme change.
 - **The theme lives on `globalThis`, not in a module variable.** On Expo Web the
@@ -243,17 +249,15 @@ Traps:
   its `browser` one (Expo's server rendering uses it), and the native entries have no
   top-level `import` (dark mode would split in two). `packageExports.test.ts`
   explains both.
-- **The Android `.so` files are committed binaries.** See
-  [How the engine is built](https://github.com/semsakadanupol/kbach/blob/main/AGENTS.md#how-the-engine-is-built).
 
 ## Problems
 
 | You see | Why, and what to do |
 | :-- | :-- |
 | `className` does nothing at all, no error | The babel plugin is missing, or Metro kept its cache: restart with `--clear` |
-| One class does nothing, no warning | React Native can't do it: see [What works where](#what-works-where). Expo Go and iOS don't warn about typos either |
+| One class does nothing, no warning | React Native can't do it, or it's a typo: see [What works where](#what-works-where). The VS Code extension flags both |
 | `disabled:` on a `<Text>` does nothing | The `<Text>` needs its own `disabled` prop |
 | The dark mode switch does nothing in a monorepo | Two copies of `react-native`: see [Monorepos](#monorepos) |
 | Metro fails to bundle `kbach.config.js` | A key with a hyphen isn't quoted |
 | A `ThemeProvider` warning in development | More than one `ThemeProvider` is mounted |
-| A Rust change isn't on Android | The `.so` wasn't rebuilt |
+| A change in `resolve_style.rs` doesn't show on a phone | Phones run `jsEngine/`: make the same change there |

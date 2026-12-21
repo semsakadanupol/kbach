@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { detectCandidates } from './detect';
+import { detectCandidates, isReactNativeWithoutExpo } from './detect';
 
 describe('detectCandidates', () => {
   let dir: string;
@@ -54,9 +54,17 @@ describe('detectCandidates', () => {
   });
 
   it('returns every match for an ambiguous monorepo package.json, not just the first', () => {
-    writePkg({ next: '^14.0.0', 'react-native': '^0.87.0' });
+    writePkg({ next: '^14.0.0', expo: '^55.0.0', 'react-native': '^0.87.0' });
     const frameworks = detectCandidates(dir).map((c) => c.framework);
     expect(frameworks).toContain('next');
-    expect(frameworks).toContain('react-native-cli');
+    expect(frameworks).toContain('expo');
+  });
+
+  it('sets up nothing for React Native without Expo, and says so', () => {
+    writePkg({ react: '^19.0.0', 'react-native': '^0.87.0' });
+    expect(detectCandidates(dir)).toEqual([]);
+    expect(isReactNativeWithoutExpo(dir)).toBe(true);
+    writePkg({ expo: '^55.0.0', 'react-native': '^0.87.0' });
+    expect(isReactNativeWithoutExpo(dir)).toBe(false);
   });
 });

@@ -198,94 +198,23 @@ fn blend_mode_value(key: &str) -> Option<&'static str> {
     BLEND_MODES.iter().find(|&&m| m == key).copied()
 }
 
-/// The `animation` shorthand for `spin`, `ping`, `pulse` and `bounce`, with Tailwind's timings.
-/// Their `@keyframes` come from `keyframes_for`.
-fn animation_value(key: &str) -> Option<&'static str> {
-    Some(match key {
-        "spin" => "kb-spin 1s linear infinite",
-        "ping" => "kb-ping 1s cubic-bezier(0, 0, 0.2, 1) infinite",
-        "pulse" => "kb-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
-        "bounce" => "kb-bounce 1s infinite",
-        "none" => "none",
-        _ => return None,
-    })
-}
-
-/// The `@keyframes` name and body for `animate-*`. Prefixed `kb-` so they can't collide with an
-/// app's own keyframes. `None` for `animate-none` and unknown names.
-pub(super) fn keyframes_for(key: &str) -> Option<(&'static str, &'static str)> {
-    Some(match key {
-        "spin" => ("kb-spin", "from { transform: rotate(0deg) } to { transform: rotate(360deg) }"),
-        "ping" => ("kb-ping", "75%, 100% { transform: scale(2); opacity: 0 }"),
-        "pulse" => ("kb-pulse", "50% { opacity: 0.5 }"),
-        "bounce" => (
-            "kb-bounce",
-            "0%, 100% { transform: translateY(-25%); animation-timing-function: cubic-bezier(0.8,0,1,1) } 50% { transform: none; animation-timing-function: cubic-bezier(0,0,0.2,1) }",
-        ),
-        _ => return None,
-    })
-}
-
-/// An `animation` value with each built-in name (`spin`, `ping`, `pulse`, `bounce`) swapped for its
-/// `kb-` keyframes, unless the theme defines keyframes of that name. So
-/// `animate-[spin_3s_linear_infinite]` and a config animation like `'spin-slow': 'spin 3s linear
-/// infinite'` (Tailwind's own example) run Kbach's spin.
-fn link_builtin_keyframes(value: &str, theme: &ThemeConfig) -> String {
-    let mut out = String::with_capacity(value.len());
-    let mut word = String::new();
-    let flush = |word: &mut String, out: &mut String| {
-        match keyframes_for(word) {
-            Some((kb_name, _)) if !theme.keyframes.contains_key(word.as_str()) => out.push_str(kb_name),
-            _ => out.push_str(word),
-        }
-        word.clear();
-    };
-    // words are split at spaces and commas, which are kept as written
-    for c in value.chars() {
-        if c == ' ' || c == ',' {
-            flush(&mut word, &mut out);
-            out.push(c);
-        } else {
-            word.push(c);
-        }
-    }
-    flush(&mut word, &mut out);
-    out
-}
-
-/// A name a `@keyframes` block can have as written (a CSS identifier):
-/// letters, digits, `-` and `_`, not starting with a digit.
-fn is_keyframes_name(name: &str) -> bool {
-    !name.is_empty()
-        && !name.starts_with(|c: char| c.is_ascii_digit())
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-}
-
-/// Every `@keyframes` block an `animation` value names, each once and in order: the theme's own
-/// (`extend.keyframes`, under their own names) and the built-in `kb-*` ones.
-pub(super) fn keyframes_in(value: &str, theme: &ThemeConfig) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
-    for word in value.split([' ', ',']) {
-        let found = match theme.keyframes.get(word) {
-            Some(body) if is_keyframes_name(word) => Some((word.to_string(), body.clone())),
-            Some(_) => None,
-            None => word.strip_prefix("kb-").and_then(keyframes_for).map(|(name, body)| (name.to_string(), body.to_string())),
-        };
-        if let Some(block) = found {
-            if !out.iter().any(|(name, _)| *name == block.0) {
-                out.push(block);
-            }
-        }
-    }
-    out
-}
-
-fn ease_value(key: &str) -> Option<&'static str> {
+/// The named easings, for `ease-*` and `animate-ease-*`. The last three are curves no `cubic-bezier()`
+/// can draw, as points of a `linear()`.
+pub(super) fn ease_value(key: &str) -> Option<&'static str> {
     Some(match key {
         "linear" => "linear",
         "in" => "cubic-bezier(0.4, 0, 1, 1)",
         "out" => "cubic-bezier(0, 0, 0.2, 1)",
         "in-out" => "cubic-bezier(0.4, 0, 0.2, 1)",
+        "in-back" => "cubic-bezier(0.36, 0, 0.66, -0.56)",
+        "out-back" => "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "in-out-back" => "cubic-bezier(0.68, -0.6, 0.32, 1.6)",
+        "in-expo" => "cubic-bezier(0.7, 0, 0.84, 0)",
+        "out-expo" => "cubic-bezier(0.16, 1, 0.3, 1)",
+        "in-out-expo" => "cubic-bezier(0.87, 0, 0.13, 1)",
+        "spring" => "linear(0, 0.117, 0.376, 0.662, 0.903, 1.065, 1.146, 1.162, 1.137, 1.092, 1.046, 1.01, 0.986, 0.975, 0.974, 0.979, 0.986, 0.994, 0.999, 1.003, 1.004, 1.004, 1.003, 1.002, 1)",
+        "elastic" => "linear(0, 0.228, 0.728, 1.209, 1.468, 1.453, 1.246, 0.989, 0.808, 0.759, 0.828, 0.953, 1.064, 1.117, 1.105, 1.051, 0.989, 0.95, 0.942, 0.962, 0.993, 1.018, 1.029, 1.024, 1.01, 0.996, 0.987, 0.986, 0.992, 0.999, 1.005, 1.007, 1.005, 1.002, 0.999, 0.997, 0.997, 0.998, 1, 1.001, 1)",
+        "bounce" => "linear(0, 0.04, 0.16, 0.36, 0.64, 1 36.4%, 0.861, 0.778, 0.75, 0.778, 0.861, 1 72.7%, 0.953, 0.938, 0.953, 1 90.9%, 0.984, 1)",
         _ => return None,
     })
 }
@@ -354,17 +283,6 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "bg-blend" => {
             let value = parsed.value.as_deref()?;
             blend_mode_value(value).map(|v| vec![decl("background-blend-mode", v)])
-        }
-        "animate" => {
-            let value = parsed.value.as_deref()?;
-            if parsed.is_arbitrary {
-                return Some(vec![decl("animation", &link_builtin_keyframes(value, theme))]);
-            }
-            // a config animation (`extend.animation`) wins over a built-in of the same name
-            if let Some(custom) = theme.animation.get(value) {
-                return Some(vec![decl("animation", &link_builtin_keyframes(custom, theme))]);
-            }
-            animation_value(value).map(|v| vec![decl("animation", v)])
         }
         "opacity" => resolve_percent(parsed).map(|v| vec![decl("opacity", &v)]),
         // Bare `transition`: Tailwind v4.3's property list (visual properties, not width or height;
@@ -574,20 +492,11 @@ mod tests {
     }
 
     #[test]
-    fn resolves_arbitrary_ease_and_animate_values() {
+    fn resolves_arbitrary_ease_values() {
         let t = ThemeConfig::default();
         assert_eq!(
             resolve(&parse_class("ease-[cubic-bezier(0.1,0.2,0.3,0.4)]"), &t),
             Some(vec![decl("--kb-ease", "cubic-bezier(0.1,0.2,0.3,0.4)"), decl("transition-timing-function", "cubic-bezier(0.1,0.2,0.3,0.4)")]),
-        );
-        assert_eq!(
-            resolve(&parse_class("animate-[wiggle_1s_ease-in-out_infinite]"), &t),
-            Some(vec![decl("animation", "wiggle 1s ease-in-out infinite")]),
-        );
-        // animate-(<custom-property>) is shorthand for animate-[var(<custom-property>)]
-        assert_eq!(
-            resolve(&parse_class("animate-(--my-animation)"), &t),
-            Some(vec![decl("animation", "var(--my-animation)")]),
         );
     }
 
@@ -667,49 +576,5 @@ mod tests {
         assert_eq!(resolve(&parse_class("mix-blend-multiply"), &t), Some(vec![decl("mix-blend-mode", "multiply")]));
         assert_eq!(resolve(&parse_class("bg-blend-screen"), &t), Some(vec![decl("background-blend-mode", "screen")]));
         assert_eq!(resolve(&parse_class("mix-blend-not-a-mode"), &t), None);
-    }
-
-    #[test]
-    fn resolves_animation_utilities_and_their_keyframes() {
-        let t = ThemeConfig::default();
-        assert_eq!(resolve(&parse_class("animate-spin"), &t), Some(vec![decl("animation", "kb-spin 1s linear infinite")]));
-        assert_eq!(resolve(&parse_class("animate-none"), &t), Some(vec![decl("animation", "none")]));
-        assert_eq!(resolve(&parse_class("animate-not-a-name"), &t), None);
-
-        assert_eq!(keyframes_for("spin"), Some(("kb-spin", "from { transform: rotate(0deg) } to { transform: rotate(360deg) }")));
-        assert_eq!(keyframes_for("ping"), Some(("kb-ping", "75%, 100% { transform: scale(2); opacity: 0 }")));
-        assert_eq!(keyframes_for("pulse"), Some(("kb-pulse", "50% { opacity: 0.5 }")));
-        assert!(keyframes_for("bounce").is_some());
-        assert_eq!(keyframes_for("none"), None);
-    }
-
-    #[test]
-    fn resolves_config_animations_and_finds_their_keyframes() {
-        let mut t = ThemeConfig::default();
-        t.keyframes.insert("wiggle".into(), "50% { transform: rotate(3deg) }".into());
-        t.keyframes.insert("spin".into(), "to { transform: rotate(-1turn) }".into());
-        t.keyframes.insert("bad name".into(), "to { opacity: 0 }".into());
-        t.animation.insert("wiggle".into(), "wiggle 1s ease-in-out infinite".into());
-        t.animation.insert("pulse".into(), "wiggle 2s".into());
-        t.animation.insert("both".into(), "wiggle 1s, kb-ping 1s".into());
-
-        assert_eq!(resolve(&parse_class("animate-wiggle"), &t), Some(vec![decl("animation", "wiggle 1s ease-in-out infinite")]));
-        // a config name wins over the built-in of the same name
-        assert_eq!(resolve(&parse_class("animate-pulse"), &t), Some(vec![decl("animation", "wiggle 2s")]));
-        // config keyframes named like a built-in are the config's, not swapped for kb-spin
-        assert_eq!(resolve(&parse_class("animate-[spin_1s]"), &t), Some(vec![decl("animation", "spin 1s")]));
-        // built-in names in a list, commas kept
-        assert_eq!(
-            resolve(&parse_class("animate-[ping_1s,bounce_2s]"), &ThemeConfig::default()),
-            Some(vec![decl("animation", "kb-ping 1s,kb-bounce 2s")]),
-        );
-
-        assert_eq!(keyframes_in("wiggle 1s ease-in-out infinite", &t), vec![("wiggle".to_string(), "50% { transform: rotate(3deg) }".to_string())]);
-        let both: Vec<String> = keyframes_in("wiggle 1s, kb-ping 1s, wiggle 2s", &t).into_iter().map(|(name, _)| name).collect();
-        assert_eq!(both, ["wiggle", "kb-ping"]);
-        assert!(keyframes_in("none", &t).is_empty());
-        assert!(keyframes_in("var(--my-animation)", &t).is_empty());
-        // a name that can't be written as a @keyframes name is never emitted
-        assert!(keyframes_in("bad name", &t).is_empty());
     }
 }

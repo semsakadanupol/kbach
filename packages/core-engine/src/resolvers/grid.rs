@@ -4,7 +4,8 @@
 //! add `display: flex`.
 
 use super::{decl, Declaration};
-use crate::parser::ParsedClass;
+use crate::parser::{arbitrary_modifier, ParsedClass};
+use crate::theme::ThemeConfig;
 
 const AUTO_SIZE_PRESETS: &[(&str, &str)] =
     &[("auto", "auto"), ("min", "min-content"), ("max", "max-content"), ("fr", "minmax(0, 1fr)")];
@@ -91,8 +92,39 @@ const CONTENT_KEYWORDS: &[(&str, &str)] = &[
     ("end-safe", "safe end"),
 ];
 
-pub fn resolve(parsed: &ParsedClass) -> Option<Vec<Declaration>> {
+/// `fit-64`: as many tracks as fit, each at least 64 wide and sharing what's left; `fill-64` keeps
+/// the empty ones. The least size is a spacing step, a named size (`fit-xs`) or in brackets, and
+/// `fit-64/4` has four tracks at most.
+fn auto_tracks(value: &str, theme: &ThemeConfig) -> Option<String> {
+    let (kind, rest) = value.split_once('-')?;
+    let kind = match kind {
+        "fit" => "auto-fit",
+        "fill" => "auto-fill",
+        _ => return None,
+    };
+    let (size, most) = match rest.rsplit_once('/') {
+        Some((size, most)) if super::layout::is_whole_number(most) => (size, Some(most.parse::<u32>().ok().filter(|n| *n >= 1)?)),
+        Some(_) if !rest.starts_with('[') => return None,
+        _ => (rest, None),
+    };
+    let least = arbitrary_modifier(size)
+        .or_else(|| super::spacing::named_size(size).map(str::to_string))
+        .or_else(|| super::spacing_px(theme, size).filter(|px| *px > 0.0).map(|px| format!("{px}px")))?;
+    // One more track than allowed would need more than the whole width, whatever the gap is.
+    let least = match most {
+        Some(n) => format!("max({least}, 100% / {} + 0.1%)", n + 1),
+        None => least,
+    };
+    // `min(100%, …)`: a container narrower than one track doesn't overflow
+    Some(format!("repeat({kind}, minmax(min(100%, {least}), 1fr))"))
+}
+
+pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
     match parsed.utility.as_str() {
+        "grid-cols" | "grid-rows" if !parsed.is_arbitrary && parsed.value.as_deref().is_some_and(|v| v.starts_with("fi")) => {
+            let property = if parsed.utility == "grid-cols" { "grid-template-columns" } else { "grid-template-rows" };
+            auto_tracks(parsed.value.as_deref()?, theme).map(|v| vec![decl(property, &v)])
+        }
         "grid-cols" => {
             let value = parsed.value.as_deref()?;
             if parsed.is_arbitrary {
@@ -160,63 +192,78 @@ mod tests {
     #[test]
     fn resolves_grid_template_columns_and_rows() {
         assert_eq!(
-            resolve(&parse_class("grid-cols-3")),
+            resolve(&parse_class("grid-cols-3"), &ThemeConfig::default()),
             Some(vec![decl("grid-template-columns", "repeat(3, minmax(0, 1fr))")]),
         );
-        assert_eq!(resolve(&parse_class("grid-cols-none")), Some(vec![decl("grid-template-columns", "none")]));
+        assert_eq!(resolve(&parse_class("grid-cols-none"), &ThemeConfig::default()), Some(vec![decl("grid-template-columns", "none")]));
         assert_eq!(
-            resolve(&parse_class("grid-cols-[200px_1fr]")),
+            resolve(&parse_class("grid-cols-[200px_1fr]"), &ThemeConfig::default()),
             Some(vec![decl("grid-template-columns", "200px 1fr")]),
         );
         // any count (it stopped at 12)
         assert_eq!(
-            resolve(&parse_class("grid-cols-13")),
+            resolve(&parse_class("grid-cols-13"), &ThemeConfig::default()),
             Some(vec![decl("grid-template-columns", "repeat(13, minmax(0, 1fr))")]),
         );
-        assert_eq!(resolve(&parse_class("grid-cols-0")), None);
+        assert_eq!(resolve(&parse_class("grid-cols-0"), &ThemeConfig::default()), None);
         assert_eq!(
-            resolve(&parse_class("grid-rows-4")),
+            resolve(&parse_class("grid-rows-4"), &ThemeConfig::default()),
             Some(vec![decl("grid-template-rows", "repeat(4, minmax(0, 1fr))")]),
         );
     }
 
     #[test]
     fn resolves_grid_flow() {
-        assert_eq!(resolve(&parse_class("grid-flow-col")), Some(vec![decl("grid-auto-flow", "column")]));
-        assert_eq!(resolve(&parse_class("grid-flow-row-dense")), Some(vec![decl("grid-auto-flow", "row dense")]));
+        assert_eq!(resolve(&parse_class("grid-flow-col"), &ThemeConfig::default()), Some(vec![decl("grid-auto-flow", "column")]));
+        assert_eq!(resolve(&parse_class("grid-flow-row-dense"), &ThemeConfig::default()), Some(vec![decl("grid-auto-flow", "row dense")]));
     }
 
     #[test]
     fn resolves_auto_cols_and_rows() {
-        assert_eq!(resolve(&parse_class("auto-cols-fr")), Some(vec![decl("grid-auto-columns", "minmax(0, 1fr)")]));
-        assert_eq!(resolve(&parse_class("auto-rows-max")), Some(vec![decl("grid-auto-rows", "max-content")]));
-        assert_eq!(resolve(&parse_class("auto-cols-[3rem]")), Some(vec![decl("grid-auto-columns", "3rem")]));
+        assert_eq!(resolve(&parse_class("auto-cols-fr"), &ThemeConfig::default()), Some(vec![decl("grid-auto-columns", "minmax(0, 1fr)")]));
+        assert_eq!(resolve(&parse_class("auto-rows-max"), &ThemeConfig::default()), Some(vec![decl("grid-auto-rows", "max-content")]));
+        assert_eq!(resolve(&parse_class("auto-cols-[3rem]"), &ThemeConfig::default()), Some(vec![decl("grid-auto-columns", "3rem")]));
     }
 
     #[test]
     fn resolves_col_and_row_span_start_end() {
-        assert_eq!(resolve(&parse_class("col-span-2")), Some(vec![decl("grid-column", "span 2 / span 2")]));
-        assert_eq!(resolve(&parse_class("col-span-full")), Some(vec![decl("grid-column", "1 / -1")]));
-        assert_eq!(resolve(&parse_class("col-start-3")), Some(vec![decl("grid-column-start", "3")]));
-        assert_eq!(resolve(&parse_class("col-end-auto")), Some(vec![decl("grid-column-end", "auto")]));
-        assert_eq!(resolve(&parse_class("row-span-3")), Some(vec![decl("grid-row", "span 3 / span 3")]));
-        assert_eq!(resolve(&parse_class("row-start-[2]")), Some(vec![decl("grid-row-start", "2")]));
+        assert_eq!(resolve(&parse_class("col-span-2"), &ThemeConfig::default()), Some(vec![decl("grid-column", "span 2 / span 2")]));
+        assert_eq!(resolve(&parse_class("col-span-full"), &ThemeConfig::default()), Some(vec![decl("grid-column", "1 / -1")]));
+        assert_eq!(resolve(&parse_class("col-start-3"), &ThemeConfig::default()), Some(vec![decl("grid-column-start", "3")]));
+        assert_eq!(resolve(&parse_class("col-end-auto"), &ThemeConfig::default()), Some(vec![decl("grid-column-end", "auto")]));
+        assert_eq!(resolve(&parse_class("row-span-3"), &ThemeConfig::default()), Some(vec![decl("grid-row", "span 3 / span 3")]));
+        assert_eq!(resolve(&parse_class("row-start-[2]"), &ThemeConfig::default()), Some(vec![decl("grid-row-start", "2")]));
     }
 
     #[test]
     fn resolves_bare_col_and_row_shorthand() {
-        assert_eq!(resolve(&parse_class("col")), Some(vec![decl("grid-column", "auto")]));
-        assert_eq!(resolve(&parse_class("col-auto")), Some(vec![decl("grid-column", "auto")]));
-        assert_eq!(resolve(&parse_class("col-[span_2]")), Some(vec![decl("grid-column", "span 2")]));
-        assert_eq!(resolve(&parse_class("row")), Some(vec![decl("grid-row", "auto")]));
+        assert_eq!(resolve(&parse_class("col"), &ThemeConfig::default()), Some(vec![decl("grid-column", "auto")]));
+        assert_eq!(resolve(&parse_class("col-auto"), &ThemeConfig::default()), Some(vec![decl("grid-column", "auto")]));
+        assert_eq!(resolve(&parse_class("col-[span_2]"), &ThemeConfig::default()), Some(vec![decl("grid-column", "span 2")]));
+        assert_eq!(resolve(&parse_class("row"), &ThemeConfig::default()), Some(vec![decl("grid-row", "auto")]));
     }
 
     #[test]
     fn resolves_place_and_justify_alignment() {
-        assert_eq!(resolve(&parse_class("place-items-center")), Some(vec![decl("place-items", "center")]));
-        assert_eq!(resolve(&parse_class("place-content-between")), Some(vec![decl("place-content", "space-between")]));
-        assert_eq!(resolve(&parse_class("place-self-auto")), Some(vec![decl("place-self", "auto")]));
-        assert_eq!(resolve(&parse_class("justify-items-stretch")), Some(vec![decl("justify-items", "stretch")]));
-        assert_eq!(resolve(&parse_class("justify-self-end")), Some(vec![decl("justify-self", "end")]));
+        assert_eq!(resolve(&parse_class("place-items-center"), &ThemeConfig::default()), Some(vec![decl("place-items", "center")]));
+        assert_eq!(resolve(&parse_class("place-content-between"), &ThemeConfig::default()), Some(vec![decl("place-content", "space-between")]));
+        assert_eq!(resolve(&parse_class("place-self-auto"), &ThemeConfig::default()), Some(vec![decl("place-self", "auto")]));
+        assert_eq!(resolve(&parse_class("justify-items-stretch"), &ThemeConfig::default()), Some(vec![decl("justify-items", "stretch")]));
+        assert_eq!(resolve(&parse_class("justify-self-end"), &ThemeConfig::default()), Some(vec![decl("justify-self", "end")]));
+    }
+
+    #[test]
+    fn grids_that_fit_as_many_tracks_as_they_can() {
+        let css = |class: &str| resolve(&parse_class(class), &ThemeConfig::default()).map(|d| (d[0].property.clone(), d[0].value.clone()));
+        let cols = |v: &str| Some(("grid-template-columns".to_string(), v.to_string()));
+        assert_eq!(css("grid-cols-fit-64"), cols("repeat(auto-fit, minmax(min(100%, 256px), 1fr))"));
+        assert_eq!(css("grid-cols-fill-64"), cols("repeat(auto-fill, minmax(min(100%, 256px), 1fr))"));
+        assert_eq!(css("grid-cols-fit-xs"), cols("repeat(auto-fit, minmax(min(100%, 20rem), 1fr))"));
+        assert_eq!(css("grid-cols-fit-[18rem]"), cols("repeat(auto-fit, minmax(min(100%, 18rem), 1fr))"));
+        assert_eq!(css("grid-cols-fit-64/4"), cols("repeat(auto-fit, minmax(min(100%, max(256px, 100% / 5 + 0.1%)), 1fr))"));
+        assert_eq!(css("grid-rows-fit-20").unwrap().0, "grid-template-rows");
+        for bad in ["grid-cols-fit", "grid-cols-fit-wide", "grid-cols-fit-64/0", "grid-cols-fit-64/x", "grid-cols-fit-0"] {
+            assert_eq!(css(bad), None, "{bad}");
+        }
     }
 }

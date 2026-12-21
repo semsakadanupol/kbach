@@ -196,6 +196,14 @@ fn resolve_text(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declara
             if value == "shadow" {
                 return Some(vec![decl("text-shadow", &super::effects::text_shadow_default())]);
             }
+            // `text-stroke`: a 1px outline (`text-stroke-*` is below).
+            if value == "stroke" {
+                return Some(text_stroke_width("1px"));
+            }
+            // The background painted through the letters: `text-gradient bg-linear-to-r from-… to-…`.
+            if value == "gradient" && lookup_hex(theme, value).is_none() {
+                return Some(vec![decl("background-clip", "text"), decl("color", "transparent")]);
+            }
             if value == "ellipsis" {
                 return Some(vec![decl("text-overflow", "ellipsis")]);
             }
@@ -219,6 +227,27 @@ fn resolve_text(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declara
         }
     }
     color_declarations(theme, parsed, "color", "--text-opacity")
+}
+
+/// An outline around letters. `paint-order` draws it behind the fill, so it doesn't eat into them.
+/// Every browser reads the `-webkit-` name.
+fn text_stroke_width(width: &str) -> Vec<Declaration> {
+    vec![decl("-webkit-text-stroke-width", width), decl("paint-order", "stroke fill")]
+}
+
+/// `text-stroke-2`, `text-stroke-0.5`, `text-stroke-[0.05em]`: the width; anything else is a color.
+fn resolve_text_stroke(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declaration>> {
+    let value = parsed.value.as_deref()?;
+    if parsed.negative {
+        return None;
+    }
+    if parsed.is_arbitrary && is_length(parsed, value) {
+        return Some(text_stroke_width(value));
+    }
+    if !parsed.is_arbitrary && value.parse::<f64>().is_ok_and(|n| n.is_finite() && n >= 0.0) {
+        return Some(text_stroke_width(&format!("{value}px")));
+    }
+    color_value(theme, parsed).map(|c| vec![decl("-webkit-text-stroke-color", &c)])
 }
 
 fn stroke_width_value(key: &str) -> Option<&'static str> {
@@ -246,6 +275,7 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         }
         "bg" => color_declarations(theme, parsed, "background-color", "--bg-opacity"),
         "text" => resolve_text(parsed, theme),
+        "text-stroke" => resolve_text_stroke(parsed, theme),
         "bg-opacity" => resolve_percent(parsed).map(|v| vec![decl("--bg-opacity", &v)]),
         "text-opacity" => resolve_percent(parsed).map(|v| vec![decl("--text-opacity", &v)]),
         // caret-color and accent-color have no opacity utility, so a plain lookup, like border

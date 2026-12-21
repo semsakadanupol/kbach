@@ -49,7 +49,6 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:android": "node scripts/build-android.mjs",
     "test": "cargo test",
     "test:coverage": "cargo llvm-cov --all-features --html --output-dir coverage",
     "lint": "cargo check && cargo clippy --all-targets --all-features -- -D warnings",

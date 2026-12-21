@@ -1,7 +1,7 @@
 {
   "name": "@kbach/react-native",
   "version": "0.0.1-beta.0",
-  "description": "Kbach's utility-class styling engine for React Native — the same class names as @kbach/react, resolved to a StyleSheet-ready style object via a Kotlin/JNI TurboModule (native), the same WASM engine @kbach/react uses (Expo Web / react-native-web), or a pure-JS fallback engine (Expo Go). Ships its own native Android module — one npm install, no separate native package. Beta. Native is Android-only (no iOS bridge yet); works with the React Native CLI, an Expo dev client, AND Expo Go (a reduced-coverage pure-JS fallback, since Expo Go can't load any custom native module).",
+  "description": "Kbach's utility-class styling engine for Expo: the same class names as @kbach/react, turned into React Native style objects in plain JavaScript. Runs in Expo Go and in Expo development and release builds on Android and iOS, with no native code to install; Expo Web uses the same WASM engine as @kbach/react. Beta.",
   "keywords": [
     "kbach",
     "react-native",
@@ -35,10 +35,6 @@
     "dist",
     "llms.txt",
     "src/babel-plugin.js",
-    "android/build.gradle",
-    "android/src",
-    "specs",
-    "react-native.config.js",
     "AGENTS.md",
     "THIRD_PARTY_NOTICES.md"
   ],
@@ -117,14 +113,6 @@
   "peerDependenciesMeta": {
     "react-native": {
       "optional": true
-    }
-  },
-  "codegenConfig": {
-    "name": "KbachSpec",
-    "type": "modules",
-    "jsSrcsDir": "specs",
-    "android": {
-      "javaPackageName": "com.kbachnative"
     }
   }
 }

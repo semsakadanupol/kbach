@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Tests the published packages as a user installs them, in a fresh temp folder: variant groups and
-// compose on the CDN, in a Vite and a Next.js build, and in React Native (JS engine, native, web).
+// compose on the CDN, in a Vite and a Next.js build, and in React Native (phones and Expo Web).
 //
 //   npm run test:live                  the beta packages
 //   npm run test:live -- --tag latest  any dist-tag or version
@@ -98,8 +98,7 @@ step('Next.js, webpack', () => {
   rmSync(join(dir, 'next', '.next'), { recursive: true, force: true });
   return build('next', ['next', 'build', '--webpack'], 'Next.js build, webpack');
 });
-step('React Native, js', () => run('node', ['rn-check.cjs', 'js']));
-step('React Native, native', () => run('node', ['rn-check.cjs', 'native']));
+step('React Native', () => run('node', ['rn-check.cjs']));
 step('React Native, web', () => run('node', ['rn-web-check.cjs']));
 
 const failed = results.filter((ok) => !ok).length;

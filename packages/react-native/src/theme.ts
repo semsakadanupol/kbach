@@ -114,7 +114,7 @@ export function getTheme(): ThemeConfig {
   return getThemeState().theme;
 }
 
-/** Memoized JSON serialization of the active theme — passed across the JNI boundary. */
+/** The active theme as JSON, built once per `setTheme`. nativeBridge.ts compares it to know when to clear its cache. */
 export function getThemeJson(): string {
   return getThemeState().json;
 }

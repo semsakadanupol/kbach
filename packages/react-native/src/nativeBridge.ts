@@ -1,12 +1,10 @@
-import { Dimensions, TurboModuleRegistry } from 'react-native';
-import type { TurboModule } from 'react-native';
+import { Dimensions } from 'react-native';
 import { getTheme, getThemeJson } from './theme';
 import { getGlobalDarkMode } from './darkModeStore';
 import { resolveStyleJsWithWarnings } from './jsEngine/resolveStyle';
 
 // A string or number, or one of React Native's two nested shapes: `shadowOffset: {width, height}`
-// and `transform: [{translateX: 16}, {rotate: '45deg'}, ...]`. Both engines build these before
-// returning.
+// and `transform: [{translateX: 16}, {rotate: '45deg'}, ...]`.
 type StyleValue =
   | string
   | number
@@ -16,15 +14,10 @@ export interface StyleObject {
   [key: string]: StyleValue;
 }
 
-/** Has the same shape as ../specs/NativeKbachModule.ts's `Spec`, which only Codegen reads. */
-interface Spec extends TurboModule {
-  // A plain `number` becomes a Kotlin `Double`.
-  resolveStyle(classString: string, themeJson: string, colorScheme: string, pressed: boolean, width: number): string;
-}
-
 /**
- * Calls the Rust engine through the KbachModule TurboModule (KbachModule.kt, resolve_style.rs) and
- * returns a style object for React Native's `style` prop. Synchronous.
+ * Turns a class string into a style object for React Native's `style` prop, with the JS engine in
+ * ./jsEngine (a copy of resolve_style.rs). Synchronous. Plain JavaScript, so it runs in Expo Go,
+ * in Expo development and release builds, on Android and on iOS, with no native code to install.
  *
  * `dark:` follows `getGlobalDarkMode()` (darkModeStore.ts), read on every call, so
  * `setGlobalThemeMode()` and `toggle()` work; in 'system' mode the store follows Appearance. This
@@ -34,15 +27,8 @@ interface Spec extends TurboModule {
  * `pressed` turns `active:` on; only Pressable knows it, so the caller passes it. `width` (from
  * `Dimensions.get('window').width`, read on every call) picks the `sm:` to `2xl:` breakpoints.
  *
- * When `KbachModule` isn't registered (Expo Go, which can't load native modules), it uses
- * `./jsEngine`, a JS copy of the same logic. `TurboModuleRegistry.get` returns null there instead
- * of throwing. The JS engine supports a smaller set of classes (see
- * jsEngine/resolveUtilityNative.ts).
- *
  * An arbitrary value React Native can't use (a percentage calc, a `var(...)`) is dropped from the
- * style and reported with `console.warn` in development. The native engine returns these warnings
- * under `"__kbachWarnings"` in the same JSON; the JS engine returns them from
- * `resolveStyleJsWithWarnings`.
+ * style and reported with `console.warn` in development.
  */
 // The result depends only on (classString, pressed, colorScheme, width, theme), and jsx() runs on
 // every render, so results are cached. The cache is cleared whole when it passes
@@ -50,7 +36,7 @@ interface Spec extends TurboModule {
 const RESOLVE_STYLE_CACHE_MAX = 500;
 const resolveStyleCache = new Map<string, StyleObject>();
 // getThemeJson() returns the same string until setTheme() changes it, so comparing references is
-// enough.
+// enough to know the theme changed.
 let cachedForThemeJson: string | null = null;
 
 export function resolveStyle(classString: string, pressed = false): StyleObject {
@@ -68,27 +54,11 @@ export function resolveStyle(classString: string, pressed = false): StyleObject 
   // would carry that into other results.
   if (cached !== undefined) return { ...cached };
 
-  const style = resolveStyleUncached(classString, pressed, colorScheme, width, themeJson);
+  const { style, warnings } = resolveStyleJsWithWarnings(classString, getTheme(), colorScheme, pressed, width);
+  warnIfDev(classString, warnings);
   if (resolveStyleCache.size >= RESOLVE_STYLE_CACHE_MAX) resolveStyleCache.clear();
   resolveStyleCache.set(cacheKey, style);
   return { ...style };
-}
-
-function resolveStyleUncached(classString: string, pressed: boolean, colorScheme: string, width: number, themeJson: string): StyleObject {
-  const KbachModule = TurboModuleRegistry.get<Spec>('KbachModule');
-  if (!KbachModule) {
-    const { style, warnings } = resolveStyleJsWithWarnings(classString, getTheme(), colorScheme, pressed, width);
-    warnIfDev(classString, warnings);
-    return style;
-  }
-  const json = KbachModule.resolveStyle(classString, themeJson, colorScheme, pressed, width);
-  const style = JSON.parse(json) as StyleObject & { __kbachWarnings?: string[] };
-  const warnings = style.__kbachWarnings;
-  if (warnings !== undefined) {
-    delete style.__kbachWarnings;
-    warnIfDev(classString, warnings);
-  }
-  return style;
 }
 
 // Each warning text prints once; reactive elements re-resolve often and would repeat it. index.js

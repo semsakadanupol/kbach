@@ -20,14 +20,23 @@ export function isReactNativeProject(startDir: string): boolean {
   }
 }
 
-const UNSUPPORTED_MODIFIER_RE = /^(group(-|$|\/)|peer(-|$|\/)|has-\[|@)/;
+const UNSUPPORTED_MODIFIER_RE = /^(group(-|$|\/)|peer(-|$|\/)|has-\[|@|(not-)?(stuck|snapped|scrollable)(-|$))/;
 const UNSUPPORTED_PSEUDO_MODIFIERS = new Set(['before', 'after', 'first-letter', 'first-line', 'selection', 'marker', 'backdrop']);
 const GRID_BASE_RE = /^(grid\b|grid-|col-|row-|auto-cols-|auto-rows-)/;
+/** Other web-only utilities, and what native lacks for them. A leading `-` or `!` is allowed. */
+const WEB_ONLY_BASES: [RegExp, string][] = [
+  [/^[!-]*(animate-|stagger-)/, 'animations are web only'],
+  [/^[!-]*((scroll-)?[pm][xytrbl]?|inset(-[xy])?|top|right|bottom|left)-safe(-|$)|^!?(min-|max-)?[hw]-([a-z]+-safe|safe-[a-z]+)$/, 'safe areas are web only; use react-native-safe-area-context'],
+  [/^[!-]*[a-z-]+-fluid-/, 'fluid sizes are web only'],
+  [/^!?(anchor|anchored)([/-]|$)|^!?(min-|max-)?[wh]-anchor$/, 'anchored popups are web only'],
+  [/^!?(corner|clip)-/, 'corner shapes and clipping are web only'],
+  [/^!?text-(gradient$|stroke(-|$))/, 'outlined and gradient text are web only'],
+];
 
 /**
  * Why `token` does nothing on React Native, or null: `group-*`, `peer-*`, `has-[…]`, container
- * queries, grid, and pseudo-elements like `before:`. They parse, apply nothing, and give no warning
- * there.
+ * queries, grid, animations, pseudo-elements like `before:` and the rest of `WEB_ONLY_BASES`. They
+ * parse, apply nothing, and give no warning there.
  */
 export function nativeUnsupportedReason(token: string): string | null {
   const segments = splitRespectingBrackets(token);
@@ -39,6 +48,7 @@ export function nativeUnsupportedReason(token: string): string | null {
       if (modifier.startsWith('group')) return `"${modifier}:" (group-* has no cascade to inherit through on native)`;
       if (modifier.startsWith('peer')) return `"${modifier}:" (peer-* has no cascade to inherit through on native)`;
       if (modifier.startsWith('has-[')) return `"${modifier}:" (has-[…] needs a real CSS :has(), which native has no equivalent of)`;
+      if (!modifier.startsWith('@')) return `"${modifier}:" (scroll states have no native equivalent)`;
       return `"${modifier}:" (container queries have no native equivalent)`;
     }
     if (UNSUPPORTED_PSEUDO_MODIFIERS.has(modifier)) {
@@ -47,6 +57,10 @@ export function nativeUnsupportedReason(token: string): string | null {
   }
 
   if (GRID_BASE_RE.test(base)) return `"${base}" (CSS grid has no native equivalent)`;
+
+  for (const [pattern, reason] of WEB_ONLY_BASES) {
+    if (pattern.test(base)) return `"${base}" (${reason})`;
+  }
 
   return null;
 }

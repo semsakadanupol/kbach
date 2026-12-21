@@ -24,11 +24,11 @@ export function formatKbachCSS(tokenRules: Map<string, RuleEntry[]>, theme: Them
   }
   // By cascade order, stable, as kb() does at run time, so a tie doesn't depend on scan order.
   allEntries.sort((a, b) => a.order - b.order);
-  // Two classes can bring the same `@keyframes`; keep one.
-  const seenKeyframes = new Set<string>();
+  // Two classes can bring the same `@keyframes` or `@property`; keep one.
+  const seen = new Set<string>();
   const allRules = allEntries
     .map((e) => e.rule)
-    .filter((rule) => !rule.startsWith('@keyframes ') || (!seenKeyframes.has(rule) && !!seenKeyframes.add(rule)));
+    .filter((rule) => !/^@(keyframes|property) /.test(rule) || (!seen.has(rule) && !!seen.add(rule)));
 
   // neighbouring rules for one selector into one block, and under one shared @media (ruleMerge.ts),
   // then each breakpoint's rules into one block (mediaMerge.ts)

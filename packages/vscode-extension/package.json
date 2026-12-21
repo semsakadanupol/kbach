@@ -2,7 +2,7 @@
   "name": "kbach-vscode",
   "displayName": "Kbach IntelliSense",
   "description": "Class autocomplete, hover previews, and inline typo diagnostics for Kbach — the Rust-powered utility-class styling engine for React, React Native and plain HTML.",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "publisher": "kbach",
   "icon": "images/icon.png",
   "galleryBanner": {

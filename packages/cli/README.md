@@ -6,7 +6,7 @@ Sets up [Kbach](https://kbach.vercel.app) in your project, and checks it.
 npx @kbach/cli init
 ```
 
-It works with Vite, Next.js, Expo and the React Native CLI. It shows its plan and asks
+It works with Vite, Next.js and Expo. It shows its plan and asks
 its questions before it writes anything, and it's safe to run again: what's already
 set up is left alone. Run it with no command to pick one from a menu.
 
@@ -37,7 +37,6 @@ and pick one. After `npm install -g @kbach/cli` you can write just `kbach init`.
 | Vite | `@kbach/react` | `vite.config`, and the entry file |
 | Next.js | `@kbach/react` | `postcss.config`, and `globals.css` |
 | Expo | `@kbach/react-native` | `babel.config.js` |
-| React Native CLI | `@kbach/react-native` | `babel.config.js`, and offers to rebuild the app |
 
 Your formatting and comments stay. If a config file has an unusual shape, `init`
 doesn't guess: it prints the lines to paste in yourself.

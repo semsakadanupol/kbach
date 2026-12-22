@@ -30,6 +30,7 @@ async function freshStoreWithTheme(darkMode: import('./theme').ThemeConfig['dark
 describe('darkModeStore applyToDom (react-native, Expo Web)', () => {
   beforeEach(() => {
     vi.doUnmock('react-native');
+    window.localStorage.clear();
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.classList.remove('dark', 'light');
   });
@@ -75,5 +76,33 @@ describe('darkModeStore applyToDom (react-native, Expo Web)', () => {
     // applyKbachConfig must write the dark state to the page under the new strategy.
     applyKbachConfig({ darkMode: 'attribute' });
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('remembers the choice across a reload: saved in localStorage, read when the store loads', async () => {
+    mockAppearance(false);
+    const first = await freshStore();
+    first.setGlobalThemeMode('dark');
+    expect(window.localStorage.getItem('kbach-theme')).toBe('dark');
+
+    const reloaded = await freshStore();
+    expect(reloaded.getGlobalThemeMode()).toBe('dark');
+    expect(reloaded.getGlobalDarkMode()).toBe(true);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('a saved choice wins over <ThemeProvider defaultMode>', async () => {
+    mockAppearance(false);
+    window.localStorage.setItem('kbach-theme', 'light');
+    const { seedDefaultMode, getGlobalThemeMode } = await freshStore();
+    seedDefaultMode('dark');
+    expect(getGlobalThemeMode()).toBe('light');
+  });
+
+  it('ignores a saved value that is not a mode', async () => {
+    mockAppearance(true);
+    window.localStorage.setItem('kbach-theme', 'purple');
+    const { getGlobalThemeMode, getGlobalDarkMode } = await freshStore();
+    expect(getGlobalThemeMode()).toBe('system');
+    expect(getGlobalDarkMode()).toBe(true);
   });
 });

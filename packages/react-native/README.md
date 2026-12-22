@@ -78,8 +78,34 @@ import { useTheme } from '@kbach/react-native';
 const { isDark, toggle } = useTheme();
 ```
 
-To remember the choice, wrap the app once:
-`<ThemeProvider persist={AsyncStorage}>`.
+On a phone, to remember the choice, wrap the app once:
+`<ThemeProvider persist={AsyncStorage}>`. On Expo Web the choice is remembered on its
+own.
+
+## Expo Web without a flash
+
+Expo Web renders pages on the server first (the `server` and `static` outputs; Expo's
+app template uses `server`). Wrap the app in `KbachStyles`, in the root `_layout.tsx`,
+and the page arrives with its CSS and the saved light/dark choice, so a reload doesn't
+flash:
+
+```tsx
+import { KbachStyles } from '@kbach/react-native';
+import { Slot } from 'expo-router';
+
+export default function RootLayout() {
+  return (
+    <KbachStyles>
+      <Slot />
+    </KbachStyles>
+  );
+}
+```
+
+On a phone it renders just the app. Text that depends on `useTheme()` shows the light
+version until the JavaScript loads, since the server can't know the visitor's choice;
+for words that must be right at once, write both and pick with `dark:hidden` and
+`hidden dark:flex`.
 
 ## Colors and changing values
 

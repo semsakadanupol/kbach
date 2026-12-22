@@ -24,9 +24,9 @@ const DARK_MODE_STORE_OWN_IDENTIFIERS = ['hasExplicitChoice', 'resolveIsDark'];
 const THEME_OWN_IDENTIFIERS = ['activeThemeJson', 'defaultTheme ='];
 const DYNAMIC_TOKENS_OWN_IDENTIFIERS = ['setProperty'];
 
-// Every CJS entry needs theme.ts. darkModeStore.ts and dynamicTokens.ts are needed by every entry
-// except jsx-runtime.web.js, where `dark:` and `var(--x)` are plain CSS. jsx-dev-runtime.web.js
-// uses darkModeStore but not dynamicTokens.
+// Every CJS entry needs theme.ts; jsx-runtime.web.js reaches it only through the shared
+// nativeBridge.web.js. darkModeStore.ts and dynamicTokens.ts are needed by every entry except
+// jsx-runtime.web.js, where `dark:` and `var(--x)` are plain CSS.
 const cjsEntries = ['index.js', 'index.web.js', 'jsx-runtime.js', 'jsx-runtime.web.js', 'jsx-dev-runtime.js', 'jsx-dev-runtime.web.js'];
 const entriesThatUseDarkModeStore = new Set(cjsEntries.filter((f) => f !== 'jsx-runtime.web.js'));
 const entriesThatUseDynamicTokens = new Set(cjsEntries.filter((f) => f !== 'jsx-runtime.web.js' && f !== 'jsx-dev-runtime.web.js'));
@@ -40,7 +40,7 @@ describe.skipIf(!distExists)('dist/ build output — darkModeStore/theme/dynamic
 
   it.each(cjsEntries)('%s requires the shared theme/darkModeStore/dynamicTokens files rather than inlining them', (file) => {
     const content = readFileSync(join(distDir, file), 'utf-8');
-    expect(content).toMatch(/require\(["']\.\/theme["']\)/);
+    if (file !== 'jsx-runtime.web.js') expect(content).toMatch(/require\(["']\.\/theme["']\)/);
     if (entriesThatUseDarkModeStore.has(file)) {
       expect(content).toMatch(/require\(["']\.\/darkModeStore["']\)/);
     }
@@ -56,5 +56,22 @@ describe.skipIf(!distExists)('dist/ build output — darkModeStore/theme/dynamic
     for (const id of DYNAMIC_TOKENS_OWN_IDENTIFIERS) {
       expect(content, `${file} should not inline dynamicTokens' own "${id}"`).not.toContain(id);
     }
+  });
+
+  // The web engine and its stylesheet: one copy for all three web entries. With a copy each, the rules
+  // the runtime collects on a server never reach index.web's <KbachStyles />, and each entry starts
+  // its own WASM engine.
+  const webEntries = ['index.web.js', 'jsx-runtime.web.js', 'jsx-dev-runtime.web.js'];
+  it.each(webEntries)('%s requires the shared nativeBridge.web and cssInjector.web files', (file) => {
+    const content = readFileSync(join(distDir, file), 'utf-8');
+    expect(content).toMatch(/require\(["']\.\/nativeBridge\.web["']\)/);
+    for (const id of ['serverRules', 'SERVER_RULE_LIMIT', 'resolveClassNameCache']) {
+      expect(content, `${file} should not inline its own "${id}"`).not.toContain(id);
+    }
+  });
+
+  it('index.web.js reads the same cssInjector.web file the runtime writes to', () => {
+    expect(readFileSync(join(distDir, 'index.web.js'), 'utf-8')).toMatch(/require\(["']\.\/cssInjector\.web["']\)/);
+    expect(readFileSync(join(distDir, 'nativeBridge.web.js'), 'utf-8')).toMatch(/require\(["']\.\/cssInjector\.web["']\)/);
   });
 });

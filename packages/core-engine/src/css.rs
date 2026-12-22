@@ -458,7 +458,17 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
     let child_suffix = if needs_child_combinator && descendant_suffix.is_empty() { CHILD_COMBINATOR_SUFFIX } else { "" };
     let class = match mode {
         SelectorMode::Class => format!(".{}", escape_selector(&parsed.original)),
-        SelectorMode::DataAttribute => format!("[data-kb~=\"{}\"]", escape_attr_value(&parsed.original)),
+        // `[data-kb]` twice over: react-native-web's own rules are one class each (`flex-direction:
+        // column` on every View), and a server-rendered page carries Kbach's CSS in a `<style>` that
+        // React puts before react-native-web's in `<head>`. One more attribute wins either way, and
+        // every Kbach rule gets the same, so their order among themselves still decides.
+        SelectorMode::DataAttribute => format!("[data-kb~=\"{}\"][data-kb]", escape_attr_value(&parsed.original)),
+    };
+    // On Expo Web the `group` and `peer` marker classes are in `data-kb` too, so the ancestor's
+    // `.group` and `.peer` must become attribute selectors, or `group-*` and `peer-*` never match.
+    let ancestor_prefix = match mode {
+        SelectorMode::Class => ancestor_prefix,
+        SelectorMode::DataAttribute => group_and_peer_as_attributes(&ancestor_prefix),
     };
     // The element (with its own conditions), then what it reaches, then the
     // conditions on those.
@@ -500,6 +510,50 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
     }
 
     Some(BuiltRule { rule, order })
+}
+
+/// `.group`, `.peer` and named ones (`.group\/sidebar`) in an ancestor selector, as
+/// `[data-kb~="group"]`, `[data-kb~="peer"]` and `[data-kb~="group/sidebar"]`. Other classes in it
+/// (`group-[.is-open]:`'s `.is-open`) are the user's own and stay as they are.
+fn group_and_peer_as_attributes(selector: &str) -> String {
+    let bytes = selector.as_bytes();
+    let mut out = String::with_capacity(selector.len() + 32);
+    let mut copied = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'.' || (i > 0 && bytes[i - 1] == b'\\') {
+            i += 1;
+            continue;
+        }
+        let after_dot = &selector[i + 1..];
+        let Some(word) = ["group", "peer"].into_iter().find(|w| after_dot.starts_with(w)) else {
+            i += 1;
+            continue;
+        };
+        let mut end = i + 1 + word.len();
+        let mut name = "";
+        if selector[end..].starts_with("\\/") {
+            let start = end + 2;
+            let len = selector[start..].bytes().take_while(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_').count();
+            name = &selector[start..start + len];
+            end = start + len;
+        }
+        // `.group` itself, not the start of a longer class such as `.group-x`
+        if bytes.get(end).is_some_and(|b| !b":[. ~+>,)".contains(b)) {
+            i += 1;
+            continue;
+        }
+        out.push_str(&selector[copied..i]);
+        if name.is_empty() {
+            out.push_str(&format!("[data-kb~=\"{word}\"]"));
+        } else {
+            out.push_str(&format!("[data-kb~=\"{word}/{name}\"]"));
+        }
+        copied = end;
+        i = end;
+    }
+    out.push_str(&selector[copied..]);
+    out
 }
 
 /// A modifier resolved against the theme rather than the static registry.
@@ -1047,7 +1101,7 @@ border-left-width: calc(1px * calc(1 - var(--kb-divide-x-reverse, 0))) }",
         let parsed = parse_class("bg-blue-6");
         let decls = vec![decl("background-color", "#2563eb")];
         let rule = build_rule_for_attribute(&parsed, &decls, &theme).unwrap();
-        assert_eq!(rule.rule, "[data-kb~=\"bg-blue-6\"] { background-color: #2563eb }");
+        assert_eq!(rule.rule, "[data-kb~=\"bg-blue-6\"][data-kb] { background-color: #2563eb }");
         assert_eq!(rule.order, 0.0);
     }
 
@@ -1065,10 +1119,40 @@ border-left-width: calc(1px * calc(1 - var(--kb-divide-x-reverse, 0))) }",
     fn attribute_mode_prefixes_ancestor_selectors_and_wraps_dark_mode_the_same_as_class_mode() {
         let theme = ThemeConfig { dark_mode: DarkModeStrategy::Attribute, ..Default::default() };
         let group = build_rule_for_attribute(&parse_class("group-hover:text-blue-6"), &[decl("color", "#2563eb")], &theme).unwrap();
-        assert_eq!(group.rule, "@media (hover: hover) { .group:hover [data-kb~=\"group-hover:text-blue-6\"] { color: #2563eb } }");
+        assert_eq!(group.rule, "@media (hover: hover) { [data-kb~=\"group\"]:hover [data-kb~=\"group-hover:text-blue-6\"][data-kb] { color: #2563eb } }");
 
         let dark = build_rule_for_attribute(&parse_class("dark:bg-blue-8"), &[decl("background-color", "#1e40af")], &theme).unwrap();
-        assert_eq!(dark.rule, "[data-theme=\"dark\"] [data-kb~=\"dark:bg-blue-8\"] { background-color: #1e40af }");
+        assert_eq!(dark.rule, "[data-theme=\"dark\"] [data-kb~=\"dark:bg-blue-8\"][data-kb] { background-color: #1e40af }");
+    }
+
+    // On Expo Web the `group` and `peer` classes are in `data-kb` like every other class; a `.group`
+    // selector would never match there.
+    #[test]
+    fn attribute_mode_finds_group_and_peer_in_data_kb() {
+        let theme = ThemeConfig::default();
+        let rule = |class: &str| build_rule_for_attribute(&parse_class(class), &[decl("display", "flex")], &theme).unwrap().rule;
+        assert!(rule("group-focus:flex").starts_with("[data-kb~=\"group\"]:focus [data-kb~="), "{}", rule("group-focus:flex"));
+        assert!(rule("peer-checked:flex").starts_with("[data-kb~=\"peer\"]:checked ~ [data-kb~="), "{}", rule("peer-checked:flex"));
+        assert!(rule("group-hover/card:flex").contains("[data-kb~=\"group/card\"]:hover [data-kb~="), "{}", rule("group-hover/card:flex"));
+        assert!(rule("peer-focus/email:flex").starts_with("[data-kb~=\"peer/email\"]:focus ~ "), "{}", rule("peer-focus/email:flex"));
+        assert!(rule("group-data-open:flex").starts_with("[data-kb~=\"group\"][data-open] "), "{}", rule("group-data-open:flex"));
+        // the user's own class next to the group stays a class
+        assert!(rule("group-[.is-open]:flex").starts_with("[data-kb~=\"group\"].is-open "), "{}", rule("group-[.is-open]:flex"));
+        assert!(rule("group-[.foo_&]:flex").starts_with(".foo [data-kb~=\"group\"] "), "{}", rule("group-[.foo_&]:flex"));
+        // no `.group` left anywhere
+        for class in ["group-hover:flex", "group-hover/card:flex", "peer-hover:flex", "group-has-checked:flex", "group-nth-2:flex"] {
+            assert!(!rule(class).contains(".group") && !rule(class).contains(".peer"), "{}", rule(class));
+        }
+        // class mode is unchanged
+        let class_rule = build_rule(&parse_class("group-hover:flex"), &[decl("display", "flex")], &theme).unwrap().rule;
+        assert!(class_rule.contains(".group:hover .group-hover\\:flex"), "{class_rule}");
+    }
+
+    #[test]
+    fn group_and_peer_as_attributes_leaves_longer_class_names_alone() {
+        assert_eq!(group_and_peer_as_attributes(".group-x .group "), ".group-x [data-kb~=\"group\"] ");
+        assert_eq!(group_and_peer_as_attributes(".peers ~ .peer:hover ~ "), ".peers ~ [data-kb~=\"peer\"]:hover ~ ");
+        assert_eq!(group_and_peer_as_attributes("\\.group "), "\\.group ");
     }
 
     // ---- fallbacks for browsers that don't read the newest CSS ----

@@ -78,10 +78,10 @@ interface ActiveThemeState {
 }
 
 /**
- * The theme lives on `globalThis`, not in a module variable. On Expo Web the package loads twice in
- * one bundle: the app's `import` gets the ESM build and the Babel plugin's `require` gets the CJS
- * build, and each has its own module variables. `applyKbachConfig()` would then set the theme in
- * one copy while `useColors()` reads the other. Both copies share `globalThis`.
+ * The theme lives on `globalThis`, not in a module variable. If one bundle ever holds two copies of
+ * this package (two installs in a monorepo, or a bundler that loads one file twice), each copy has
+ * its own module variables: `applyKbachConfig()` would set the theme in one while `useColors()`
+ * reads the other. Both copies share `globalThis`.
  */
 const GLOBAL_STATE_KEY = '__kbachReactNativeThemeState__';
 

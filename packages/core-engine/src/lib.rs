@@ -473,7 +473,7 @@ mod tests {
         // the data-kb~= form, for Expo Web
         let attr = parse_result(&generate_css_attr("hover:btn", theme_json));
         let joined = attr.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
-        assert!(joined.contains(r#"[data-kb~="hover:btn"]:hover { padding-left: 16px"#), "{joined}");
+        assert!(joined.contains(r#"[data-kb~="hover:btn"][data-kb]:hover { padding-left: 16px"#), "{joined}");
     }
 
     #[test]
@@ -488,8 +488,8 @@ mod tests {
         assert_eq!(result.class_name, "flex bg-blue-6 hover:bg-blue-8");
         let joined = result.rules.iter().map(|r| r.rule.as_str()).collect::<Vec<_>>().join("\n");
 
-        assert!(joined.contains("[data-kb~=\"flex\"] { display: flex }"));
-        assert!(joined.contains("[data-kb~=\"hover:bg-blue-8\"]:hover"));
+        assert!(joined.contains("[data-kb~=\"flex\"][data-kb] { display: flex }"));
+        assert!(joined.contains("[data-kb~=\"hover:bg-blue-8\"][data-kb]:hover"));
         // No `.class`-shaped selectors should leak into attribute mode.
         assert!(!joined.contains(".flex {"));
         assert!(!joined.contains(".hover"));

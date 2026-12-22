@@ -11,7 +11,7 @@ describe('package.json exports — browser/node condition parity', () => {
 
   it.each(webSubpaths)('%s has a "node" condition matching its "browser" condition exactly', (subpath) => {
     const entry = (packageJson.exports as Record<string, unknown>)[subpath] as
-      | { browser?: { import?: string; require?: string }; node?: { import?: string; require?: string } }
+      | { browser?: string; node?: string }
       | undefined;
     expect(entry, `exports["${subpath}"] should exist`).toBeDefined();
     expect(entry?.browser, `exports["${subpath}"].browser should exist`).toBeDefined();
@@ -21,10 +21,25 @@ describe('package.json exports — browser/node condition parity', () => {
 });
 
 /**
+ * Every file the exports point to is CommonJS. The web entries need the web engine's ~800 KB of
+ * base64 WASM, and an ESM build next to the CJS one carried a second copy of it (see
+ * tsup.config.ts).
+ */
+describe('package.json exports — CommonJS only, so the web WASM ships once', () => {
+  const targets = (value: unknown): string[] =>
+    typeof value === 'string' ? [value] : Object.values(value as Record<string, unknown>).flatMap(targets);
+
+  it('points no condition at an .mjs file', () => {
+    const files = targets(packageJson.exports);
+    expect(files.length).toBeGreaterThan(10);
+    expect(files.filter((f) => f.endsWith('.mjs'))).toEqual([]);
+  });
+});
+
+/**
  * No top-level `"import"` for native entries. With one, Metro resolved `@kbach/react-native`
  * through "import" (index.mjs) and `@kbach/react-native/jsx-dev-runtime` through "require" in the
  * same bundle, giving two copies of darkModeStore.ts, and `dark:` stopped following the toggle.
- * `"browser"` and `"node"` keep their own `"import"`: on the web, `dark:` is CSS.
  */
 describe('package.json exports — no top-level "import" condition for native entries', () => {
   const nativeSubpaths = ['.', './jsx-runtime', './jsx-dev-runtime'] as const;

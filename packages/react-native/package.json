@@ -44,40 +44,22 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "browser": {
-        "import": "./dist/index.web.mjs",
-        "require": "./dist/index.web.js"
-      },
-      "node": {
-        "import": "./dist/index.web.mjs",
-        "require": "./dist/index.web.js"
-      },
+      "browser": "./dist/index.web.js",
+      "node": "./dist/index.web.js",
       "react-native": "./dist/index.js",
       "require": "./dist/index.js"
     },
     "./jsx-runtime": {
       "types": "./dist/jsx-runtime.d.ts",
-      "browser": {
-        "import": "./dist/jsx-runtime.web.mjs",
-        "require": "./dist/jsx-runtime.web.js"
-      },
-      "node": {
-        "import": "./dist/jsx-runtime.web.mjs",
-        "require": "./dist/jsx-runtime.web.js"
-      },
+      "browser": "./dist/jsx-runtime.web.js",
+      "node": "./dist/jsx-runtime.web.js",
       "react-native": "./dist/jsx-runtime.js",
       "require": "./dist/jsx-runtime.js"
     },
     "./jsx-dev-runtime": {
       "types": "./dist/jsx-dev-runtime.d.ts",
-      "browser": {
-        "import": "./dist/jsx-dev-runtime.web.mjs",
-        "require": "./dist/jsx-dev-runtime.web.js"
-      },
-      "node": {
-        "import": "./dist/jsx-dev-runtime.web.mjs",
-        "require": "./dist/jsx-dev-runtime.web.js"
-      },
+      "browser": "./dist/jsx-dev-runtime.web.js",
+      "node": "./dist/jsx-dev-runtime.web.js",
       "react-native": "./dist/jsx-dev-runtime.js",
       "require": "./dist/jsx-dev-runtime.js"
     },
@@ -100,6 +82,7 @@
     "@types/react-test-renderer": "^19.1.0",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^30.0.1",
+    "react-dom": "^19.2.8",
     "react-native": "^0.87.0",
     "react-test-renderer": "^19.2.8",
     "tsup": "^8.5.1",

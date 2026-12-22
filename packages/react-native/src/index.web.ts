@@ -13,6 +13,9 @@ export type { KbachConfig } from './config';
 // Dark mode: `useTheme()` works with or without `<ThemeProvider>`. The store functions are for code
 // outside React components.
 export { useTheme } from './useTheme';
+// Expo Web's server rendering: the page's CSS and saved theme in the HTML. Nothing on a phone.
+export { KbachStyles } from './KbachStyles.web';
+export type { KbachStylesProps } from './KbachStyles.web';
 export type { ThemeState } from './useTheme';
 export { ThemeProvider } from './ThemeProvider';
 export type { ThemeProviderProps } from './ThemeProvider';

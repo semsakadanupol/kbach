@@ -7,5 +7,7 @@ import { getDynamicToken, subscribeDynamicTokens } from './dynamicTokens';
  * on its own.
  */
 export function useDynamicToken(name: string): string | undefined {
-  return useSyncExternalStore(subscribeDynamicTokens, () => getDynamicToken(name));
+  const read = () => getDynamicToken(name);
+  // The same function for server rendering, where React throws without one.
+  return useSyncExternalStore(subscribeDynamicTokens, read, read);
 }

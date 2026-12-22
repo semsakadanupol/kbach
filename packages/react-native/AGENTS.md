@@ -127,8 +127,9 @@ import { useTheme } from '@kbach/react-native';
 const { mode, isDark, setMode, toggle } = useTheme();
 ```
 
-No setup or provider needed. To remember the choice, pass any
-`{ getItem, setItem }` storage:
+No setup or provider needed. On Expo Web the store keeps the choice in
+`localStorage['kbach-theme']` itself (the same key as `@kbach/react`). On a phone, to
+remember it, pass any `{ getItem, setItem }` storage:
 
 ```tsx
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -213,10 +214,11 @@ names to the app's own `node_modules`. A normal single project never has this.
 | :-- | :-- |
 | `@kbach/react-native` | Classes: `resolveStyle`, `clsx` |
 | | Theme: `defaultTheme`, `getTheme`, `setTheme`, `resolveKbachConfig`, `applyKbachConfig`, `useColors` |
+| | Server rendering: `KbachStyles` (Expo Web: CSS and saved theme in the HTML; a phone renders its children) |
 | | Dark mode: `useTheme`, `ThemeProvider`, `getGlobalDarkMode`, `getGlobalThemeMode`, `setGlobalThemeMode`, `toggleGlobalDarkMode`, `subscribeGlobalDarkMode` |
 | | Tokens: `setDynamicToken`, `getDynamicToken`, `deleteDynamicToken`, `subscribeDynamicTokens`, `useDynamicToken` |
 | | Elements: `Button`, `Paragraph`, `H1` to `H6` |
-| | Types: `ThemeConfig`, `ColorEntry`, `ContainerConfig`, `StyleObject`, `KbachConfig`, `ThemeState`, `ThemeProviderProps`, `ThemeStorageAdapter`, `ThemeMode`, `ColorsAPI`, `ColorScale`, `ClassValue`, `ClassDictionary`, `ClassArray`, `ButtonProps`, `ParagraphProps`, `HeadingProps` |
+| | Types: `ThemeConfig`, `ColorEntry`, `ContainerConfig`, `StyleObject`, `KbachConfig`, `ThemeState`, `ThemeProviderProps`, `ThemeStorageAdapter`, `ThemeMode`, `KbachStylesProps`, `ColorsAPI`, `ColorScale`, `ClassValue`, `ClassDictionary`, `ClassArray`, `ButtonProps`, `ParagraphProps`, `HeadingProps` |
 | `/babel-plugin` | The babel plugin |
 | `/jsx-runtime`, `/jsx-dev-runtime` | Added by the plugin |
 
@@ -240,9 +242,26 @@ Traps:
   `files` lists only JavaScript and text.
 - **Groups and compose names are expanded before the redraw checks**
   (`flatClasses`), or a `dark:` inside one wouldn't react to a theme change.
-- **The theme lives on `globalThis`, not in a module variable.** On Expo Web the
-  package is loaded twice, through `import` and through `require`, and both copies
-  must see the same theme.
+- **The theme lives on `globalThis`, not in a module variable.** If a bundle ever
+  holds two copies of the package, both must see the same theme.
+- **On Expo Web every class is in `data-kb`, `group` and `peer` too.** react-native-web
+  drops `className`, so the CSS (`generate_css_attr`) selects `[data-kb~="group"]`, not
+  `.group`; `group_and_peer_as_attributes` in `css.rs` converts the ancestor part.
+- **Expo Web renders pages on the server** (the `server` and `static` outputs; Expo's
+  app template uses `server`). There is no `document` there, and React throws on a
+  `useSyncExternalStore` without its third argument. So every hook passes a server
+  value. `cssInjector.web.ts` keeps the server's rules (ordered, capped at 10,000, `<`
+  escaped) and `<KbachStyles>` writes them after the app, where React moves them into
+  `<head>`, before react-native-web's styles: that's why `css.rs` gives web selectors
+  a second `[data-kb]`. Its theme script comes before the app.
+  `serverRendering.test.tsx` checks all of it.
+- **`nativeBridge.web` and `cssInjector.web` are shared dist files**, like `theme`.
+  With a copy per entry, the runtime's server rules never reach `index.web`'s
+  `KbachStyles`. `distSingleton.test.ts` checks it.
+- **Every build is CommonJS; there's no ESM build.** An ESM build would carry a
+  second copy of the web engine's ~800 KB of WASM, and it loaded a second copy of
+  the package's state beside the CommonJS one. Bundlers and Node's `import` load
+  CommonJS fine. `packageExports.test.ts` fails on any `.mjs` in `exports`.
 - **`setTheme` does nothing when the content is the same.** The babel plugin applies
   the config from every file, so Fast Refresh calls it many times.
 - **In `package.json` `exports`:** every web entry needs a `node` condition equal to

@@ -3,7 +3,7 @@
 Kbach's icon set: more than 320 icons with one look, drawn for a 24 × 24 box with a round
 1.5px stroke. Each comes in three looks (outline, solid, duotone) and can draw itself, pop,
 sparkle, spin and more. The same names and props work in React, React Native (Expo) and
-plain HTML, and you size and color them with classes, like text. Plus 343 brand logos
+plain HTML, and you size and color them with classes, like text. Plus 350 brand logos
 (social apps, messengers, big tech) in their real shapes and colors.
 
 ## React
@@ -106,6 +106,7 @@ the first (a menu for phones, another for wide screens), give each its own `id`:
 icon is shown on the docs site. The paths themselves are `ICON_PATHS`, and
 `iconPlan()` says what each look draws, if you'd like to draw them your own way.
 `iconSvg('bell', { variant: 'solid', size: 48, color: '#e11d48' })` gives a whole `.svg`
-file's text, and `brandSvg('github', 'brand')` (from `@kbach/icons/brands`) a logo's.
+file's text, and `brandSvg('github', 'brand')` (from `@kbach/icons/brands`) a logo's. With `animate` (and `trigger`), an svg you paste into your own HTML moves,
+where the page has `ICON_MOTION_CSS`, and `iconMotionCss('bell')` for `auto`.
 
 MIT

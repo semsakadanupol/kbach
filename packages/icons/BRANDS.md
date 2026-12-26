@@ -8,7 +8,7 @@ a changed color or shape, a badge). Kbach and Simple Icons aren't affiliated wit
 
 The `brand` look draws a brand's own full-color logo, where there is one: its colors, the
 shapes inside it and its gradients. Most come from [gilbarbara/logos](https://github.com/gilbarbara/logos)
-(`@iconify-json/logos` 1.2.21, CC0); Instagram, Snapchat, Hugging Face, YouTube Music, Apple Music are drawn
+(`@iconify-json/logos` 1.2.21, CC0); Kbach, Instagram, Snapchat, Hugging Face, YouTube Music, Apple Music are drawn
 here on Simple Icons' shape, in the brand's colors. The others draw in the brand's one color;
 those whose logo is black or gray draw in the text's color instead, so they show on a dark
 screen. The `badge` look puts the one-color logo on a rounded square of its color; some
@@ -20,6 +20,7 @@ brands' guidelines don't allow that.
 - PHP: used under CC-BY-SA-4.0.
 - Vue.js: used under CC-BY-NC-SA-4.0.
 - Angular: used under CC-BY-4.0.
+- Yarn: used under CC-BY-4.0.
 - Git: used under CC-BY-3.0.
 - Android: The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.
 
@@ -99,6 +100,7 @@ brands' guidelines don't allow that.
 | `blender` | Blender | #E87D0D | logos | CC0-1.0 (Simple Icons) | [guidelines](https://www.blender.org/about/logo) · [source](https://www.blender.org/about/logo) |
 | `postman` | Postman | #FF6C37 | logos | CC0-1.0 (Simple Icons) | [source](https://www.getpostman.com/resources/media-assets/) |
 | `sentry` | Sentry | #362D59 |  | CC0-1.0 (Simple Icons) | [source](https://sentry.io/branding/) |
+| `kbach` | Kbach | #C08A3C | drawn here | MIT (Kbach) | [source](https://github.com/semsakadanupol/Kbach) |
 | `javascript` | JavaScript | #F7DF1E | logos | [MIT](https://spdx.org/licenses/MIT) | [source](https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/js.svg) |
 | `typescript` | TypeScript | #3178C6 | logos | CC0-1.0 (Simple Icons) | [guidelines](https://www.typescriptlang.org/branding) · [source](https://www.typescriptlang.org/branding) |
 | `html5` | HTML5 | #E34F26 | logos | CC0-1.0 (Simple Icons) | [source](https://www.w3.org/html/logo/) |
@@ -122,6 +124,12 @@ brands' guidelines don't allow that.
 | `expo` | Expo | #1C2024 |  | CC0-1.0 (Simple Icons) | [guidelines](https://expo.dev/brand/) · [source](https://expo.dev/brand/) |
 | `flutter` | Flutter | #02569B | logos | CC0-1.0 (Simple Icons) | [guidelines](https://flutter.dev/brand) · [source](https://flutter.dev/brand) |
 | `laravel` | Laravel | #FF2D20 | logos | CC0-1.0 (Simple Icons) | [source](https://github.com/laravel/art/tree/5a8325b064634b900f25dbb6f1cafd888b2d2211) |
+| `postcss` | PostCSS | #DD3A0A |  | CC0-1.0 (Simple Icons) | [source](https://postcss.org) |
+| `prettier` | Prettier | #F7B93E |  | CC0-1.0 (Simple Icons) | [source](https://github.com/prettier/prettier-logo/blob/06997b307e0608ebee2044dafa0b9429d6b5a103/images/prettier-icon-clean-centred.svg) |
+| `codemirror` | CodeMirror | #D30707 |  | CC0-1.0 (Simple Icons) | [source](https://github.com/codemirror/CodeMirror/blob/6e7aa65a8bfb64837ae9d082b674b2f5ee056d2c/doc/logo.svg) |
+| `bun` | Bun | #000000 |  | CC0-1.0 (Simple Icons) | [source](https://bun.sh/press-kit) |
+| `pnpm` | pnpm | #F69220 |  | CC0-1.0 (Simple Icons) | [source](https://pnpm.io/logos) |
+| `yarn` | Yarn | #2C8EBB |  | [CC-BY-4.0](https://spdx.org/licenses/CC-BY-4.0) | [guidelines](https://github.com/yarnpkg/assets/tree/76d30ca2aebed5b73ea8131d972218fb860bd32d) · [source](https://github.com/yarnpkg/assets/blob/76d30ca2aebed5b73ea8131d972218fb860bd32d/yarn-kitten-circle.svg) |
 | `vercel` | Vercel | #000000 |  | CC0-1.0 (Simple Icons) | [guidelines](https://vercel.com/geist/brands) · [source](https://vercel.com/geist/brands) |
 | `netlify` | Netlify | #000000 | logos | CC0-1.0 (Simple Icons) | [guidelines](https://www.netlify.com/about/#brand-assets) · [source](https://www.netlify.com/about/#brand-assets) |
 | `cloudflare` | Cloudflare | #F38020 | logos | CC0-1.0 (Simple Icons) | [guidelines](https://www.cloudflare.com/trademark/) · [source](https://www.cloudflare.com/logo/) |

@@ -337,8 +337,9 @@ for every change that reaches native.
 
 
   Native drops every value that uses a CSS variable.
-- **`--kb-animate-*` must not reach the children,** or a parent's delay would be
-  theirs too. `lib.rs` writes `@property … { inherits: false }` for each one, and
+- **The variables of animations, shadows, rings, transforms and filters must not reach
+  the children,** or a parent's delay would be theirs too, and `ring-1` in a `shadow-2xl`
+  box would draw the box's shadow again (`uninherited_variables`). `lib.rs` writes `@property … { inherits: false }` for each one, and
   whatever collects the rules keeps one copy of each `@property` and `@keyframes`.
 - **Built-in keyframes move with `translate`, `scale` and `rotate`, never
   `transform`,** so the element keeps its own `transform` classes meanwhile. Only

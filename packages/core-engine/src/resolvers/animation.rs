@@ -246,12 +246,6 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
     }
 }
 
-/// The variables an option sets, which must not reach the element's children: a parent's delay
-/// isn't its child's. lib.rs writes an `@property` rule for each.
-pub(crate) fn uninherited_variables(decls: &[Declaration]) -> impl Iterator<Item = &str> {
-    decls.iter().map(|d| d.property.as_str()).filter(|p| p.starts_with("--kb-animate-"))
-}
-
 /// How many children `stagger-*` gives a delay of their own. The rest start with the last one, so a
 /// long list doesn't take forever to appear.
 const STAGGERED_CHILDREN: usize = 12;

@@ -267,6 +267,34 @@ mod tests {
     }
 
     #[test]
+    fn a_shadow_ring_transform_or_filter_stays_off_the_children() {
+        // else `ring-1` in a `shadow-2xl` box draws the box's shadow too, and `translate-y-1` in a
+        // `translate-x-4` one moves sideways again
+        for (class, variable) in [
+            ("shadow-2xl", "--kb-shadow"),
+            ("shadow-[#333]", "--kb-shadow-color"),
+            ("inset-shadow-sm", "--kb-inset-shadow"),
+            ("inset-ring-2", "--kb-inset-ring-shadow"),
+            ("ring-1", "--kb-ring-shadow"),
+            ("ring-inset", "--kb-ring-inset"),
+            ("hover:ring-offset-2", "--kb-ring-offset-width"),
+            ("translate-x-4", "--kb-translate-x"),
+            ("scale-50", "--kb-scale-x"),
+            ("rotate-x-45", "--kb-rotate-x"),
+            ("skew-x-3", "--kb-skew-x"),
+            ("blur-sm", "--kb-blur"),
+            ("drop-shadow-lg", "--kb-drop-shadow"),
+            ("backdrop-saturate-50", "--kb-backdrop-saturate"),
+        ] {
+            let rules = parse_result(&generate_css(class, r#"{"colors":{},"spacing":{"4":16}}"#)).rules;
+            let property = format!("@property {variable} {{ syntax: \"*\"; inherits: false }}");
+            assert!(rules.iter().any(|r| r.rule == property), "{class}: {:?}", rules.iter().map(|r| &r.rule).collect::<Vec<_>>());
+        }
+        // a stagger's step is for the children
+        assert!(!parse_result(&generate_css("stagger-100", "{}")).rules.iter().any(|r| r.rule.starts_with("@property")));
+    }
+
+    #[test]
     fn stagger_writes_a_rule_per_child_and_keeps_its_variants() {
         let rules: Vec<String> = parse_result(&generate_css("md:stagger-100", r#"{"screens":{"md":768}}"#)).rules.into_iter().map(|r| r.rule).collect();
         assert_eq!(rules.len(), 13);
@@ -517,8 +545,9 @@ mod modifier_resolution_tests {
         let v: serde_json::Value = serde_json::from_str(&generate_css(class, THEME)).unwrap();
         v["rules"].as_array().unwrap().iter().map(|r| r["rule"].as_str().unwrap().to_string()).collect()
     }
+    /// The class's one rule, besides the `@property` of each variable it sets.
     fn only_rule(class: &str) -> String {
-        let r = rules(class);
+        let r: Vec<String> = rules(class).into_iter().filter(|r| !r.starts_with("@property")).collect();
         assert_eq!(r.len(), 1, "{class}: {r:?}");
         r[0].clone()
     }
@@ -849,8 +878,9 @@ mod tailwind_4_3_gap_tests {
         let v: serde_json::Value = serde_json::from_str(&generate_css(class, THEME)).unwrap();
         v["rules"].as_array().unwrap().iter().map(|r| r["rule"].as_str().unwrap().to_string()).collect()
     }
+    /// The class's one rule, besides the `@property` of each variable it sets.
     fn rule(class: &str) -> String {
-        let r = rules(class);
+        let r: Vec<String> = rules(class).into_iter().filter(|r| !r.starts_with("@property")).collect();
         assert_eq!(r.len(), 1, "{class}: {r:?}");
         r[0].clone()
     }

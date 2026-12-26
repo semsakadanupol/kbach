@@ -1,7 +1,7 @@
 # `@kbach/icons`: reference for contributors and AI assistants
 
 Kbach's icon set: more than 320 icons drawn for a 24 × 24 box with a 1.5px round stroke, in
-twelve groups, plus 343 brand logos ([Brand logos](#brand-logos)). One list of paths, in three
+twelve groups, plus 350 brand logos ([Brand logos](#brand-logos)). One list of paths, in three
 looks, with thirteen animations, drawn three ways:
 
 | Where | Use | Size and color |
@@ -155,9 +155,9 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
 
 ## Brand logos
 
-343 logos (Facebook, Instagram, X, TikTok, YouTube, WhatsApp, GitHub, Google, Apple, Spotify…)
+350 logos (Kbach, Facebook, Instagram, X, TikTok, YouTube, WhatsApp, GitHub, Google, Apple, Spotify…)
 in sixteen groups. The one-color logos (`mono`, `badge`, and `brand` for most) are from
-[Simple Icons](https://simpleicons.org); 100 brands' `brand` look is their full-color logo,
+[Simple Icons](https://simpleicons.org); 101 brands' `brand` look is their full-color logo,
 from [gilbarbara/logos](https://github.com/gilbarbara/logos) (`@iconify-json/logos`), or drawn
 in `brandDrawn.ts` (Instagram, Snapchat, YouTube Music, Apple Music, Hugging Face). Both sets are CC0
 devDependencies. The logos aren't icons of this set, so they have their own files and
@@ -198,6 +198,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 - **A brand Simple Icons lacks** (Grok, Cohere, Runway, Stability AI) is an `OwnBrand` in the
   list: its logo in gilbarbara/logos, title, color and guidelines. `fitPath()` puts its shapes on
   the 24 box, unchanged. First check why Simple Icons lacks it: an owner's refusal rules it out.
+  Kbach's own logo is in neither set: its entry has the `path` itself, traced from the picture.
 - **`BRAND_HEX`** replaces a color. Sony and Unity are white in Simple Icons, and a white badge is
   lost on a light page, so they're black.
 - **`brand` keeps a navy logo navy,** so it's hard to see on a dark page. The Kbach icons page puts
@@ -221,7 +222,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `scripts/meta.mts` | `npm run meta`: writes `src/meta.generated.ts` from the three above |
 | `src/meta.generated.ts` | `ICON_KINDS`, `ICON_SOLID` (each part's job in solid) and `ICON_LENGTHS`. Generated: don't edit it |
 | `src/plan.ts` | `iconPlan()`: the nodes for one icon in one look, plus the sparkle stars; `waterPlan()`: two looks with water between them |
-| `src/svg.ts`, `src/svgText.ts` | `iconSvg()`: one icon as a whole `.svg` file's text (xmlns, size, `color`, masks named `kb-<name>-<look>-…`). `svgText.ts` turns nodes into markup and has no imports, so `brandSvg()` uses it without the icons |
+| `src/svg.ts`, `src/svgText.ts` | `iconSvg()`: one icon as a whole `.svg` file's text (xmlns, size, `color`, masks named `kb-<name>-<look>-…`). Still, unless `animate` marks it as `<Icon>` would (same classes and data attributes, through `roleAttrs`); the page then needs the CSS (`ICON_MOTION_CSS`, `iconMotionCss`). `svgText.ts` turns nodes into markup and has no imports, so `brandSvg()` uses it without the icons |
 | `src/motion.ts` | The animation and trigger names, their defaults and shared timings, `ICON_MOTION_CSS` and `iconMotionCss()` |
 | `src/motions.ts` | `ICON_MOTIONS`: how each icon moves with `animate="auto"`. **One recipe an icon** |
 | `src/own.ts` | The moves recipes are made of, and `ownFrames()` |

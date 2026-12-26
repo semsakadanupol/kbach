@@ -63,6 +63,9 @@ describe('suggestFromEngine', () => {
 describe('describeToken', () => {
   it('returns the plain declaration for an unwrapped utility', () => {
     expect(describeToken('p-4')).toBe('padding: 16px');
+    // one rule: the @property lines that go with its variables aren't for reading
+    expect(describeToken('shadow-lg')).toMatch(/^--kb-shadow: [^@]*; box-shadow: [^@]*$/);
+    expect(describeToken('shadow-lg')).not.toContain('inherits');
   });
 
   it('returns the inner declaration for a modifier-wrapped (nested) rule', () => {

@@ -24,7 +24,7 @@ mod typography;
 use crate::parser::ParsedClass;
 use crate::theme::ThemeConfig;
 
-pub(crate) use animation::{order_offset as animation_order_offset, stagger_rules, uninherited_variables};
+pub(crate) use animation::{order_offset as animation_order_offset, stagger_rules};
 pub use color::{expand_mode_aware_color_classes, substitute_mode_aware_color_token};
 
 /// The `@keyframes` blocks (name and body) a class's declarations need: every one its `animation`
@@ -186,6 +186,19 @@ pub(crate) fn resolve_percent(parsed: &ParsedClass) -> Option<String> {
     }
     let pct: f64 = value.parse().ok()?;
     Some(format!("{}", pct / 100.0))
+}
+
+/// The variables of a value put together from several classes: an animation's options, and the
+/// layers of `box-shadow`, the transforms and the filters. They must not reach the element's
+/// children, or a child with a class of the same kind draws its parent's part again (`ring-1` in a
+/// `shadow-2xl` box, `translate-y-1` in a `translate-x-4` one). lib.rs writes an `@property` rule
+/// for each.
+pub(crate) fn uninherited_variables(decls: &[Declaration]) -> impl Iterator<Item = &str> {
+    const FAMILIES: [&str; 19] = [
+        "animate-", "shadow", "inset-shadow", "inset-ring", "ring-", "translate-", "scale-", "rotate", "skew-", "blur", "brightness", "contrast",
+        "saturate", "grayscale", "invert", "sepia", "hue-rotate", "drop-shadow", "backdrop-",
+    ];
+    decls.iter().map(|d| d.property.as_str()).filter(|p| p.strip_prefix("--kb-").is_some_and(|name| FAMILIES.iter().any(|family| name.starts_with(family))))
 }
 
 /// Arbitrary properties (`[mask-type:luminance]`): a raw `property: value` pair. Checked first in

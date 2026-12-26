@@ -6,6 +6,13 @@
  * `npm run brands` copies them into brands.generated.ts; nothing that ships imports this file.
  */
 export const BRAND_DRAWN: Record<string, { art: string; badge?: string }> = {
+  // the ornament in its gold, light at the flame's tip
+  kbach: {
+    art:
+      '<defs><linearGradient id="kb-kbach-0" x1="8" y1="1" x2="17" y2="23" gradientUnits="userSpaceOnUse">' +
+      '<stop offset="0" stop-color="#e3b566"/><stop offset=".5" stop-color="#c08a3c"/><stop offset="1" stop-color="#a06a26"/>' +
+      '</linearGradient></defs><path fill="url(#kb-kbach-0)" d="$path"/>',
+  },
   // the glyph in Instagram's gradient: warm from the bottom left, a purple wash from the top left
   instagram: {
     art:

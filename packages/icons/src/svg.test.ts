@@ -3,6 +3,9 @@ import { describe, it, expect } from 'vitest';
 import { iconSvg } from './svg';
 import { brandSvg } from './brands';
 import { iconNames } from './paths';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Icon } from './react';
 
 const parse = (text: string) => new DOMParser().parseFromString(text, 'image/svg+xml');
 
@@ -34,6 +37,18 @@ describe('iconSvg', () => {
     const root = parse(iconSvg('bell', { size: 48, color: '#e11d48', title: 'Bells & "whistles"' })!).documentElement;
     expect([root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('color'), root.getAttribute('stroke-width')]).toEqual(['48', '48', '#e11d48', '1.5']);
     expect(root.querySelector('title')!.textContent).toBe('Bells & "whistles"');
+  });
+
+  it('is still unless asked, and marked for its animation as <Icon> marks it', () => {
+    expect(iconSvg('bell')).not.toMatch(/data-kb|kb-i\d|class=/);
+    for (const animate of ['auto', 'draw', 'fill', 'beat'] as const) {
+      const mine = parse(iconSvg('bell', { variant: 'solid', animate, trigger: 'group-hover', repeat: false })!).documentElement;
+      const box = document.createElement('div');
+      box.innerHTML = renderToStaticMarkup(createElement(Icon, { name: 'bell', variant: 'solid', animate, trigger: 'group-hover', repeat: false }));
+      const theirs = box.firstElementChild!;
+      const marks = (root: Element) => [root, ...root.querySelectorAll('*')].map((n) => ['class', 'pathLength', 'style', 'data-kb-animate', 'data-kb-own', 'data-kb-trigger', 'data-kb-water'].map((a) => n.getAttribute(a)));
+      expect(marks(mine), animate).toEqual(marks(theirs));
+    }
   });
 
   it('has nothing for a name the set lacks', () => {

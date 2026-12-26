@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { MODIFIERS, BASE_UTILITIES, COLOR_PREFIXES } from '@kbach/react/tools';
-import { isKnownToken, describeToken, suggestFromEngine, resolveThemeJsonForDir, resolveHtmlThemeJson, invalidateThemeJsonForRoot, invalidateAllThemes, resolveToken, DEFAULT_THEME_JSON, WEB_DEFAULT_THEME_JSON } from './engine';
+import { isKnownToken, describeToken, suggestFromEngine, resolveThemeJsonForDir, resolveHtmlThemeJson, invalidateThemeJsonForRoot, invalidateAllThemes, resolveToken, shownRules, DEFAULT_THEME_JSON, WEB_DEFAULT_THEME_JSON } from './engine';
 import { rootsDependingOn } from './kbachConfigLoader';
 import { scanClassTokens, scanClassStrings, splitTokensWithOffsets, splitRespectingBrackets, writtenForm, documentKind, type ClassString } from './scanTokens';
 import { findConflicts, conflictMessage } from './conflicts';
@@ -198,7 +198,7 @@ class KbachHoverProvider implements vscode.HoverProvider {
     if (composed !== undefined) {
       const markdown = new vscode.MarkdownString();
       markdown.appendMarkdown(`**${bare}** (\`compose\` in kbach.config.js): \`${composed}\``);
-      markdown.appendCodeblock(resolveToken(token, themeJson).rules.map((r) => r.rule).join('\n'), 'css');
+      markdown.appendCodeblock(shownRules(resolveToken(token, themeJson)).map((r) => r.rule).join('\n'), 'css');
       return new vscode.Hover(markdown, range);
     }
 

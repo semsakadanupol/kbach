@@ -76,13 +76,15 @@ export function fitPath(d: string, k: number, dx: number, dy: number): string {
 
 /** What Simple Icons would have for a brand it lacks: the shapes of its logo in the other set, as one path on the 24 × 24 box. */
 export function ownIcon(name: string, own: OwnBrand, logos: LogoSet): SimpleIcon {
-  const icon = logos.icons[own.logo];
+  const about = { title: own.title, slug: name, hex: own.hex, source: own.source, guidelines: own.guidelines };
+  if (own.path) return { ...about, path: own.path, license: { type: own.license ?? 'CC0-1.0' } };
+  const icon = logos.icons[own.logo!];
   if (!icon) throw new Error(`@iconify-json/logos has no "${own.logo}" (for ${name})`);
   const [w, h] = [icon.width ?? logos.width ?? 16, icon.height ?? logos.height ?? 16];
   const k = 24 / Math.max(w, h);
   const paths = [...icon.body.matchAll(/<path\b[^>]*?\sd="([^"]+)"/g)].map((m) => fitPath(m[1]!, k, (24 - w * k) / 2, (24 - h * k) / 2));
   if (!paths.length || /<(circle|rect|ellipse|polygon|g)\b|\stransform=/.test(icon.body)) throw new Error(`${own.logo} (for ${name}) isn't only paths`);
-  return { title: own.title, slug: name, hex: own.hex, path: paths.join(''), source: own.source, guidelines: own.guidelines, license: { type: 'CC0-1.0 (gilbarbara/logos)' } };
+  return { ...about, path: paths.join(''), license: { type: 'CC0-1.0 (gilbarbara/logos)' } };
 }
 
 const round = (n: number) => String(Math.round(n * 10000) / 10000);

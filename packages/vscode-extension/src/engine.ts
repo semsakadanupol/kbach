@@ -191,11 +191,16 @@ export function suggestFromEngine(token: string, themeJson: string = DEFAULT_THE
   return suggest_class?.(token, themeJson) || null;
 }
 
+/** A class's rules to read: not `@property`, which only keeps its variables off its children. */
+export function shownRules(result: GenerateCssResult): GenerateCssResult['rules'] {
+  return result.rules.filter((r) => !r.rule.startsWith('@property'));
+}
+
 /** The resolved CSS declaration(s) for a token, joined for display — e.g. `padding: 16px`. */
 export function describeToken(token: string, themeJson: string = DEFAULT_THEME_JSON): string | null {
   const result = resolveToken(token, themeJson);
   if (result.rules.length === 0) return null;
-  return result.rules
+  return shownRules(result)
     .map((r) => {
       // The innermost `{…}`, the declarations only, for the hover card. Under a variant the rule
       // ends with the wrapper's brace, so the last innermost pair is the one.

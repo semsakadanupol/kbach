@@ -3,10 +3,10 @@ import type { ColorEntry, ContainerConfig, ThemeConfig } from './theme';
 import { resyncDomWithActiveTheme } from './darkModeStore';
 
 /**
- * A `kbach.config.js` theme customization, like @kbach/react's `KbachConfig`, except that
- * mode-aware colors are written in the `dark` key of `extend.colors`, not as `{ light, dark }` per
- * color. Aliases and opacity only work on plain hex colors; a reference to a mode-aware color is
- * used as a literal CSS value. `resolveKbachConfig` turns a config into a `ThemeConfig`.
+ * A `kbach.config.js` theme customization, like @kbach/react's `KbachConfig`. A mode-aware color is
+ * a `{ light, dark }` pair, as on the web, or a name in the `dark` key of `extend.colors`. Aliases
+ * and opacity only work on plain hex colors; a reference to a mode-aware color is used as a
+ * literal CSS value. `resolveKbachConfig` turns a config into a `ThemeConfig`.
  */
 export interface KbachConfig {
   darkMode?: ThemeConfig['darkMode'];
@@ -30,10 +30,12 @@ export interface KbachConfig {
      * here (`{ brand: '#ff6b35', brandSoft: 'brand/30' }`). An unknown name is used as a literal
      * CSS value.
      *
-     * `dark` is not a color name: it holds dark-mode values for the other names. `{ surface:
-     * 'gray-2', dark: { surface: 'gray-11' } }` makes `surface` change with the mode. A name only
-     * under `dark` is skipped. Names inside `dark` refer to built-in colors and other `dark`
-     * entries.
+     * A color that changes with the mode is a pair, `surface: { light: 'gray-2', dark: 'gray-11' }`
+     * (the same config as @kbach/react's), or a name under `dark`: `{ surface: 'gray-2', dark: {
+     * surface: 'gray-11' } }`. `dark` is not a color name: it holds dark-mode values for the other
+     * names; a name only under `dark` is skipped, and one in both places takes `dark`'s value.
+     * Each side refers to built-in colors and the same side of the other entries (a plain color
+     * is on both sides).
      */
     colors?: { [colorName: string]: string | Record<string, string> | undefined; dark?: Record<string, string> };
     spacing?: Record<string, number>;
@@ -86,9 +88,15 @@ function resolveColorEntry(value: string, lookup: (name: string) => string | und
   return opacity === undefined ? base : applyOpacityToHex(base, opacity);
 }
 
+/** A `{ light, dark }` pair of color values. */
+function isPair(value: unknown): value is { light: string; dark: string } {
+  return typeof value === 'object' && value !== null && typeof (value as { light?: unknown }).light === 'string' && typeof (value as { dark?: unknown }).dark === 'string';
+}
+
 /**
- * Resolves `extend.colors`: the plain entries first, then `dark`'s entries the same way, each
- * against itself and the built-in colors. A name is mode-aware only when it's on both sides.
+ * Resolves `extend.colors`: the plain entries and the pairs' light sides first, then the dark
+ * sides (the pairs', then `dark`'s entries) the same way, each against its own side and the
+ * built-in colors. A name is mode-aware only when it's on both sides.
  */
 function resolveColors(
   extend: { [colorName: string]: string | Record<string, string> | undefined; dark?: Record<string, string> },
@@ -102,19 +110,26 @@ function resolveColors(
     const found = resolvedLight[name] ?? existing[name];
     return typeof found === 'string' ? found : undefined;
   };
+  const pairDark: Record<string, string> = {};
   for (const [name, value] of Object.entries(lightExtend)) {
-    if (typeof value !== 'string') continue; // guards against a stray non-string value under a name other than "dark"
-    resolvedLight[name] = resolveColorEntry(value, lookupLight);
+    if (typeof value === 'string') resolvedLight[name] = resolveColorEntry(value, lookupLight);
+    else if (isPair(value)) {
+      resolvedLight[name] = resolveColorEntry(value.light, lookupLight);
+      pairDark[name] = value.dark;
+    }
+    // (anything else, a stray object under a name other than "dark", is skipped)
   }
 
   const result: Record<string, ColorEntry> = { ...resolvedLight };
-  if (darkExtend) {
+  const darkEntries = { ...pairDark, ...darkExtend };
+  if (Object.keys(darkEntries).length > 0) {
     const resolvedDark: Record<string, string> = {};
+    // (a plain color is the same in both modes: the dark side sees it too)
     const lookupDark = (name: string): string | undefined => {
-      const found = resolvedDark[name] ?? existing[name];
+      const found = resolvedDark[name] ?? (name in darkEntries ? undefined : resolvedLight[name]) ?? existing[name];
       return typeof found === 'string' ? found : undefined;
     };
-    for (const [name, value] of Object.entries(darkExtend)) {
+    for (const [name, value] of Object.entries(darkEntries)) {
       resolvedDark[name] = resolveColorEntry(value, lookupDark);
     }
     for (const [name, darkValue] of Object.entries(resolvedDark)) {

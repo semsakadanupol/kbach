@@ -6,6 +6,13 @@ function tokenAt(code: string, match: { start: number; end: number }): string {
 }
 
 describe('scanClassTokens', () => {
+  it('reads kb="…" only as a name of its own, not the end of data-kb="…" or xkb="…"', () => {
+    expect(scanClassTokens(`<a kb="p-4 m-2" />`).map((m) => m.token)).toEqual(['p-4', 'm-2']);
+    // a test reading the page: data-kb is Kbach's attribute on the web, its value not classes here
+    expect(scanClassTokens(`const tag = /data-kb="[^"]+"/;`)).toEqual([]);
+    expect(scanClassTokens(`<a xkb="p-4" myClassName="m-2" />`)).toEqual([]);
+  });
+
   it('reads a variant group as its classes, each anchored to its own text', () => {
     const code = `<a className="p-4 hover:(bg-blue-7 dark:(text-white)) m-2" />`;
     const matches = scanClassTokens(code);

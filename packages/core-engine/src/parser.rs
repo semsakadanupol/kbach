@@ -174,7 +174,9 @@ pub(crate) fn is_safe_arbitrary_value(value: &str) -> bool {
 /// value (a digit, a unit, `%` or `)`); otherwise it's a sign. `*` and `/` stay as written.
 ///
 /// `var(...)` is copied untouched, since a name like `--sidebar-width` contains `-`. A calc()
-/// inside a `var()` fallback isn't changed; write it with underscores.
+/// inside a `var()` fallback isn't changed; write it with underscores. A `-` inside any other
+/// word (one that starts with a letter: `env(safe-area-inset-bottom)`, `attr(data-size)`) is part
+/// of the word, not a minus.
 ///
 /// Anything that doesn't start with one of the four functions is returned as is.
 ///
@@ -190,6 +192,8 @@ fn normalize_math_whitespace(raw: &str) -> String {
     // True when the last character can end a value (a digit, unit, `%` or `)`), so a `+` or `-`
     // next is binary.
     let mut prev_ends_value = false;
+    // True inside a word that starts with a letter (a keyword or a name, not a number like `10px`).
+    let mut in_word = false;
 
     while i < chars.len() {
         let c = chars[i];
@@ -217,7 +221,12 @@ fn normalize_math_whitespace(raw: &str) -> String {
         }
 
         match c {
+            '-' if in_word && chars.get(i + 1).is_some_and(|n| n.is_ascii_alphanumeric()) => {
+                // `safe-area`: the word goes on
+                out.push(c);
+            }
             '+' | '-' => {
+                in_word = false;
                 if prev_ends_value {
                     out.push(' ');
                     out.push(c);
@@ -240,10 +249,12 @@ fn normalize_math_whitespace(raw: &str) -> String {
                     out.push(' ');
                 }
                 prev_ends_value = false;
+                in_word = false;
             }
             ')' => {
                 out.push(c);
                 prev_ends_value = true;
+                in_word = false;
             }
             _ if c.is_whitespace() => {
                 // Other whitespace means nothing to CSS, so it's dropped.
@@ -251,9 +262,13 @@ fn normalize_math_whitespace(raw: &str) -> String {
             '*' | '/' => {
                 out.push(c);
                 prev_ends_value = false; // `2*-3`/`2/-3` — the sign stays unary
+                in_word = false;
             }
             _ => {
                 // A digit, unit letter, or '%' — anything else that can end a value.
+                if !prev_ends_value {
+                    in_word = c.is_alphabetic();
+                }
                 out.push(c);
                 prev_ends_value = true;
             }
@@ -838,6 +853,16 @@ mod tests {
             normalize_math_whitespace("calc(var(--sidebar-width)-1rem)"),
             "calc(var(--sidebar-width) - 1rem)",
         );
+    }
+
+    #[test]
+    fn keeps_a_hyphen_inside_a_word_such_as_an_env_name() {
+        assert_eq!(normalize_math_whitespace("max(1rem,env(safe-area-inset-bottom))"), "max(1rem, env(safe-area-inset-bottom))");
+        assert_eq!(normalize_math_whitespace("calc(100vh-env(safe-area-inset-top)-2px)"), "calc(100vh - env(safe-area-inset-top) - 2px)");
+        assert_eq!(normalize_math_whitespace("calc(env(keyboard-inset-height,0px)+1rem)"), "calc(env(keyboard-inset-height, 0px) + 1rem)");
+        // a number's unit is no word: still a minus
+        assert_eq!(normalize_math_whitespace("calc(1rem-2px)"), "calc(1rem - 2px)");
+        assert_eq!(parse_class("pb-[max(1rem,env(safe-area-inset-bottom))]").value.as_deref(), Some("max(1rem, env(safe-area-inset-bottom))"));
     }
 
     #[test]

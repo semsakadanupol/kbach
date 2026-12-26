@@ -2,7 +2,7 @@
   "name": "kbach-vscode",
   "displayName": "Kbach IntelliSense",
   "description": "Class autocomplete, hover previews, and inline typo diagnostics for Kbach — the Rust-powered utility-class styling engine for React, React Native and plain HTML.",
-  "version": "0.1.8",
+  "version": "0.0.1",
   "publisher": "kbach",
   "icon": "images/icon.png",
   "galleryBanner": {
@@ -63,6 +63,11 @@
       {
         "command": "kbach.showOutput",
         "title": "Show Output",
+        "category": "Kbach"
+      },
+      {
+        "command": "kbach.toggleNativeWarnings",
+        "title": "Toggle Web-Only Warnings",
         "category": "Kbach"
       }
     ],
@@ -135,7 +140,7 @@
           ],
           "default": "warning",
           "scope": "resource",
-          "markdownDescription": "How to show a class that does nothing on React Native, such as `grid`. Only in React Native projects."
+          "markdownDescription": "How to show a class that works only on the web and does nothing on Android and iOS, such as `grid` or `group-hover:`. Only in React Native and Expo projects. In an Expo app that also runs on the web these are often on purpose: choose `ignore`, or run **Kbach: Toggle Web-Only Warnings** (also a quick fix on the warning) to turn them off and on for this workspace."
         }
       }
     }

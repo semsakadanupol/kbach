@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isReactNativeProject, nativeUnsupportedReason } from './nativeUnsupported';
+import { isReactNativeProject, nativeUnsupportedReason, toggleNativeLevel } from './nativeUnsupported';
 
 describe('isReactNativeProject', () => {
   let dir: string;
@@ -95,5 +95,28 @@ describe('nativeUnsupportedReason', () => {
     expect(nativeUnsupportedReason('flex')).toBeNull();
     expect(nativeUnsupportedReason('p-4')).toBeNull();
     expect(nativeUnsupportedReason('bg-blue-6')).toBeNull();
+  });
+});
+
+describe('toggleNativeLevel', () => {
+  it('turns the warnings off in the workspace when nothing is set', () => {
+    expect(toggleNativeLevel({})).toEqual({ level: 'workspace', value: 'ignore', on: false });
+    expect(toggleNativeLevel({ globalValue: 'error' })).toEqual({ level: 'workspace', value: 'ignore', on: false });
+  });
+
+  it('turns them back on by taking its value away, so the user level shows again', () => {
+    expect(toggleNativeLevel({ workspaceValue: 'ignore' })).toEqual({ level: 'workspace', value: undefined, on: true });
+    expect(toggleNativeLevel({ globalValue: 'hint', workspaceValue: 'ignore' })).toEqual({ level: 'workspace', value: undefined, on: true });
+  });
+
+  it('writes warning when the level above says ignore too, or taking it away would change nothing', () => {
+    expect(toggleNativeLevel({ globalValue: 'ignore' })).toEqual({ level: 'workspace', value: 'warning', on: true });
+    expect(toggleNativeLevel({ globalValue: 'ignore', workspaceValue: 'ignore' })).toEqual({ level: 'workspace', value: 'warning', on: true });
+  });
+
+  it("writes to the folder's settings when the folder sets it, so the write isn't hidden", () => {
+    expect(toggleNativeLevel({ workspaceValue: 'warning', workspaceFolderValue: 'ignore' })).toEqual({ level: 'workspaceFolder', value: undefined, on: true });
+    expect(toggleNativeLevel({ workspaceValue: 'ignore', workspaceFolderValue: 'ignore' })).toEqual({ level: 'workspaceFolder', value: 'warning', on: true });
+    expect(toggleNativeLevel({ workspaceFolderValue: 'info' })).toEqual({ level: 'workspaceFolder', value: 'ignore', on: false });
   });
 });

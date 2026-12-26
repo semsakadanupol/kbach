@@ -2,13 +2,29 @@ import { describe, it, expect } from 'vitest';
 import { classesWithOffsets } from '@kbach/react/tools';
 import { findConflicts, conflictMessage, escapeClass, cssShape } from './conflicts';
 import { resolveToken, DEFAULT_THEME_JSON } from './engine';
+import { nativeUnsupportedReason } from './nativeUnsupported';
 
 // the real engine, default theme, the way runDiagnostics calls it
 const resolve = (cls: string) => resolveToken(cls, DEFAULT_THEME_JSON).rules;
-const conflicting = (s: string) => {
+const conflicting = (s: string, reactNative = false) => {
   const classes = classesWithOffsets(s).map((c) => c.cls);
-  return findConflicts(classes, resolve).map((c) => classes[c.index]);
+  const webOnly = reactNative ? (cls: string) => nativeUnsupportedReason(cls) !== null : undefined;
+  return findConflicts(classes, resolve, webOnly).map((c) => classes[c.index]);
 };
+
+describe('findConflicts in a React Native project', () => {
+  it("leaves a web-only class and its phone fallback alone: they're the phone's and the web's", () => {
+    for (const pair of ['text-4xl text-fluid-6xl', 'text-base text-fluid-lg', 'gap-4 gap-fluid-4/12', 'p-4 p-fluid-8']) {
+      expect(conflicting(pair, true)).toEqual([]);
+      expect(conflicting(pair)).toEqual(pair.split(' ')); // on the web alone, one of them does nothing
+    }
+  });
+
+  it('still flags two phone classes, or two web-only ones, in the same string', () => {
+    expect(conflicting('text-4xl text-fluid-6xl text-5xl', true)).toEqual(['text-4xl', 'text-5xl']);
+    expect(conflicting('p-fluid-4 p-4 p-fluid-8', true)).toEqual(['p-fluid-4', 'p-fluid-8']);
+  });
+});
 
 describe('findConflicts (real engine)', () => {
   it('flags two classes that set the same property', () => {

@@ -25,6 +25,11 @@
       "outputs": ["coverage/**"],
       "cache": false
     },
+    "@kbach/icons#test": {
+      "dependsOn": ["^build", "build"],
+      "outputs": ["coverage/**"],
+      "cache": false
+    },
     "@kbach/react-native#test": {
       "dependsOn": ["^build", "build", "@kbach/core-engine#build"],
       "outputs": ["coverage/**"],

@@ -15,7 +15,7 @@ next door gets no warnings.
 | **Hover** | The CSS of a class, and its color |
 | **Unknown classes** | Underlined, with a one-click fix: `bg-blue-500` → `bg-blue-6`, `flexx` → `flex` |
 | **Conflicts** | `p-4 … p-6` set the same thing. Each is flagged, with a fix to remove it |
-| **React Native** | A warning for classes a phone can't show, such as `group-hover:` or grid |
+| **React Native** | A warning for classes a phone can't show, such as `group-hover:` or grid. Off and on again with one click |
 | **Color picker** | For your own colors, such as `bg-[#ff0000]` |
 | **Variant groups** | Turn `hover:a hover:b` into `hover:(a b)`, and back |
 | **Fix on save** | Every unknown class with a sure fix, fixed at once |
@@ -67,6 +67,11 @@ To fix unknown classes when you save:
 ```
 
 Conflicts aren't fixed on save: which of the two to keep is up to you.
+
+In an Expo app that also runs on the web, web-only classes are often on purpose. To stop
+the warnings for them, pick **Turn off web-only warnings in this workspace** from the
+warning's quick fix, or run **Kbach: Toggle Web-Only Warnings**, which turns them back on
+too. It writes `kbach.lint.nativeUnsupported` to the workspace settings.
 
 **Kbach: Restart** reads every config, project and stylesheet again. **Kbach: Show
 Output** opens the log: which files it works in, and why, and any config that didn't

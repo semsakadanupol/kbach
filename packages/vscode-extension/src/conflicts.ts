@@ -67,8 +67,15 @@ export function cssShape(cls: string, rules: Rule[]): { key: string; properties:
   return { key: parts.sort().join('\n'), properties: shown.length ? shown : [...properties] };
 }
 
-/** The conflicts among `classes` (one class string's), each class's rules from `resolve`. */
-export function findConflicts(classes: string[], resolve: (cls: string) => Rule[]): Conflict[] {
+/**
+ * The conflicts among `classes` (one class string's), each class's rules from `resolve`.
+ *
+ * `webOnly`, in a React Native project: a class that works only on the web never conflicts
+ * with one that also works on a phone. `text-4xl text-fluid-6xl` is the phone's size and the
+ * web's, on purpose. Two web-only classes, or two that both work on a phone, still do.
+ */
+export function findConflicts(classes: string[], resolve: (cls: string) => Rule[], webOnly?: (cls: string) => boolean): Conflict[] {
+  const web = classes.map((cls) => webOnly?.(cls) ?? false);
   const shapes = classes.map((cls) => cssShape(cls, resolve(cls)));
   const byKey = new Map<string, number[]>();
   shapes.forEach((shape, i) => {
@@ -81,7 +88,8 @@ export function findConflicts(classes: string[], resolve: (cls: string) => Rule[
   for (const indexes of byKey.values()) {
     if (indexes.length < 2) continue;
     for (const index of indexes) {
-      const others = indexes.filter((j) => j !== index);
+      const others = indexes.filter((j) => j !== index && web[j] === web[index]);
+      if (!others.length) continue;
       out.push({
         index,
         with: others,

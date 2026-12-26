@@ -1,0 +1,189 @@
+{
+  "name": "@kbach/icons",
+  "version": "0.0.1-beta.0",
+  "description": "Kbach's icon set: one drawing for React, React Native (Expo) and plain HTML, in outline, solid and duotone, with animations, sized and colored with classes like text, plus 340+ brand logos.",
+  "keywords": [
+    "kbach",
+    "icons",
+    "svg",
+    "react",
+    "react-native",
+    "expo",
+    "web-components",
+    "cdn",
+    "animated-icons",
+    "duotone",
+    "brand-icons",
+    "social-icons",
+    "logos"
+  ],
+  "license": "MIT",
+  "author": "semsakadanupol",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/semsakadanupol/kbach.git",
+    "directory": "packages/icons"
+  },
+  "homepage": "https://kbach.vercel.app",
+  "bugs": {
+    "url": "https://github.com/semsakadanupol/kbach/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "AGENTS.md",
+    "BRANDS.md"
+  ],
+  "sideEffects": [
+    "./dist/kb-icons.js",
+    "./dist/kb-brands.js"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/kb-icons.js",
+  "jsdelivr": "./dist/kb-icons.js",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react.d.mts",
+        "default": "./dist/react.mjs"
+      },
+      "require": {
+        "types": "./dist/react.d.ts",
+        "default": "./dist/react.js"
+      }
+    },
+    "./react-native": {
+      "types": "./dist/native.d.ts",
+      "browser": "./dist/native.web.js",
+      "node": "./dist/native.web.js",
+      "react-native": "./dist/native.js",
+      "require": "./dist/native.js",
+      "default": "./dist/native.js"
+    },
+    "./element": {
+      "import": {
+        "types": "./dist/element.d.mts",
+        "default": "./dist/element.mjs"
+      },
+      "require": {
+        "types": "./dist/element.d.ts",
+        "default": "./dist/element.js"
+      }
+    },
+    "./brands": {
+      "import": {
+        "types": "./dist/brands.d.mts",
+        "default": "./dist/brands.mjs"
+      },
+      "require": {
+        "types": "./dist/brands.d.ts",
+        "default": "./dist/brands.js"
+      }
+    },
+    "./brands/react": {
+      "import": {
+        "types": "./dist/brands-react.d.mts",
+        "default": "./dist/brands-react.mjs"
+      },
+      "require": {
+        "types": "./dist/brands-react.d.ts",
+        "default": "./dist/brands-react.js"
+      }
+    },
+    "./brands/react-native": {
+      "types": "./dist/brands-native.d.ts",
+      "browser": "./dist/brands-native.web.js",
+      "node": "./dist/brands-native.web.js",
+      "react-native": "./dist/brands-native.js",
+      "require": "./dist/brands-native.js",
+      "default": "./dist/brands-native.js"
+    },
+    "./brands/element": {
+      "import": {
+        "types": "./dist/brands-element.d.mts",
+        "default": "./dist/brands-element.mjs"
+      },
+      "require": {
+        "types": "./dist/brands-element.d.ts",
+        "default": "./dist/brands-element.js"
+      }
+    },
+    "./kb-icons.js": "./dist/kb-icons.js",
+    "./kb-brands.js": "./dist/kb-brands.js",
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "react": [
+        "./dist/react.d.ts"
+      ],
+      "react-native": [
+        "./dist/native.d.ts"
+      ],
+      "element": [
+        "./dist/element.d.ts"
+      ],
+      "brands": [
+        "./dist/brands.d.ts"
+      ],
+      "brands/react": [
+        "./dist/brands-react.d.ts"
+      ],
+      "brands/react-native": [
+        "./dist/brands-native.d.ts"
+      ],
+      "brands/element": [
+        "./dist/brands-element.d.ts"
+      ]
+    }
+  },
+  "scripts": {
+    "meta": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/meta.mts",
+    "brands": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/brands.mts",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup",
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@iconify-json/logos": "^1.2.21",
+    "@types/react": "^19.2.18",
+    "jsdom": "^30.0.1",
+    "react-dom": "^19.2.8",
+    "react-native": "^0.87.0",
+    "sharp": "^0.35.6",
+    "simple-icons": "^16.41.0",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-native": ">=0.70.0",
+    "react-native-svg": ">=13.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
+    }
+  }
+}

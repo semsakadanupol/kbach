@@ -98,8 +98,9 @@ still refuses a version older than 0.70.
   beats `bg-white` in dark mode. If equal, the last one wins. `transform-none`
   always clears the transforms before it.
 
-**Not supported** (accepted, but no style): `group-*`, `peer-*`, `has-[…]`,
-container queries, `*:`, `**:`, `before:`, `after:` and other pseudo-elements.
+**Not supported on a phone** (accepted, but no style): `group-*`, `peer-*`, `has-[…]`,
+container queries, `*:`, `**:`, `before:`, `after:` and other pseudo-elements. Expo Web
+styles with CSS, so all of them work there.
 
 ## What works where
 
@@ -189,8 +190,8 @@ colors.get('brand');              // your own color, typed as string
 ```
 
 Use `colors.get('brand')`, not `colors.brand`, which TypeScript sees as
-"a string or a set of shades". A color changes with the mode only if the config's
-`dark` block has it. The `{ light, dark }` form works on the web only.
+"a string or a set of shades". A color changes with the mode when the config writes it as
+`{ light, dark }` or puts it in the `dark` block (`config.ts`).
 
 ## Semantic HTML on Expo Web
 
@@ -280,3 +281,4 @@ Traps:
 | Metro fails to bundle `kbach.config.js` | A key with a hyphen isn't quoted |
 | A `ThemeProvider` warning in development | More than one `ThemeProvider` is mounted |
 | A change in `resolve_style.rs` doesn't show on a phone | Phones run `jsEngine/`: make the same change there |
+| `z-50` on a popup (`anchored/…`) still draws under later content | Every View has `z-index: 0` (react-native-web does this on the web too), so each View is a stacking context and `z-*` only orders siblings. Put the `z-*` on the ancestor that is a sibling of the content to cover |

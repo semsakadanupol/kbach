@@ -64,6 +64,25 @@ describe('resolveKbachConfig', () => {
     // A reference inside `dark` uses dark's own `brand`.
     expect((theme.colors.brandSoft as { dark: string }).dark).toBe('rgba(255,140,90,0.3)');
   });
+
+  it('a { light, dark } pair, as @kbach/react writes it, is a mode-aware color too', () => {
+    const theme = resolveKbachConfig({
+      extend: { colors: { surface: { light: '#ffffff', dark: 'gray-11' }, brand: '#ff6b35', ring: { light: 'brand/30', dark: 'brand/60' } } },
+    });
+    expect(theme.colors.surface).toEqual({ light: '#ffffff', dark: defaultTheme.colors['gray-11'] });
+    // each side refers to the other entries' same side (brand is plain, so both sides have it)
+    expect(theme.colors.ring).toEqual({ light: 'rgba(255,107,53,0.3)', dark: 'rgba(255,107,53,0.6)' });
+  });
+
+  it('a pair and a "dark" entry for the same name: the "dark" entry wins', () => {
+    const theme = resolveKbachConfig({ extend: { colors: { surface: { light: '#ffffff', dark: '#000000' }, dark: { surface: '#111111' } } } });
+    expect(theme.colors.surface).toEqual({ light: '#ffffff', dark: '#111111' });
+  });
+
+  it('an object that is not a pair is skipped', () => {
+    const theme = resolveKbachConfig({ extend: { colors: { odd: { light: '#ffffff' } } } });
+    expect(theme.colors.odd).toBeUndefined();
+  });
 });
 
 describe('applyKbachConfig', () => {

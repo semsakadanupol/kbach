@@ -33,7 +33,7 @@ and the engine are in the
 | `colorToken.ts`, `colorValue.ts` | The color picker |
 | `kbachConfigLoader.ts`, `kbachConfigResolve.ts` | Load and merge `kbach.config.js` |
 | `htmlConfig.ts` | The config of an HTML page |
-| `nativeUnsupported.ts` | Classes React Native can't show |
+| `nativeUnsupported.ts` | Classes React Native can't show, and what the web-only warning toggle writes |
 | `userCss.ts` | Classes from the user's own stylesheets |
 
 Hover and warnings ask the real engine, so they can't disagree with it. Completion is a
@@ -92,12 +92,20 @@ after a change in the palette `npm run generate:colors` here.
 | Warning | Rule |
 | :-- | :-- |
 | Unknown class | The engine gives no rules, and it isn't in the user's own CSS. The suggestion comes from the engine (`suggest_class`) |
-| Conflict | Two classes in **one** string with the same selector, the same at-rules and exactly the same properties |
+| Conflict | Two classes in **one** string with the same selector, the same at-rules and exactly the same properties. In a React Native project, not a web-only class and one that works on a phone (`text-4xl text-fluid-6xl`): that's the phone's fallback, on purpose |
 | No style on React Native | Only in a React Native project |
 
 Each kind has a severity setting: `kbach.lint.unknownClass`, `.conflict` and
 `.nativeUnsupported` (`error`, `warning`, `info`, `hint`, `ignore`). `findProblems()`
 finds them all; `runDiagnostics()` applies the settings.
+
+**Kbach: Toggle Web-Only Warnings** (`kbach.toggleNativeWarnings`), also the quick fix on a
+`native-unsupported` warning, switches `.nativeUnsupported` between `ignore` and on: an
+Expo app that also runs on the web uses web-only classes on purpose. It writes to the
+workspace settings, or to the folder's if the folder sets the value (else the write would be
+hidden under it); with no folder open, to the user settings. Turning them on takes the
+value away when the level above says something other than `ignore`, and writes `warning`
+otherwise. `toggleNativeLevel()` in `nativeUnsupported.ts` decides.
 
 `source.fixAll.kbach` replaces every unknown class that has a suggestion, for fix on
 save. It runs `findProblems()` again rather than reading the shown warnings, which can be

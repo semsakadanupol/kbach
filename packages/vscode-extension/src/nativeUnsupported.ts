@@ -64,3 +64,26 @@ export function nativeUnsupportedReason(token: string): string | null {
 
   return null;
 }
+
+/** `kbach.lint.nativeUnsupported` at each level, as VS Code's `inspect()` gives it. */
+export interface NativeLevels {
+  globalValue?: string;
+  workspaceValue?: string;
+  workspaceFolderValue?: string;
+}
+
+/**
+ * What "Toggle Web-Only Warnings" writes to switch the warnings the other way: at which level
+ * (the folder's, if the folder sets it, so the write isn't hidden under it; else the
+ * workspace's), and the value. `undefined` takes that level's value away, which turns them back
+ * on at the level the user set above it. In an Expo app that also runs on the web, web-only
+ * classes are often on purpose, so the warnings are easy to turn off and on again.
+ */
+export function toggleNativeLevel(levels: NativeLevels): { level: 'workspaceFolder' | 'workspace'; value: string | undefined; on: boolean } {
+  const level = levels.workspaceFolderValue !== undefined ? 'workspaceFolder' : 'workspace';
+  const above = level === 'workspaceFolder' ? (levels.workspaceValue ?? levels.globalValue) : levels.globalValue;
+  const now = levels.workspaceFolderValue ?? levels.workspaceValue ?? levels.globalValue ?? 'warning';
+  if (now !== 'ignore') return { level, value: 'ignore', on: false };
+  // turning them on: back to what the levels above say, unless they say ignore too
+  return (above ?? 'warning') === 'ignore' ? { level, value: 'warning', on: true } : { level, value: undefined, on: true };
+}

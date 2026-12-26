@@ -107,6 +107,12 @@ describe('parseClass', () => {
       expect(parseClass('w-[calc((100%/2)-10px+1rem)]').value).toBe('calc((100%/2) - 10px + 1rem)');
     });
 
+    it('keeps a hyphen inside a word, such as an env() name, as Rust does', () => {
+      expect(parseClass('pb-[max(1rem,env(safe-area-inset-bottom))]').value).toBe('max(1rem, env(safe-area-inset-bottom))');
+      expect(parseClass('h-[calc(100vh-env(safe-area-inset-top)-2px)]').value).toBe('calc(100vh - env(safe-area-inset-top) - 2px)');
+      expect(parseClass('w-[calc(1rem-2px)]').value).toBe('calc(1rem - 2px)');
+    });
+
     it('copies var() calls through untouched, including an internal hyphen', () => {
       // The "-" in "--sidebar-width" is not an operator.
       expect(parseClass('w-[calc(var(--sidebar-width)-1rem)]').value).toBe('calc(var(--sidebar-width) - 1rem)');

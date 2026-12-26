@@ -102,6 +102,8 @@ function normalizeMathWhitespace(raw: string): string {
   // True when the last character can end a value (a digit, unit, `%` or `)`), so a `+` or `-` next
   // is binary.
   let prevEndsValue = false;
+  // True inside a word that starts with a letter (`safe-area-inset-bottom`, not `10px`): a `-` there is part of it.
+  let inWord = false;
 
   while (i < chars.length) {
     const c = chars[i]!;
@@ -127,7 +129,10 @@ function normalizeMathWhitespace(raw: string): string {
       continue;
     }
 
-    if (c === '+' || c === '-') {
+    if (c === '-' && inWord && /[A-Za-z0-9]/.test(chars[i + 1] ?? '')) {
+      out += c; // `safe-area`: the word goes on
+    } else if (c === '+' || c === '-') {
+      inWord = false;
       if (prevEndsValue) {
         out += ` ${c} `;
         i++;
@@ -143,16 +148,20 @@ function normalizeMathWhitespace(raw: string): string {
       out += c;
       if (c === ',') out += ' ';
       prevEndsValue = false;
+      inWord = false;
     } else if (c === ')') {
       out += c;
       prevEndsValue = true;
+      inWord = false;
     } else if (/\s/.test(c)) {
       // Other whitespace means nothing to CSS, so it's dropped.
     } else if (c === '*' || c === '/') {
       out += c;
       prevEndsValue = false; // `2*-3`/`2/-3` — the sign stays unary
+      inWord = false;
     } else {
       // A digit, unit letter, or '%' — anything else that can end a value.
+      if (!prevEndsValue) inWord = /\p{L}/u.test(c);
       out += c;
       prevEndsValue = true;
     }

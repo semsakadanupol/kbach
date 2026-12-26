@@ -10,7 +10,7 @@ import { isInsideClassNameContext, isInsideHtmlClassContext } from './completion
 import { suggestCorrection } from './suggestCorrection';
 import { parseColorFromText } from './colorValue';
 import { buildColorReplacement, isArbitraryColorToken } from './colorToken';
-import { isReactNativeProject, nativeUnsupportedReason } from './nativeUnsupported';
+import { isReactNativeProject, nativeUnsupportedReason, toggleNativeLevel } from './nativeUnsupported';
 import { findProjectRoot } from './projectRoot';
 import { CONFIG_FILES, LANGUAGES, SKIPPED_DIRS, clearDetectionCache, detectFile, isInSkippedDir, type FileStatus } from './detectFile';
 import { classesInCss, isUserStylesheet, pageCssClasses } from './userCss';
@@ -274,8 +274,36 @@ function editAction(document: vscode.TextDocument, s: ClassString, title: string
   return action;
 }
 
+// A class React Native can't show: its diagnostic's code, and the command that turns them off and on
+const NATIVE_CODE = 'native-unsupported';
+const TOGGLE_NATIVE = 'kbach.toggleNativeWarnings';
+
+/**
+ * Turns the web-only warnings off, or back on, for the workspace (or the folder, if the folder
+ * sets them), and says which. With no folder open there is no workspace: the user's settings.
+ */
+async function toggleNativeWarnings(uri?: vscode.Uri): Promise<void> {
+  const config = vscode.workspace.getConfiguration('kbach.lint', uri ?? vscode.window.activeTextEditor?.document.uri);
+  const levels = config.inspect<string>('nativeUnsupported') ?? { key: '' };
+  const inWorkspace = !!vscode.workspace.workspaceFolders?.length;
+  const next = toggleNativeLevel(inWorkspace ? levels : { globalValue: levels.globalValue });
+  const target = !inWorkspace
+    ? vscode.ConfigurationTarget.Global
+    : next.level === 'workspaceFolder'
+      ? vscode.ConfigurationTarget.WorkspaceFolder
+      : vscode.ConfigurationTarget.Workspace;
+  await config.update('nativeUnsupported', next.value, target);
+  const state = next.on ? 'on' : 'off';
+  const where = !inWorkspace ? 'everywhere' : next.level === 'workspaceFolder' ? 'in this folder' : 'in this workspace';
+  log?.info(`Web-only warnings turned ${state} ${where}`);
+  void vscode.window.showInformationMessage(
+    `Kbach: web-only warnings are ${state} ${where}. "Kbach: Toggle Web-Only Warnings" turns them ${next.on ? 'off' : 'on'} again.`,
+  );
+}
+
 /**
  * - "Replace with X" for a typo with a suggestion, and "Remove X" for a conflict.
+ * - "Turn off web-only warnings" on a class React Native can't show (TOGGLE_NATIVE).
  * - At the cursor: "Group hover: classes" (`hover:a hover:b` -> `hover:(a b)`) and "Ungroup
  *   hover:", classActions.ts.
  */
@@ -311,8 +339,16 @@ class KbachCodeActionProvider implements vscode.CodeActionProvider {
         actions.push(action);
         continue;
       }
-      // 'native-unsupported' marks a diagnostic of another kind, not a suggestion.
-      if (diagnostic.source !== 'kbach' || typeof diagnostic.code !== 'string' || diagnostic.code === 'native-unsupported') continue;
+      if (diagnostic.source === 'kbach' && diagnostic.code === NATIVE_CODE) {
+        // one for all of them: it switches a setting, not this class
+        if (actions.some((a) => a.command?.command === TOGGLE_NATIVE)) continue;
+        const action = new vscode.CodeAction('Turn off web-only warnings in this workspace', vscode.CodeActionKind.QuickFix);
+        action.command = { command: TOGGLE_NATIVE, title: action.title, arguments: [document.uri] };
+        action.diagnostics = [diagnostic];
+        actions.push(action);
+        continue;
+      }
+      if (diagnostic.source !== 'kbach' || typeof diagnostic.code !== 'string') continue;
       const suggestion = diagnostic.code;
       const action = new vscode.CodeAction(`Replace with "${suggestion}"`, vscode.CodeActionKind.QuickFix);
       action.edit = new vscode.WorkspaceEdit();
@@ -465,14 +501,16 @@ async function findProblems(document: vscode.TextDocument): Promise<Problem[] | 
       // (`group-*`, `peer-*`, `has-[…]`, grid, `before:`). Only in a React Native project.
       if (checkNativeSupport) {
         const reason = nativeUnsupportedReason(match.token);
-        if (reason) problems.push({ rule: 'nativeUnsupported', range, message: `"${match.token}" does nothing on React Native: ${reason}`, code: 'native-unsupported' });
+        if (reason) problems.push({ rule: 'nativeUnsupported', range, message: `"${match.token}" does nothing on React Native: ${reason}`, code: NATIVE_CODE });
       }
       known.push(match);
     }
 
-    // Two classes in this string that set the same CSS, or one written twice (conflicts.ts).
+    // Two classes in this string that set the same CSS, or one written twice (conflicts.ts). In a
+    // React Native project a web-only class next to its phone fallback is no conflict.
     const classes = known.map((m) => m.token);
-    for (const conflict of findConflicts(classes, (cls) => resolveToken(cls, themeJson).rules)) {
+    const webOnly = checkNativeSupport ? (cls: string) => nativeUnsupportedReason(cls) !== null : undefined;
+    for (const conflict of findConflicts(classes, (cls) => resolveToken(cls, themeJson).rules, webOnly)) {
       const m = known[conflict.index]!;
       const range = new vscode.Range(document.positionAt(m.start), document.positionAt(m.end));
       problems.push({ rule: 'conflict', range, message: conflictMessage(classes, conflict), code: CONFLICT_CODE });
@@ -676,6 +714,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('kbach.showOutput', () => log?.show()),
+    vscode.commands.registerCommand(TOGGLE_NATIVE, (uri?: vscode.Uri) => toggleNativeWarnings(uri)),
     // Everything read from disk, read again: for a change the watchers can't see.
     vscode.commands.registerCommand('kbach.restart', async () => {
       clearDetection();

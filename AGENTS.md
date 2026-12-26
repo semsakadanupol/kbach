@@ -8,9 +8,10 @@ the engine is built. Each package's own details are in its own file.
 | [packages/react](packages/react/AGENTS.md) | `@kbach/react`: web, Vite, Next.js |
 | [packages/react-native](packages/react-native/AGENTS.md) | `@kbach/react-native` |
 | [packages/browser](packages/browser/AGENTS.md) | `@kbach/browser`: the CDN script |
+| [packages/icons](packages/icons/AGENTS.md) | `@kbach/icons`: one icon set for React, React Native and HTML, in three looks, with animations, plus brand logos |
 | [packages/cli](packages/cli/AGENTS.md) | `@kbach/cli`: `init`, `doctor`, `ai` |
 | [packages/vscode-extension](packages/vscode-extension/AGENTS.md) | `kbach-vscode` |
-| [kbach-docs](https://github.com/semsakadanupol/kbach-docs) | The docs site. Its own repository, checked out at `apps/kbach-docs`; it installs Kbach from npm |
+| [kbach-docs](https://github.com/semsakadanupol/kbach-docs) | The docs site. Its own repository, checked out at `apps/kbach-docs`; it installs Kbach from this repository's packages (`npm run kbach:update` there) |
 
 **On this page:** [Read this first](#read-this-first) ·
 [How Kbach works](#how-kbach-works) · [kbach.config.js](#kbachconfigjs) ·
@@ -114,8 +115,7 @@ Either way `bg-surface` follows light and dark without a `dark:` class. On the
 web it becomes `rgb(var(--kb-color-surface))`, and the variable has a value for
 each mode.
 
-> **Sharing the config with React Native? Use the `dark` block.**
-> `@kbach/react-native` skips a color written as `{ light, dark }`.
+Both forms work in `@kbach/react-native` too, so one config serves the web and a phone.
 
 ## Colors
 

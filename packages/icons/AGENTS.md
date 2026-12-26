@@ -1,0 +1,313 @@
+# `@kbach/icons`: reference for contributors and AI assistants
+
+Kbach's icon set: more than 320 icons drawn for a 24 × 24 box with a 1.5px round stroke, in
+twelve groups, plus 343 brand logos ([Brand logos](#brand-logos)). One list of paths, in three
+looks, with thirteen animations, drawn three ways:
+
+| Where | Use | Size and color |
+| :-- | :-- | :-- |
+| React on the web | `import { Icon } from '@kbach/icons/react'`, then `<Icon name="home" className="size-5 text-ink" />` | 1em and `currentColor` until classes say otherwise |
+| React Native (Expo) | `import { Icon } from '@kbach/icons/react-native'`, then the same JSX | 24 and black until `size-*` / `text-*` say otherwise |
+| Plain HTML | `<script src="https://cdn.jsdelivr.net/npm/@kbach/icons"></script>`, then `<kb-icon name="home" class="size-5 text-ink"></kb-icon>` | 1em and `currentColor`, like text |
+
+The names are in `iconNames`, the groups in `iconGroups`
+(`import { iconNames, iconGroups } from '@kbach/icons'`); the type is `IconName`. A wrong
+name is a type error in TypeScript and draws nothing at run time.
+
+**The icons are hidden from screen readers** unless they're given a meaning:
+`title` on `<Icon>`, `label` on `<kb-icon>`. An icon-only button can put its own
+`aria-label` (or `accessibilityLabel`) on the button instead.
+
+## How an icon looks
+
+Being recognized comes first: an icon must say what it is at 16px, without its name. Keep to
+these when adding or changing one:
+
+- **Draw the parts that name the object.** A laptop has its keys, a TV its aerial and knobs, a
+  message its tail, a tree its trunk. A plain rounded box says nothing. Two or three such
+  details, no more, and at least 2.5 apart, so solid's gaps don't run together.
+- **A box has four corners alike:** about 4 on an 18-wide box, 3 to 3.5 on a smaller one, 1.25
+  to 2 on a part. Don't give an object one sharp corner: screens, cards and bags then all look
+  the same. Only the grid's four petals have a crisp tip, meeting in the middle as a blossom.
+- **Watch for faces:** two dots or dashes side by side in a shape read as eyes.
+- **An arrowhead's sides bow out a little** and meet in a point, at every angle. A check's long
+  side curves the same way.
+- **Other corners are rounded** (a triangle, a star, a cube, a gear's teeth), and a doorway is
+  arched to a point.
+- **A doorway is open below in every look:** the line it stands on stops at its posts. Its kind
+  is `h`, so solid cuts it out and the tint leaves it clear.
+- **Circles stay circles,** 9 in radius for a status icon. A dot is `h.01`, or a circle of 0.6
+  where solid needs a bigger one.
+- **Check all three looks at 16, 24 and 96px** before it's done.
+
+## Looks and animations
+
+The same props everywhere (attributes on `<kb-icon>`, in kebab case):
+
+| Prop | Values | Default |
+| :-- | :-- | :-- |
+| `variant` | `outline`, `solid`, `duotone` | `outline` |
+| `tone` | A color for duotone's tint and sparkle's stars | the icon's color (at 20% for duotone) |
+| `animate` | `auto`, `draw`, `fill`, `pop`, `sparkle`, `spin`, `pulse`, `beat`, `bounce`, `shake`, `wiggle`, `float`, `ping` | none |
+| `trigger` | `always`, `hover`, `group-hover`, `in-view` | `always` |
+| `repeat` | `true` (again and again), `false` (once), or a number of times | once for `draw`, `fill` and `pop`, forever for the rest |
+| `duration`, `delay` | milliseconds | per animation (`roundOf`): `ANIMATION_DEFAULTS`, or the icon's recipe for `auto` |
+| `morph` | on or off: a new `name` or `variant` grows out of the old one, over `duration` | off |
+
+- **The looks come from the paths.** Each part of an icon has a kind, one letter, in
+  `ICON_KINDS`: `b` body (a closed shape), `h` hole (closed, inside a body), `c` cut (a line or
+  dot inside a body), `l` line, `s` separate line, `p` separate piece. Duotone tints the bodies
+  under the lines. In outline and duotone a separate part (a lid, a wheel, the slash of an
+  "-off" icon) gets a gap cut around it, then is drawn on top.
+- **One line width, not an option:** `ICON_STROKE`, 1.5 on the 24 grid. An icon of nothing but
+  lines (an arrow, a check, a lens) is `SOLID_STROKE`, 2, in solid. There's no `strokeWidth`
+  prop or `stroke-width` attribute.
+- **Solid is worked out from the outline, never drawn by hand.** `solidJobs()` (`geometry.ts`,
+  run by `npm run meta`) gives each part a job from its shape and what it touches, and `plan.ts`
+  draws the jobs with one mask:
+
+  | Job | For | In solid |
+  | :-- | :-- | :-- |
+  | `F` fill | a body | filled to the outline's outer edge |
+  | `D` divider | a line whose ends reach the edge or another line (a card's stripe, a globe's equator) | a gap run right through the edge |
+  | `N` note | a line or dot with a free end (a check, a clock's hands) | cut out, the edge kept |
+  | `H` hole | a small closed shape, a doorway | cut out whole |
+  | `E` ring | a big closed shape (a lens) | its line cut out, its middle filled |
+  | `W` window | a page, a car's glass | left clear, its line drawn |
+  | `P`, `S` | a piece or a slash on top | drawn, with a gap around it |
+  | `L` line | anything beside the body | as in the outline |
+  | `O` | a detail too many | left out |
+
+- **Solid's rules, measured from professional sets.** Don't undo them one icon at a time:
+  - Its silhouette is the outline's.
+  - Every gap is as wide as the line it stands for (`SOLID_GAP`, 1.5).
+  - A divider never leaves a thin rim at the edge.
+  - A line beside a fill keeps the outline's weight: bolder, it competes with the fill.
+- **What geometry can't know is a hint** in `SOLID_OVERRIDES` (`solid.ts`), one letter a part,
+  `.` for the automatic job: which part is in front, a door from a flap, a page from a lens.
+  A hint that changes nothing fails the tests, and `solid.test.ts` draws every icon in both looks
+  (with `sharp`, a devDependency) and compares their shapes.
+- **`plan.ts` decides what to draw, once, for all three.** `iconPlan(name, options)` returns
+  nodes (masks first, then groups and paths, each part tagged with its role and index).
+  `element.ts`, `dom.tsx` and `native.tsx` only turn nodes into elements.
+- **Masks need an id unique on the page:** a counter in `<kb-icon>`; in React (`dom.tsx`)
+  `useId()`, but only after hydration. On the server and in the hydrating render the id is a
+  hash of what the icon draws. **Don't use `useId()` there:** it matches only when the trees
+  above the icon match, and Expo Router's server tree doesn't, so every mask became a
+  hydration mismatch. Two icons alike share the hashed id until then, which is harmless:
+  their masks are alike. `hydrate.test.tsx` covers it.
+- **On the web the animations are CSS**, `ICON_MOTION_CSS` in `motion.ts`, injected once
+  (`<style id="kb-icon-motion">`). The svg carries `data-kb-animate` and `data-kb-trigger`, and
+  the options as `--kb-icon-duration`, `--kb-icon-delay` and `--kb-icon-repeat`.
+  `prefers-reduced-motion` stops every animation. The numbers are shared with the phone's
+  renderer: change one in `motion.ts` or `plan.ts`, not in a renderer.
+- **`draw`** gives each line `pathLength="1"` and a dash that starts further back the later its
+  part comes (`drawFrom`), so all lines share one round and a loop has no seam. On a look with a
+  fill (`drawsWater`) the outline is drawn first, then water rises (`waterPlan`): under its edge
+  the filled look shows, over it the outline, so the lines turn into the exact icon.
+- **`fill`** is the water alone, out to the other look (solid, or outline for a solid icon) and
+  back, so it ends as the icon it was.
+- **The water is a clip path that never changes, on a group that moves,** with the drawing
+  inside moved back by as much. **Don't animate the clip path or what's in it:** Safari doesn't
+  repaint that, and react-native-svg may not.
+- **On the web both moves read the same numbers,** `--kb-x` and `--kb-y`, registered with
+  `@property` and animated on the svg. **Don't animate the two groups' transforms instead:**
+  Chromium puts each on a layer of its own and rounds them apart, so at a display scale of 125%
+  or 150% the whole icon shakes. At 100% it doesn't show.
+- **`auto` may go past the 24 box** (a turned arrowhead), so the web's svg is
+  `overflow:visible`, and a phone draws a larger Svg over the same spot (`ROOM`), as an Svg
+  there always cuts at its edge. `own.test.ts` keeps every icon within 2.5 of the box.
+- **`auto` is a motion for each icon.** `motions.ts` has one recipe an icon, made of the moves in
+  `own.ts` (`swing`, `slide`, `redraw`…), by the parts' places in the path. `ownFrames` turns it
+  into frames of matrix, opacity and dash; the web writes them as keyframes, for the icons that
+  play it only (`iconMotionCss`, `<style id="kb-own-<name>">`, about 4 KB each), and a phone
+  gives them to `Animated`. **The web's keyframes are written as `rotate()`, `scale()` and so on,
+  never as `matrix()`:** past half a turn Firefox goes from one matrix to the next the long way
+  round, and the turn runs backwards. **They turn about a `transform-origin`,** not by distances
+  of their own: on a zoomed page Safari zooms those twice and a gear drifts. In solid what a part cuts out of the mask carries its place too
+  (role `cut`), so a moving part takes its hole along: a recipe that moves a body must move
+  what's drawn on it.
+- **`morph` is drawn frame by frame** (`morph.ts`), because CSS can't bend one path into another
+  in Safari. Another look of the same icon: water. Another icon: each part is paired with its
+  nearest match, both as points; the whole icon turns if that lies better (an arrow, plus to
+  cross), a shape both have stays put, and parts with no match shrink away or grow in. The mask's
+  cuts are shapes like the others. `morphDom.ts` draws the frames in a group of its own
+  (`data-kb-morph`) over the hidden icon (`data-kb-now`), so React's elements aren't touched; a
+  phone sets them as state. A change under way goes on from the shapes on screen.
+- **`in-view`** uses an IntersectionObserver, plays once and then sets `data-kb-seen`. Until
+  then a `draw` icon's lines and water are hidden, so it doesn't show drawn first.
+- **`group-hover`** plays while an ancestor that is a group is hovered or holds the focus. A
+  group is the `group` class, or the word `group` in `data-kb`: on Expo Web a className
+  reaches the page as `data-kb`, not `class`. Without that second selector, every
+  `group-hover` icon on Expo Web plays all the time.
+- **On a phone the animations are `Animated`:** one 0 → 1 value drives everything. Moves run on
+  a wrapping `Animated.View` with the native driver, but not under react-native-web (the
+  docs' phone preview): it has none, and its fallback plays a loop only once
+  (`usesNativeDriver`). `auto`, `draw` and `fill` move the drawing's own parts, on the JS driver
+  (react-native-svg props can't use the native one); dashes are as long as `ICON_LENGTHS` says. `ping`
+  and `sparkle` are views over the icon. `hover` and `group-hover` don't play on a phone, and
+  the system's reduce-motion setting is read with `AccessibilityInfo`.
+- **For server rendering without a jump,** a page can put `ICON_MOTION_CSS` in its own
+  `<style id="kb-icon-motion">` (with that id no second copy is added). React also injects
+  it with `useInsertionEffect`, and `<kb-icon>` each time it draws an animation, so a copy
+  that a page takes away comes back. For `auto`, add `iconMotionCss(name)` in a
+  `<style id="kb-own-<name>">`.
+
+## Brand logos
+
+343 logos (Facebook, Instagram, X, TikTok, YouTube, WhatsApp, GitHub, Google, Apple, Spotify…)
+in sixteen groups. The one-color logos (`mono`, `badge`, and `brand` for most) are from
+[Simple Icons](https://simpleicons.org); 100 brands' `brand` look is their full-color logo,
+from [gilbarbara/logos](https://github.com/gilbarbara/logos) (`@iconify-json/logos`), or drawn
+in `brandDrawn.ts` (Instagram, Snapchat, YouTube Music, Apple Music, Hugging Face). Both sets are CC0
+devDependencies. The logos aren't icons of this set, so they have their own files and
+subpaths, and an app that imports only `Icon` doesn't carry them.
+
+| Where | Use |
+| :-- | :-- |
+| React | `import { BrandIcon } from '@kbach/icons/brands/react'`, then `<BrandIcon name="github" className="size-6" />` |
+| React Native (Expo) | `import { BrandIcon } from '@kbach/icons/brands/react-native'`, the same JSX |
+| Plain HTML | `<script src="https://cdn.jsdelivr.net/npm/@kbach/icons/dist/kb-brands.js"></script>`, then `<kb-brand name="github"></kb-brand>` |
+| Data only | `import { brandPlan, brandSvg, brandNames, brandGroups, BRAND_ICONS } from '@kbach/icons/brands'` |
+
+- **Three looks,** `variant` (`brandPlan()` in `brands.ts`): `mono` (the default, the text's
+  color), `brand` (the full-color logo, `art`, where the brand has one, `hasBrandArt()`: its
+  colors, the shapes inside it, its gradients; otherwise the brand's one color, and a black or
+  gray logo, `isMonochrome()`, keeps the text's color so it shows on dark), `badge` (a rounded
+  square of the brand's color, or Instagram's gradient, the one-color logo white, or black
+  when the color is light). No animations: a logo is drawn as its owner draws it.
+- **A full-color logo is SVG markup** in `brands.generated.ts`, fitted to the 24 box in a
+  `<g>`. `parseSvg()` turns it into nodes once. Its gradients have ids, `kb-<name>-<n>`: the
+  same logo twice on a page shares them, and a gradient inside a hidden svg paints nothing,
+  in the others too. `id` (`<BrandIcon>`, `brandPlan`, `brandSvg`) gives a drawing ids of its
+  own; `<kb-brand>` gives each element its own. On a phone, react-native-svg draws each
+  element by its name (`linearGradient` → `LinearGradient`); one it lacks (filters, in an
+  older version) is left out.
+- **Hidden from screen readers** unless titled: `title` on `<BrandIcon>`, `label` on
+  `<kb-brand>`. `brandTitle(name)` gives the brand's own spelling ("YouTube").
+- **`<BrandIcon>` has no hooks,** so it renders on the server as it is (no `"use client"`).
+- **The list is `src/brandList.ts`:** Kbach's name → Simple Icons' slug, by group, and
+  `BRAND_ART`: which brands take a full-color logo from gilbarbara/logos, by its name there,
+  with the colors to change where that set has an older one (Facebook, Twitch, Mastodon), the
+  parts to keep (Mastercard without its name) and `ink` (TikTok and Medium's black follows the
+  text). Only logos the brand uses now: that set's Patreon, WordPress, Visa and Redis are older, so
+  those stay one color. `npm run brands` writes `src/brands.generated.ts` (title, color, path,
+  full-color logo of each) and `BRANDS.md` (the trademark notice, credits and a row per logo
+  with its guidelines). `brands.test.tsx` fails when either is out of date, and checks each
+  full-color logo: its references are its own ids, its tags are ones react-native-svg has.
+- **A brand Simple Icons lacks** (Grok, Cohere, Runway, Stability AI) is an `OwnBrand` in the
+  list: its logo in gilbarbara/logos, title, color and guidelines. `fitPath()` puts its shapes on
+  the 24 box, unchanged. First check why Simple Icons lacks it: an owner's refusal rules it out.
+- **`BRAND_HEX`** replaces a color. Sony and Unity are white in Simple Icons, and a white badge is
+  lost on a light page, so they're black.
+- **`brand` keeps a navy logo navy,** so it's hard to see on a dark page. The Kbach icons page puts
+  those on a light tile; an app can use `mono` or `badge` there.
+- **Each logo is a trademark.** `BRANDS.md` says so and ships in the package. A logo whose
+  license isn't CC0 needs its credit line there (Android's is CC BY 3.0); the generator
+  writes it from Simple Icons' data.
+- **Don't add the brands that asked Simple Icons to take their logos down** (LinkedIn,
+  Microsoft, Amazon, Slack, Windows, Canva, Adobe, OpenAI, Xbox, Nintendo Switch…): they
+  aren't in Simple Icons, and drawing them by hand ignores the owner's request. The test
+  checks the names.
+
+## Files
+
+| File | Does |
+| :-- | :-- |
+| `src/paths.ts` | The set: `ICON_PATHS`, name → one `d` string, and `iconGroups`. **The only place an icon is drawn** |
+| `src/solid.ts` | `SOLID_OVERRIDES`: the hints for solid, where geometry can't tell a part's job. Only `npm run meta` and the tests read it |
+| `src/kindOverrides.ts` | The kinds `classify()` gets wrong, one string per icon. Build and test only |
+| `src/geometry.ts` | Parses, samples and measures paths; `classify()` guesses each part's kind and `solidJobs()` its job. Only `parsePath` and `sample` ship (morph.ts, own.ts) |
+| `scripts/meta.mts` | `npm run meta`: writes `src/meta.generated.ts` from the three above |
+| `src/meta.generated.ts` | `ICON_KINDS`, `ICON_SOLID` (each part's job in solid) and `ICON_LENGTHS`. Generated: don't edit it |
+| `src/plan.ts` | `iconPlan()`: the nodes for one icon in one look, plus the sparkle stars; `waterPlan()`: two looks with water between them |
+| `src/svg.ts`, `src/svgText.ts` | `iconSvg()`: one icon as a whole `.svg` file's text (xmlns, size, `color`, masks named `kb-<name>-<look>-…`). `svgText.ts` turns nodes into markup and has no imports, so `brandSvg()` uses it without the icons |
+| `src/motion.ts` | The animation and trigger names, their defaults and shared timings, `ICON_MOTION_CSS` and `iconMotionCss()` |
+| `src/motions.ts` | `ICON_MOTIONS`: how each icon moves with `animate="auto"`. **One recipe an icon** |
+| `src/own.ts` | The moves recipes are made of, and `ownFrames()` |
+| `src/morph.ts`, `src/morphDom.ts` | `Morph`: the frames from one icon or look to another; and the clock that plays them on a web page |
+| `src/dom.tsx` | `DomIcon`: an `<svg>` from the plan, with the motion attributes. Used by React and Expo Web |
+| `src/react.tsx` | `<Icon>` for React DOM. A client component (hooks, `"use client"` banner) |
+| `src/native.tsx` | `<Icon>` for Android and iOS, with react-native-svg and `Animated` |
+| `src/native.web.tsx` | `<Icon>` for Expo Web: `DomIcon` carrying Kbach's `dataSet`, so its classes are real CSS. No react-native-svg |
+| `src/nativeTypes.ts` | The props both React Native versions take |
+| `src/element.ts` | `defineIconElement()`: the `<kb-icon>` custom element |
+| `src/cdn.ts` | The CDN script, `dist/kb-icons.js`: registers `<kb-icon>`, sets `window.KbachIcons` |
+| `src/brandList.ts` | The brand logos: Kbach name → Simple Icons slug, by group; `BRAND_ART`, the full-color ones. Build and test only |
+| `src/brandDrawn.ts` | Full-color logos drawn here, on Simple Icons' shape, for brands gilbarbara/logos lacks. Build and test only |
+| `src/brandSource.ts`, `scripts/brands.mts` | `npm run brands`: writes `src/brands.generated.ts` and `BRANDS.md` from the list, fitting each full-color logo to the box and renaming its ids |
+| `src/brands.generated.ts` | `BRAND_ICONS` and `brandGroups`. Generated: don't edit it |
+| `src/brands.ts` | `brandPlan()`: the nodes for one logo in one look, `parseSvg()`, `BRAND_VARIANTS`, `brandTitle()`, `hasBrandArt()` |
+| `src/brandsReact.tsx` | `<BrandIcon>` for React DOM |
+| `src/brandsNative.tsx`, `src/brandsNative.web.tsx` | `<BrandIcon>` for phones (react-native-svg) and for Expo Web (a plain `<svg>` with `data-kb`) |
+| `src/brandsElement.ts`, `src/brandsCdn.ts` | `<kb-brand>`, and its CDN script `dist/kb-brands.js` (sets `window.KbachBrands`) |
+| `src/react-native-svg.d.ts` | The little of react-native-svg's types `native.tsx` needs (it's an optional peer, not installed here) |
+
+## How each one gets its classes
+
+- **React:** `className` goes on the `<svg>`. Its `width="1em"` and
+  `stroke="currentColor"` are attributes, so any CSS class beats them.
+- **React Native:** Kbach's runtime turns `className` into `style` at the call
+  site. `native.tsx` takes `width`, `height` and `color` out of it for the svg and
+  styles its box with the rest. `size` and `color` props win over the style.
+- **Expo Web:** Kbach's web runtime passes `dataSet.kb`; `native.web.tsx` puts it
+  on the `<svg>` as `data-kb`, which the `[data-kb~="…"]` rules match.
+- **`<kb-icon>`:** its own CSS is wrapped in `:where()` (zero specificity), so
+  every class wins. Fill, stroke color and stroke width are set there, on
+  `<kb-icon>`, and the svg inherits them, so `stroke-red-6` on `<kb-icon>` reaches
+  the svg. **Don't put them back on the svg as attributes:** an attribute beats an
+  inherited value, and that class would stop working.
+- **Mask paths have no stroke width of their own on the web,** so they inherit the icon's. React Native has no inheritance there, so its plan asks for
+  explicit widths (`explicitStroke`).
+
+## Package layout
+
+| Subpath | Build | Why |
+| :-- | :-- | :-- |
+| `.`, `./element` | ESM and CommonJS | As `@kbach/react` ships |
+| `./react` | ESM and CommonJS, its own build with a `"use client";` banner | Only the React file is a client module; the set and the element stay plain |
+| `./react-native` | CommonJS only, with `react-native`, `browser` and `node` conditions | As `@kbach/react-native`: Metro gets one format. `node` is Expo's server rendering, which must get the web build |
+| CDN (`unpkg`, `jsdelivr`, `./kb-icons.js`) | One classic script, not minified | So it can be read; jsDelivr minifies it |
+| `./brands`, `./brands/element`, `./brands/react` | ESM and CommonJS | Their own files, so the logos (about 200 KB, most of it the full-color ones; Safari's alone is 35 KB) stay out of the icons' bundles. `packageExports.test.ts` checks it |
+| `./brands/react-native` | CommonJS, the same conditions as `./react-native` | |
+| `./kb-brands.js` | One classic script | `<kb-brand>`, a script of its own for the same reason |
+
+`react`, `react-native` and `react-native-svg` are all **optional** peers: the
+HTML script needs none of them, React needs only `react`, and only phone builds
+need react-native-svg (`npx expo install react-native-svg`).
+
+## Adding an icon
+
+1. Add one entry to `ICON_PATHS` in `src/paths.ts`: kebab-case name, one `d`
+   string, everything between 2 and 22 on both axes, strokes only, by
+   the rules in [How an icon looks](#how-an-icon-looks). **Every part starts with an absolute `M`**: the parts are
+   found by splitting on it. Draw it new; don't copy another set's paths.
+2. Add the name to one group in `iconGroups`, where it sits in the list.
+3. `npm run meta`, then look at it solid and duotone, at 20px too. If a part is tinted wrong,
+   put its whole kinds string in `src/kindOverrides.ts`. If a part comes out wrong in solid, give
+   it another job in `src/solid.ts`. Then `npm run meta` again.
+4. Give it a recipe in `src/motions.ts`: what does the thing do when it's used? One idea, small
+   moves (1 to 3 units, 5 to 20 degrees), and a rest at the end of the round. It must end where
+   it began: a full `turn` only for a shape that looks the same after it.
+5. `npm test`: it checks the name, the box, the groups, the overrides, that `meta.generated.ts`
+   is up to date, and that the recipe is its own, moves the icon in every look, stays near its box, never jumps and ends in place.
+6. `npm run build`. The docs show every icon by itself from `iconGroups`.
+
+## Problems
+
+| You see | Why, and what to do |
+| :-- | :-- |
+| Nothing on the phone, and Metro can't find react-native-svg | Install it: `npx expo install react-native-svg` |
+| A black icon on a dark phone screen | React Native has no inherited color. Give it a `text-*` class (with `dark:`) or `color` |
+| `<kb-icon>` is empty | The name is wrong, or the script isn't on the page. `KbachIcons.names` lists the names |
+| `<kb-icon>` ignores `size-5` | Kbach's own CDN script (`@kbach/browser`) isn't on the page, so the class has no CSS |
+| An icon sits a little low next to text in React | It's an inline `<svg>`. Put it in a flex row, or add `inline-block align-middle` |
+| A solid icon is a plain blob, or a part comes out wrong | Its job is wrong: give that part another letter in `SOLID_OVERRIDES` (`solid.ts`), then `npm run meta` |
+| `paths.test.ts` says meta.generated.ts is out of date | Run `npm run meta` |
+| `brands.test.tsx` says brands.generated.ts or BRANDS.md is out of date | Run `npm run brands` (after changing `brandList.ts` or `brandDrawn.ts`, or updating simple-icons or @iconify-json/logos) |
+| A full-color logo shows without its gradient | The same logo is drawn earlier on the page inside something hidden, sharing its ids: give one an `id` |
+| A brand logo vanishes on a dark screen | It's black (X, GitHub, Apple…) in `mono` with a black text color. Give it a light `text-*` with `dark:`; `brand` already draws those in the text's color |
+| `<kb-brand>` is empty | `kb-brands.js` isn't on the page (`kb-icons.js` doesn't have the logos), or the name is wrong: `KbachBrands.names` |
+| An animation doesn't play | Reduced motion is on; or the trigger is `hover`/`group-hover` (never on a phone, and `group-hover` needs an ancestor with the `group` class); or it's `draw`/`fill`/`pop`, which play once: give it a new `key` to play again |
+| `morph` does nothing | Reduced motion is on; or the icon is a new element each time (a changed `key`, or `dark ? <Icon … /> : <Icon … />` in different places): change `name` on the same `<Icon>` |
+| In `auto`, a hole stays behind when its body moves | The recipe moves the body's part but not the one drawn on it: add that part's place to the move |

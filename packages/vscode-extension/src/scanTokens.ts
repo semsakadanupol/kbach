@@ -34,7 +34,7 @@ export function writtenForm(cls: string, match: Pick<TokenMatch, 'prefix'>): str
   return match.prefix && bare.endsWith('!') ? bare.slice(0, -1) : bare;
 }
 
-const SIMPLE_ATTR_RE = /(?:className|kb)=(["'])((?:(?!\1).)*)\1/g;
+const SIMPLE_ATTR_RE = /(?<![\w$-])(?:className|kb)=(["'])((?:(?!\1).)*)\1/g;
 const CALL_RE = /\b(?:clsx|cn|classnames|cx|kb)\(/g;
 const QUOTED_STRING_RE = /(["'])((?:(?!\1).)*)\1/g;
 

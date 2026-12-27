@@ -8,7 +8,7 @@ describe('reset', () => {
   });
 
   it('strips native chrome from buttons and text-like inputs, but not checkbox/radio/select', () => {
-    expect(BASE_RESET).toContain("input:where(:not([type='checkbox']):not([type='radio'])), textarea");
+    expect(BASE_RESET).toContain("input:where(:not([type='checkbox']):not([type='radio']):not([type='range'])), textarea");
     expect(BASE_RESET).toContain('button { appearance: none');
     expect(BASE_RESET).not.toContain("input[type='checkbox'] { appearance: none");
     expect(BASE_RESET).toContain("input[type='checkbox'], input[type='radio'], input[type='range']");

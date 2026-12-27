@@ -198,6 +198,11 @@ fn blend_mode_value(key: &str) -> Option<&'static str> {
     BLEND_MODES.iter().find(|&&m| m == key).copied()
 }
 
+// The easings that go past their end (`ease-out-back` …), which some animations use too.
+pub(super) const IN_BACK: &str = "cubic-bezier(0.36, 0, 0.66, -0.56)";
+pub(super) const OUT_BACK: &str = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+pub(super) const SPRING: &str = "linear(0, 0.117, 0.376, 0.662, 0.903, 1.065, 1.146, 1.162, 1.137, 1.092, 1.046, 1.01, 0.986, 0.975, 0.974, 0.979, 0.986, 0.994, 0.999, 1.003, 1.004, 1.004, 1.003, 1.002, 1)";
+
 /// The named easings, for `ease-*` and `animate-ease-*`. The last three are curves no `cubic-bezier()`
 /// can draw, as points of a `linear()`.
 pub(super) fn ease_value(key: &str) -> Option<&'static str> {
@@ -206,13 +211,13 @@ pub(super) fn ease_value(key: &str) -> Option<&'static str> {
         "in" => "cubic-bezier(0.4, 0, 1, 1)",
         "out" => "cubic-bezier(0, 0, 0.2, 1)",
         "in-out" => "cubic-bezier(0.4, 0, 0.2, 1)",
-        "in-back" => "cubic-bezier(0.36, 0, 0.66, -0.56)",
-        "out-back" => "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "in-back" => IN_BACK,
+        "out-back" => OUT_BACK,
         "in-out-back" => "cubic-bezier(0.68, -0.6, 0.32, 1.6)",
         "in-expo" => "cubic-bezier(0.7, 0, 0.84, 0)",
         "out-expo" => "cubic-bezier(0.16, 1, 0.3, 1)",
         "in-out-expo" => "cubic-bezier(0.87, 0, 0.13, 1)",
-        "spring" => "linear(0, 0.117, 0.376, 0.662, 0.903, 1.065, 1.146, 1.162, 1.137, 1.092, 1.046, 1.01, 0.986, 0.975, 0.974, 0.979, 0.986, 0.994, 0.999, 1.003, 1.004, 1.004, 1.003, 1.002, 1)",
+        "spring" => SPRING,
         "elastic" => "linear(0, 0.228, 0.728, 1.209, 1.468, 1.453, 1.246, 0.989, 0.808, 0.759, 0.828, 0.953, 1.064, 1.117, 1.105, 1.051, 0.989, 0.95, 0.942, 0.962, 0.993, 1.018, 1.029, 1.024, 1.01, 0.996, 0.987, 0.986, 0.992, 0.999, 1.005, 1.007, 1.005, 1.002, 0.999, 0.997, 0.997, 0.998, 1, 1.001, 1)",
         "bounce" => "linear(0, 0.04, 0.16, 0.36, 0.64, 1 36.4%, 0.861, 0.778, 0.75, 0.778, 0.861, 1 72.7%, 0.953, 0.938, 0.953, 1 90.9%, 0.984, 1)",
         _ => return None,

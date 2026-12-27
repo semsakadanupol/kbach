@@ -60,7 +60,8 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   under the lines. In outline and duotone a separate part (a lid, a wheel, the slash of an
   "-off" icon) gets a gap cut around it, then is drawn on top.
 - **One line width, not an option:** `ICON_STROKE`, 1.5 on the 24 grid. An icon of nothing but
-  lines (an arrow, a check, a lens) is `SOLID_STROKE`, 2, in solid. There's no `strokeWidth`
+  lines (an arrow, a check, a lens), or known by the lines across it (`ban`, `film`, `tv`,
+  `clapperboard`), is `SOLID_STROKE`, 2, in solid. There's no `strokeWidth`
   prop or `stroke-width` attribute.
 - **Solid is worked out from the outline, never drawn by hand.** `solidJobs()` (`geometry.ts`,
   run by `npm run meta`) gives each part a job from its shape and what it touches, and `plan.ts`

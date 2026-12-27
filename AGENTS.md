@@ -213,7 +213,7 @@ Tailwind CSS has none of these. All are **web only**.
 | `animate-fade-in-up`, `animate-shake`, `animate-shimmer` … | About 50 ready-made animations: entrances (`-in`), exits (`-out`), attention and loops. Up, down, left and right are the way the element **moves** |
 | `animate-duration-300`, `animate-delay-200`, `animate-ease-spring`, `animate-repeat-3`, `animate-once`, `animate-reverse`, `animate-paused`, `animate-distance-8`, `animate-scale-50` … | Options for the element's animation, in any order and under any variant |
 | `stagger-100`, `stagger-reverse-100` | On the parent: each child's animation starts 100ms after the one before. 12 children, then the rest together |
-| `animate-on-view`, `animate-on-scroll`, `animate-range-entry` | Play the animation by scrolling. Without browser support it plays once, as usual |
+| `animate-on-view`, `animate-on-scroll`, `animate-range-entry` | Play the animation by scrolling; `on-view` is done once the whole element shows, so the last one on a page can't stay half faded. Without browser support it plays once, as usual |
 | `pt-safe`, `bottom-safe-or-4`, `p-safe-offset-2`, `h-screen-safe` | A phone's notch and home bar. The page needs `viewport-fit=cover` in its viewport `<meta>` |
 | `p-fluid-8`, `gap-fluid-4/12`, `text-fluid-4xl` | Grow with the screen, from 320px to 1280px wide. `-fluid-8` starts at half. `-fluid-cq-…` follows the container instead (256px to 768px) |
 | `grid-cols-fit-64`, `grid-cols-fill-64`, `grid-cols-fit-64/4` | As many columns as fit, each at least 64 wide; `/4` is the most |

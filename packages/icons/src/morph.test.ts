@@ -93,3 +93,24 @@ describe('morph', () => {
     expect(m.change(look('moon'))).toBe(false);
   });
 });
+
+describe('a change interrupted part way', () => {
+  it.each(['outline', 'solid', 'duotone'] as const)('goes on from what is drawn, for every icon in %s', (variant) => {
+    const broken: string[] = [];
+    iconNames.forEach((name, i) => {
+      const next = iconNames[(i + 1) % iconNames.length];
+      for (const u of [0.2, 0.45, 0.9]) {
+        try {
+          const morph = new Morph('t', { name, variant });
+          morph.change({ name: next, variant });
+          morph.change({ name, variant }, u); // the pointer left
+          morph.change({ name: next, variant }, u); // and came back
+          for (const at of [0, 0.5]) if (/NaN|undefined|Infinity/.test(JSON.stringify(morph.at(at)))) throw new Error('not a number');
+        } catch (e) {
+          broken.push(`${name} to ${next} at ${u}: ${(e as Error).message}`);
+        }
+      }
+    });
+    expect(broken).toEqual([]);
+  }, 60_000);
+});

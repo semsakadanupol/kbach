@@ -18,6 +18,12 @@ export const SOLID_OVERRIDES: Partial<Record<IconName, string>> = {
   'at-sign': 'LL',
   infinity: 'LL',
   bold: 'LL',
+  // known by the lines across them: filled, they fall into pieces. Small lines (N) keep the
+  // outline's weight, or the gaps between them close up
+  ban: 'LL',
+  tv: 'LLLLL',
+  film: 'LLLNNNNN',
+  clapperboard: 'LLNN',
   // the numbers at the outline's weight: bolder, they blur
   'list-ordered': 'LLLNNN',
   // off is an empty track
@@ -40,7 +46,6 @@ export const SOLID_OVERRIDES: Partial<Record<IconName, string>> = {
   newspaper: 'PF...',
   send: '.D',
   // too many cuts for a small icon
-  film: '...O....',
   hourglass: '.....O',
   coins: '..N',
   tent: '.H',

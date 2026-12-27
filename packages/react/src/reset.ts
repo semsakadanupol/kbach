@@ -21,12 +21,12 @@ const RESET_RULES: ResetRule[] = [
   // Only a literal `<svg>` in source brings this in: an icon component never shows the text "svg".
   // The same goes for every tag here: tags are found by reading the source text.
   { css: 'img, video, svg { display: block; max-width: 100%; }', tags: ['img', 'video', 'svg'] },
-  // `appearance: none` leaves checkbox, radio and select alone: it would hide their check mark and
+  // `appearance: none` leaves checkbox, radio, range and select alone: it would hide their check mark, track and
   // arrow, with nothing in their place. :where() makes the :not() exclusions add no specificity.
   // Without it, the rule outweighs one class, and its `color: inherit` beat a `text-*` color on an
   // input.
   {
-    css: "input:where(:not([type='checkbox']):not([type='radio'])), textarea { appearance: none; -webkit-appearance: none; background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; line-height: inherit; }",
+    css: "input:where(:not([type='checkbox']):not([type='radio']):not([type='range'])), textarea { appearance: none; -webkit-appearance: none; background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; line-height: inherit; }",
     tags: ['input', 'textarea'],
   },
   // Checkbox, radio and range keep their native look; `accent-color` turns it to the text color.

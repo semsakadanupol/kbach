@@ -203,7 +203,7 @@ const SWIRL_FROM = 4;
 /** A shape partly there (`u`, 0 to 1): a line drawn out from the icon's middle, a closed shape at a smaller size. */
 function partly(shape: Shape, u: number, angle: number): Shape {
   const { line } = shape;
-  let points: Point[];
+  let { points, at, corners } = line;
   if (line.closed) {
     const [cx, cy] = middleOf(line.points);
     points = line.points.map(([x, y]) => [cx + (x - cx) * u, cy + (y - cy) * u] as const);
@@ -211,11 +211,16 @@ function partly(shape: Shape, u: number, angle: number): Shape {
     const [p, q] = [along(line, 0), along(line, 1)];
     const outward = Math.hypot(p[0] - 12, p[1] - 12) <= Math.hypot(q[0] - 12, q[1] - 12);
     const [f0, f1] = outward ? [0, u] : [1 - u, 1];
-    points = [along(line, f0), ...line.points.filter((_, k) => line.at[k] > f0 && line.at[k] < f1), along(line, f1)];
+    const kept = (f: number) => f > f0 && f < f1;
+    points = [along(line, f0), ...line.points.filter((_, k) => kept(line.at[k])), along(line, f1)];
+    // where the points are, along the line that's left: a change can go on from it (`along` reads both lists)
+    const share = (f: number) => (f - f0) / (f1 - f0);
+    at = [0, ...line.at.filter(kept).map(share), 1];
+    corners = [0, ...line.corners.filter(kept).map(share), 1];
   }
   // the round end of a line of no length is a dot: thin it away
   const width = shape.width * Math.min(1, u * 4);
-  return { ...shape, width, line: { ...line, points: points.map((p) => turned(p, angle)) } };
+  return { ...shape, width, line: { ...line, points: points.map((p) => turned(p, angle)), at, corners, length: line.length * u } };
 }
 
 /** From one set of shapes to another. */

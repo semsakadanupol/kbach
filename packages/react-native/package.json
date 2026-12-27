@@ -24,7 +24,7 @@
     "url": "git+https://github.com/semsakadanupol/kbach.git",
     "directory": "packages/react-native"
   },
-  "homepage": "https://kbach.vercel.app",
+  "homepage": "https://github.com/semsakadanupol/kbach/tree/main/packages/react-native#readme",
   "bugs": {
     "url": "https://github.com/semsakadanupol/kbach/issues"
   },
@@ -85,13 +85,13 @@
     "react-dom": "^19.2.8",
     "react-native": "^0.87.0",
     "react-test-renderer": "^19.2.8",
-    "tsup": "^8.5.1",
+    "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "react": ">=18.0.0",
-    "react-native": ">=0.70.0"
+    "react-native": ">=0.81.0"
   },
   "peerDependenciesMeta": {
     "react-native": {

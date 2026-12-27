@@ -276,7 +276,8 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 
 `react`, `react-native` and `react-native-svg` are all **optional** peers: the
 HTML script needs none of them, React needs only `react`, and only phone builds
-need react-native-svg (`npx expo install react-native-svg`).
+need react-native-svg (`npx expo install react-native-svg`). `react-native` starts at
+0.81, as in `@kbach/react-native`.
 
 ## Adding an icon
 

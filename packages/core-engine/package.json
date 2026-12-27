@@ -21,7 +21,7 @@
     "url": "git+https://github.com/semsakadanupol/kbach.git",
     "directory": "packages/core-engine"
   },
-  "homepage": "https://kbach.vercel.app",
+  "homepage": "https://github.com/semsakadanupol/kbach/tree/main/packages/core-engine#readme",
   "bugs": {
     "url": "https://github.com/semsakadanupol/kbach/issues"
   },

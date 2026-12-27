@@ -302,6 +302,19 @@ It builds real projects in a temp folder: the CDN script, Vite, Next.js (Turbopa
 and webpack), React Native on both engines, and Expo Web. It needs the network, so
 it isn't part of `npm test`. `--keep` leaves the project for you to look at.
 
+### What security scanners look at
+
+Socket and `npm audit` read what npm serves. Before publishing, `npm audit` at the root
+should find 0.
+
+- **No install scripts, no `eval`, no minified code** in any package, and no runtime
+  dependencies except `@kbach/core-engine` in `@kbach/react`.
+- **A peer dependency's range starts at a version without known holes,** since a scanner
+  judges the oldest one it allows: Vite 6.4.6, 7.3.8 and 8.1.7, PostCSS 8.5.18, React Native
+  0.81. When a hole is found in one, raise it, and the versions on the docs' Installation page.
+- **Some reports are what the package is for:** the CLI starts your package manager and writes files,
+  the plugins read your project, and the web engine fetches its `.wasm`.
+
 ## Engine internals
 
 ```

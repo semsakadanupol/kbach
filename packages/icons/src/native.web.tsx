@@ -7,7 +7,7 @@ export { ICON_PATHS, iconNames, iconGroups } from './paths';
 export { ICON_STROKE, ICON_VARIANTS, SOLID_STROKE } from './plan';
 export { ICON_ANIMATIONS, ICON_TRIGGERS } from './motion';
 export type { IconVariant } from './plan';
-export type { IconAnimation, IconTrigger } from './motion';
+export type { IconAnimation, IconTrigger, MotionOptions } from './motion';
 
 /**
  * One of Kbach's icons on Expo Web: a plain `<svg>` (dom.tsx, as React's), with no

@@ -70,7 +70,8 @@ Then one of two engines makes the style:
 | Expo Web | Rust, as WASM | Everything, as real CSS |
 
 `react-native` is an **optional** peer dependency: your app brings its own. npm
-still refuses a version older than 0.70.
+still refuses a version older than 0.81 (Expo SDK 54), the first with no known security
+holes in it or in what it installs.
 
 ## Variants
 

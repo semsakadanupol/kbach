@@ -14,7 +14,7 @@ export { ICON_PATHS, iconNames, iconGroups } from './paths';
 export { ICON_STROKE, ICON_VARIANTS, SOLID_STROKE } from './plan';
 export { ICON_ANIMATIONS, ICON_TRIGGERS } from './motion';
 export type { IconVariant } from './plan';
-export type { IconAnimation, IconTrigger } from './motion';
+export type { IconAnimation, IconTrigger, MotionOptions } from './motion';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path as ComponentType<Record<string, unknown>>);
 const AnimatedG = Animated.createAnimatedComponent(G as ComponentType<Record<string, unknown>>);

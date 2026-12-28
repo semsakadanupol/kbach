@@ -6,8 +6,9 @@ import { ICON_PATHS } from '../src/paths.ts';
 import { KIND_OVERRIDES } from '../src/kindOverrides.ts';
 import { iconMeta } from '../src/geometry.ts';
 import { SOLID_OVERRIDES } from '../src/solid.ts';
+import { SOLID_PATHS } from '../src/solidPaths.ts';
 
-const meta = iconMeta(ICON_PATHS, KIND_OVERRIDES, SOLID_OVERRIDES);
+const meta = iconMeta(ICON_PATHS, KIND_OVERRIDES, SOLID_OVERRIDES, SOLID_PATHS);
 const key = (name: string) => (/^[a-z]+$/.test(name) ? name : `'${name}'`);
 const kinds = Object.entries(meta).map(([name, m]) => `  ${key(name)}: '${m.kinds}',`).join('\n');
 const jobs = Object.entries(meta).map(([name, m]) => `  ${key(name)}: '${m.jobs}${m.through.map((t, i) => t && `|${i}${t}`).join('')}',`).join('\n');

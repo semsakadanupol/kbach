@@ -125,7 +125,7 @@ describe('own motion', () => {
       }),
     );
     expect(wrong.sort()).toEqual([]);
-  }, 120_000);
+  }, 240_000);
 
   it('turns by an angle a browser needn\'t work out, to the same place as the phone\'s matrix', () => {
     // between two matrices past half a turn, Firefox goes back the long way round

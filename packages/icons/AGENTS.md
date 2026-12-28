@@ -1,6 +1,6 @@
 # `@kbach/icons`: reference for contributors and AI assistants
 
-Kbach's icon set: more than 320 icons drawn for a 24 × 24 box with a 1.5px round stroke, in
+Kbach's icon set: more than 550 icons drawn for a 24 × 24 box with a 1.5px round stroke, in
 twelve groups, plus 350 brand logos ([Brand logos](#brand-logos)). One list of paths, in three
 looks, with thirteen animations, drawn three ways:
 
@@ -60,30 +60,53 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   under the lines. In outline and duotone a separate part (a lid, a wheel, the slash of an
   "-off" icon) gets a gap cut around it, then is drawn on top.
 - **One line width, not an option:** `ICON_STROKE`, 1.5 on the 24 grid. An icon of nothing but
-  lines (an arrow, a check, a lens), or known by the lines across it (`ban`, `film`, `tv`,
-  `clapperboard`), is `SOLID_STROKE`, 2, in solid. There's no `strokeWidth`
+  lines (an arrow, a check, a lens), or known by the lines inside it (`ban`, `globe`, `gem`), is
+  `SOLID_STROKE`, 2.25, in solid. There's no `strokeWidth`
   prop or `stroke-width` attribute.
-- **Solid is worked out from the outline, never drawn by hand.** `solidJobs()` (`geometry.ts`,
+- **Solid is worked out from the outline; single parts may be drawn again.** `solidJobs()` (`geometry.ts`,
   run by `npm run meta`) gives each part a job from its shape and what it touches, and `plan.ts`
   draws the jobs with one mask:
 
   | Job | For | In solid |
   | :-- | :-- | :-- |
   | `F` fill | a body | filled to the outline's outer edge |
-  | `D` divider | a line whose ends reach the edge or another line (a card's stripe, a globe's equator) | a gap run right through the edge |
+  | `D` divider | a line whose ends reach the edge or another line (a card's stripe, a parcel's tape) | a gap run right through the edge |
   | `N` note | a line or dot with a free end (a check, a clock's hands) | cut out, the edge kept |
   | `H` hole | a small closed shape, a doorway | cut out whole |
   | `E` ring | a big closed shape (a lens) | its line cut out, its middle filled |
   | `W` window | a page, a car's glass | left clear, its line drawn |
   | `P`, `S` | a piece or a slash on top | drawn, with a gap around it |
-  | `L` line | anything beside the body | as in the outline |
+  | `L` line | anything beside the body | a line of `SOLID_LINE`, 2 |
   | `O` | a detail too many | left out |
 
 - **Solid's rules, measured from professional sets.** Don't undo them one icon at a time:
   - Its silhouette is the outline's.
+  - It is not the outline with its colors swapped. A line inside the outline earns a gap where it
+    names the thing or parts two pieces (a siren's lamp from its base, a trash can from its lid);
+    a line that only shows what passes in front (a planet's ring) is left out.
+  - A middle that looks back keeps its center (`E`): an eye's pupil, a gear's hub, a flower's heart.
+    A plain hole (`H`) is for what is open: a map pin, a tag.
+  - Where two filled parts meet, the join shows as a gap: `P` for the part in front, or a part
+    drawn again further off. Not where the gap would leave crumbs (a turtle's legs, a bug's head).
   - Every gap is as wide as the line it stands for (`SOLID_GAP`, 1.5).
   - A divider never leaves a thin rim at the edge.
-  - A line beside a fill keeps the outline's weight: bolder, it competes with the fill.
+  - Nothing is thinner than 2 units. A 1.5 line beside a fill looks left over from the outline.
+  - Every closed shape is filled: an icon half in outline looks unfinished. The exception is a
+    shape its inner lines would cut into slices (a globe, a ball, a gem, a map): that icon is a
+    bold outline, all `L`, with a middle that is a thing of its own filled (a wheel's hub, the
+    knob of `toggle-off`, which also tells it from `toggle-on`). Devices stay filled, as a family.
+  - Where a gap runs straight out through an edge its mouth is rounded (`mouths()` in `plan.ts`;
+    `through` has an absolute `L` there, a relative `l` where it leaves slantwise).
+  - A dot cut out is `SOLID_DOT`, bigger than it is drawn, or it closes up at 16px.
+- **Where filling the outline can't look right, draw the part again** in `SOLID_PATHS`
+  (`solidPaths.ts`): a page's fold with a gap beside it, a bus's windscreen, a truck's cab. Each
+  part keeps its place and its meaning, so `animate="auto"` moves it as before, and the icon
+  keeps its box. Leave 1.5 between two fills (their paths 3 apart: a fill reaches 0.75 past its
+  path). It ships, so only parts that need it go there.
+- **A body that would be a flat blob gets one small cut** in `SOLID_DETAILS` (`solidPaths.ts`): a
+  heart's shine, a moon's craters, a shirt's pocket. It names the part it lies on and moves with
+  it. One idea an icon, on the left where it is a shine, inside the edge. Basic shapes (a circle,
+  play, stop), people and icons that already have a cut get none. The outline and duotone don't show it.
 - **What geometry can't know is a hint** in `SOLID_OVERRIDES` (`solid.ts`), one letter a part,
   `.` for the automatic job: which part is in front, a door from a flap, a page from a lens.
   A hint that changes nothing fails the tests, and `solid.test.ts` draws every icon in both looks
@@ -219,7 +242,9 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `src/paths.ts` | The set: `ICON_PATHS`, name → one `d` string, and `iconGroups`. **The only place an icon is drawn** |
 | `src/solid.ts` | `SOLID_OVERRIDES`: the hints for solid, where geometry can't tell a part's job. Only `npm run meta` and the tests read it |
 | `src/kindOverrides.ts` | The kinds `classify()` gets wrong, one string per icon. Build and test only |
+| `src/solidPaths.ts` | `SOLID_PATHS`: the parts drawn another way in solid. `SOLID_DETAILS`: the small cut in a plain body. Ships |
 | `src/geometry.ts` | Parses, samples and measures paths; `classify()` guesses each part's kind and `solidJobs()` its job. Only `parsePath` and `sample` ship (morph.ts, own.ts) |
+| `scripts/htmlData.mjs`, `scripts/html-data.mjs` | The last step of a build: `dist/html-data.json`, what an HTML editor suggests for `<kb-icon>` and `<kb-brand>` (VS Code's custom data). The VS Code extension and the docs' playground take it from there. A new attribute on an element must be added there: `src/htmlData.test.ts` compares them |
 | `scripts/meta.mts` | `npm run meta`: writes `src/meta.generated.ts` from the three above |
 | `src/meta.generated.ts` | `ICON_KINDS`, `ICON_SOLID` (each part's job in solid) and `ICON_LENGTHS`. Generated: don't edit it |
 | `src/plan.ts` | `iconPlan()`: the nodes for one icon in one look, plus the sparkle stars; `waterPlan()`: two looks with water between them |
@@ -305,7 +330,7 @@ need react-native-svg (`npx expo install react-native-svg`). `react-native` star
 | `<kb-icon>` is empty | The name is wrong, or the script isn't on the page. `KbachIcons.names` lists the names |
 | `<kb-icon>` ignores `size-5` | Kbach's own CDN script (`@kbach/browser`) isn't on the page, so the class has no CSS |
 | An icon sits a little low next to text in React | It's an inline `<svg>`. Put it in a flex row, or add `inline-block align-middle` |
-| A solid icon is a plain blob, or a part comes out wrong | Its job is wrong: give that part another letter in `SOLID_OVERRIDES` (`solid.ts`), then `npm run meta` |
+| A solid icon is a plain blob, or a part comes out wrong | Its job is wrong: give that part another letter in `SOLID_OVERRIDES` (`solid.ts`), or draw it again in `SOLID_PATHS` (`solidPaths.ts`), then `npm run meta`. A right but flat one wants a line in `SOLID_DETAILS` |
 | `paths.test.ts` says meta.generated.ts is out of date | Run `npm run meta` |
 | `brands.test.tsx` says brands.generated.ts or BRANDS.md is out of date | Run `npm run brands` (after changing `brandList.ts` or `brandDrawn.ts`, or updating simple-icons or @iconify-json/logos) |
 | A full-color logo shows without its gradient | The same logo is drawn earlier on the page inside something hidden, sharing its ids: give one an `id` |

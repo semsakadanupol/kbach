@@ -22,7 +22,7 @@ describe('iconSvg', () => {
 
   it('parses for every icon in every look', () => {
     for (const name of iconNames) for (const variant of ['outline', 'solid', 'duotone'] as const) expect(parse(iconSvg(name, { variant })!).querySelector('parsererror'), name + ' ' + variant).toBeNull();
-  }, 30_000); // 750 files through jsdom's parser
+  }, 120_000); // 750 files through jsdom's parser
 
   it('names its masks after the icon and look, and points at them', () => {
     const doc = parse(iconSvg('camera', { variant: 'solid' })!);

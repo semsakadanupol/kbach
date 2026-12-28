@@ -1,6 +1,6 @@
 # @kbach/icons
 
-Kbach's icon set: more than 320 icons with one look, drawn for a 24 × 24 box with a round
+Kbach's icon set: more than 550 icons with one look, drawn for a 24 × 24 box with a round
 1.5px stroke. Each comes in three looks (outline, solid, duotone) and can draw itself, pop,
 sparkle, spin and more. The same names and props work in React, React Native (Expo) and
 plain HTML, and you size and color them with classes, like text. Plus 350 brand logos
@@ -45,6 +45,14 @@ Expo Web draws a plain `<svg>` and doesn't need react-native-svg.
 
 <kb-icon name="home" class="size-5 text-ink"></kb-icon>
 <kb-icon name="bell" variant="duotone" animate="wiggle" trigger="hover"></kb-icon>
+```
+
+The **Kbach IntelliSense** extension for VS Code suggests the names, looks and animations
+inside the quotes. Without it, if you installed the package, add this to
+`.vscode/settings.json`:
+
+```json
+{ "html.customData": ["./node_modules/@kbach/icons/dist/html-data.json"] }
 ```
 
 ## Looks and animations

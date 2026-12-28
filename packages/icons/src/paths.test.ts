@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { ICON_PATHS, type IconName, iconNames, iconGroups, ICON_KINDS } from './index';
 import { ICON_LENGTHS, ICON_SOLID } from './meta.generated';
-import { classify, iconMeta, parsePath, solidJobs, splitPath, subpathLength } from './geometry';
+import { SOLID_DETAILS, SOLID_PATHS } from './solidPaths';
+import { classify, iconMeta, parsePath, sample, solidJobs, splitPath, subpathLength } from './geometry';
 import { SOLID_OVERRIDES } from './solid';
 import { KIND_OVERRIDES } from './kindOverrides';
 
@@ -10,8 +11,8 @@ const endPoints = (d: string) =>
   parsePath(d).flatMap((sub) => [sub.start, ...sub.segments.map((s) => s.to)]);
 
 describe('the icon set', () => {
-  it('has more than 320 names in kebab case, each with a path', () => {
-    expect(iconNames.length).toBeGreaterThanOrEqual(320);
+  it('has more than 550 names in kebab case, each with a path', () => {
+    expect(iconNames.length).toBeGreaterThanOrEqual(550);
     for (const name of iconNames) {
       expect(name).toMatch(/^[a-z]+(-[a-z]+)*$/);
       expect(ICON_PATHS[name]).toMatch(/^M[\d\s.,MLHVCSQTAZlhvcsqtaz-]+$/);
@@ -47,12 +48,14 @@ describe('solidJobs', () => {
   const jobs = (d: string, override?: string) => solidJobs(d, classify(d), override);
 
   it('tells a divider from a detail by its ends', () => {
-    expect(jobs(box + 'M4 10h16')).toEqual({ jobs: 'FD', through: ['', 'M4 10l-1.3 0M20 10l1.3 0'] });
+    expect(jobs(box + 'M4 10h16')).toEqual({ jobs: 'FD', through: ['', 'M4 10L2.7 10M20 10L21.3 10'] });
     expect(jobs(box + 'M8 10h8')).toEqual({ jobs: 'FN', through: ['', ''] });
     // one free end: a detail
     expect(jobs(box + 'M4 10h8').jobs).toBe('FN');
+    // slantwise through the edge: a plain run (l), its mouth can't be rounded
+    expect(jobs(box + 'M4 8L20 16').through[1]).toMatch(/^M4 8l.*M20 16l/);
     // a line that ends on another divider runs through only at the edge
-    expect(jobs(box + 'M4 10h16M12 10v10')).toEqual({ jobs: 'FDD', through: ['', 'M4 10l-1.3 0M20 10l1.3 0', 'M12 20l0 1.3'] });
+    expect(jobs(box + 'M4 10h16M12 10v10')).toEqual({ jobs: 'FDD', through: ['', 'M4 10L2.7 10M20 10L21.3 10', 'M12 20L12 21.3'] });
   });
 
   it('makes a small closed shape a hole and a big one a ring', () => {
@@ -72,19 +75,50 @@ describe('solidJobs', () => {
     expect(jobs(box + 'M4 10h16', '.N').jobs).toBe('FN');
   });
 
+  it('draws parts again only for icons that exist, in places they have', () => {
+    for (const [name, drawn] of Object.entries(SOLID_PATHS)) {
+      expect(iconNames, name).toContain(name);
+      const parts = splitPath(ICON_PATHS[name as IconName]);
+      for (const [i, d] of Object.entries(drawn)) {
+        expect(parts[Number(i)], `${name} ${i}`).toBeDefined();
+        expect(d, `${name} ${i} is the outline's`).not.toBe(parts[Number(i)]);
+      }
+    }
+  });
+
+  it('gives a detail only to a part that solid fills, as open lines and dots inside it', () => {
+    for (const [name, [part, d]] of Object.entries(SOLID_DETAILS)) {
+      expect(iconNames, name).toContain(name);
+      expect(ICON_SOLID[name as IconName][part], name).toMatch(/[FP]/);
+      expect(d, name).toMatch(/^M/);
+      expect(d, name).not.toMatch(/z/i);
+      const body = parsePath(SOLID_PATHS[name as IconName]?.[part] ?? splitPath(ICON_PATHS[name as IconName])[part])[0];
+      const xs = sample(body).map((p) => p[0]);
+      const ys = sample(body).map((p) => p[1]);
+      for (const [x, y] of parsePath(d).flatMap((sub) => sample(sub))) {
+        // an edge of 1.5 is left all round, so the cut never opens the silhouette
+        expect(x, name).toBeGreaterThan(Math.min(...xs) + 1.5);
+        expect(x, name).toBeLessThan(Math.max(...xs) - 1.5);
+        expect(y, name).toBeGreaterThan(Math.min(...ys) + 1.5);
+        expect(y, name).toBeLessThan(Math.max(...ys) - 1.5);
+      }
+    }
+  });
+
   it('has hints only where they change something, for icons that exist', () => {
     for (const [name, hint] of Object.entries(SOLID_OVERRIDES)) {
       expect(iconNames, name).toContain(name);
       const d = ICON_PATHS[name as IconName];
       const kinds = KIND_OVERRIDES[name as IconName] ?? classify(d);
-      expect(solidJobs(d, kinds, hint).jobs, name + "'s hint is what it would be anyway").not.toBe(solidJobs(d, kinds).jobs);
+      const drawn = SOLID_PATHS[name as IconName];
+      expect(solidJobs(d, kinds, hint, drawn).jobs, name + "'s hint is what it would be anyway").not.toBe(solidJobs(d, kinds, undefined, drawn).jobs);
     }
   });
 });
 
 describe('meta.generated.ts', () => {
   it('is what `npm run meta` makes of paths.ts now (run it after changing an icon)', () => {
-    const meta = iconMeta(ICON_PATHS, KIND_OVERRIDES, SOLID_OVERRIDES);
+    const meta = iconMeta(ICON_PATHS, KIND_OVERRIDES, SOLID_OVERRIDES, SOLID_PATHS);
     for (const name of iconNames) {
       expect(ICON_KINDS[name], name).toBe(meta[name].kinds);
       expect(ICON_LENGTHS[name], name).toEqual(meta[name].lengths);

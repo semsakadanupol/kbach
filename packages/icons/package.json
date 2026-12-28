@@ -154,7 +154,7 @@
   "scripts": {
     "meta": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/meta.mts",
     "brands": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/brands.mts",
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup && node scripts/html-data.mjs",
     "test": "vitest run",
     "lint": "tsc --noEmit"
   },

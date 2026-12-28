@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { iconNames } from './index';
 import { ICON_KINDS, ICON_SOLID } from './meta.generated';
+import { SOLID_PATHS } from './solidPaths';
 import { iconSvg } from './svg';
 
 // Solid is the outline, filled: the same shape in the same place. Both are drawn, everything the
@@ -71,9 +72,11 @@ describe('solid', () => {
     await Promise.all(
       iconNames.map(async (name) => {
         const [outline, solid] = await Promise.all([ink(name, 'outline'), ink(name, 'solid')]);
-        // solid's lines reach a quarter unit further than the outline's
+        // solid's lines reach a little further than the outline's
         const [a, b] = [box(outline), box(solid)];
         if (a.some((v, i) => Math.abs(v - b[i]) > 0.65)) wrong.push(`${name}: box ${a} is ${b}`);
+        // a part drawn again for solid has its own shape, in the same box
+        if (name in SOLID_PATHS) return;
         // what the outline draws is there in solid, or beside it where solid cuts it out
         // (half a square unit is where two cuts cross; a hole takes its line with it)
         const lost = missing(outline, near(solid, 1.4));
@@ -91,9 +94,23 @@ describe('solid', () => {
   }, 60_000);
 });
 
+describe('joins', () => {
+  it('stay visible in solid: a gap where two parts of the outline meet', async () => {
+    // a point in the middle of each gap
+    const joins = [
+      ['siren', 12, 15], ['stamp', 12, 11.5], ['toilet', 7.25, 10], ['sneaker', 8, 15.25], ['mushroom', 12, 15.5], ['trash', 7, 8.25], ['rice-bowl', 12, 10.5],
+      ['temple', 12, 15.25], ['cash-register', 12, 14.5], ['chair', 12, 11], ['pawn', 12, 9.75], ['pawn', 12, 15.75], ['rocket', 6.4, 16],
+    ] as const;
+    for (const [name, x, y] of joins) {
+      const drawn = await ink(name, 'solid');
+      expect(drawn[Math.round(y * UNIT) * SIZE + Math.round(x * UNIT)], name).toBe(0);
+    }
+  });
+});
+
 describe('doors', () => {
   it('stand open at the bottom in every look', async () => {
-    for (const name of ['home', 'store', 'building'] as const) {
+    for (const name of ['home', 'store', 'building', 'hospital', 'school', 'castle'] as const) {
       for (const variant of ['outline', 'solid', 'duotone'] as const) {
         const { data, info } = await sharp(Buffer.from(iconSvg(name, { variant, size: 240, color: '#000' })!)).ensureAlpha().extractChannel(3).raw().toBuffer({ resolveWithObject: true });
         // the middle of the doorway, down to the bottom of the picture

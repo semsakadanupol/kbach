@@ -189,7 +189,7 @@ export const isClosed = (sub: Subpath) => {
  * What each subpath is, for the solid and duotone looks, one letter each:
  *
  *   b  a body: a closed shape inside no other. Solid fills it; duotone tints it
- *   h  a hole: a closed shape inside a body (a gear's middle, a target's rings). Solid cuts it out
+ *   h  a hole: a closed shape inside a body (a gear's middle, a target's rings)
  *   c  a cut: a line inside a body (a check in a circle, the hands of a clock). Solid cuts it out
  *   l  a line: anything else (an arrow's shaft, a bell's clapper). Drawn as it is
  *
@@ -233,7 +233,7 @@ export function classify(d: string): string {
  *   D  divider: a line that splits a body. A gap, run right through the edge it reaches
  *   N  note: a line or dot with room around it (a check, a clock's hands). Cut out, the edge kept,
  *      but where one end reaches it (a beetle's back): open there
- *   H  hole: a small closed shape, cut out whole, its line too (a gear's middle)
+ *   H  hole: a small closed shape, cut out whole, its line too (a map pin's)
  *   E  ring: a big closed shape. Its line is cut out and its middle stays filled (a lens)
  *   W  window: its inside is left clear and its line drawn (a page, a car's glass)
  *   O  left out
@@ -258,13 +258,21 @@ const nearest = (p: Point, poly: Point[]) => {
   return best;
 };
 
+/** Whether `way` leaves `p` at about a right angle to the edge there, with the edge going on both ways far enough to round a corner on it. */
+const square = (p: Point, way: Point, poly: Point[]) => {
+  const length = Math.hypot(way[0], way[1]) || 1;
+  const [ux, uy] = [way[0] / length, way[1] / length];
+  return nearest(p, poly) < 0.3 && [-1.6, 1.6].every((s) => nearest([p[0] - uy * s, p[1] + ux * s], poly) < 0.35);
+};
+
 /**
  * What `npm run meta` writes for solid: each part's job, and `through`, short lines that carry the
  * cuts on through the edges they reach, each with its part ('' for none), so a cut that moves takes
  * its ends along.
  */
-export function solidJobs(d: string, kinds: string, override?: string): { jobs: string; through: string[] } {
-  const subs = parsePath(d);
+export function solidJobs(d: string, kinds: string, override?: string, drawn: Readonly<Record<number, string>> = {}): { jobs: string; through: string[] } {
+  // (a part drawn again for solid may hold more shapes: its first one stands for it)
+  const subs = splitPath(d).map((p, i) => parsePath(drawn[i] ?? p)[0]);
   const polys = subs.map((s) => sample(s, 48, 16));
   const across = (poly: Point[]) => Math.min(...[0, 1].map((k) => Math.max(...poly.map((p) => p[k])) - Math.min(...poly.map((p) => p[k]))));
   const bodies = [...kinds].map((k, i) => ((override && override[i] !== '.' ? override[i] : { b: 'F', p: 'P' }[k] ?? '').match(/[FP]/) ? i : -1)).filter((i) => i >= 0);
@@ -300,7 +308,10 @@ export function solidJobs(d: string, kinds: string, override?: string): { jobs: 
       const poly = k ? polys[i] : [...polys[i]].reverse();
       const from = [...poly].reverse().find((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.15) ?? poly[0];
       const length = Math.hypot(p[0] - from[0], p[1] - from[1]) || 1;
-      through[i] += `M${n(p[0])} ${n(p[1])}l${n(((p[0] - from[0]) / length) * RUN)} ${n(((p[1] - from[1]) / length) * RUN)}`;
+      const way: Point = [((p[0] - from[0]) / length) * RUN, ((p[1] - from[1]) / length) * RUN];
+      // straight through the edge, the gap's mouth can be rounded (an absolute L says so); slantwise it can't
+      const straight = bodies.some((j) => j !== i && square(p, way, polys[j]));
+      through[i] += straight ? `M${n(p[0])} ${n(p[1])}L${n(p[0] + way[0])} ${n(p[1] + way[1])}` : `M${n(p[0])} ${n(p[1])}l${n(way[0])} ${n(way[1])}`;
     });
   });
   return { jobs, through };
@@ -317,7 +328,7 @@ export const partLength = (part: string): number => Math.ceil(parsePath(part).re
  * the override) and each part's length, rounded up with room to spare so a dash covers it.
  * paths.test.ts compares it with meta.generated.ts.
  */
-export function iconMeta(paths: Record<string, string>, overrides: Record<string, string | undefined>, solids: Record<string, string | undefined> = {}) {
+export function iconMeta(paths: Record<string, string>, overrides: Record<string, string | undefined>, solids: Record<string, string | undefined> = {}, drawn: Record<string, Readonly<Record<number, string>> | undefined> = {}) {
   const out: Record<string, { kinds: string; lengths: number[]; jobs: string; through: string[] }> = {};
   for (const [name, d] of Object.entries(paths)) {
     const parts = splitPath(d).length;
@@ -332,7 +343,7 @@ export function iconMeta(paths: Record<string, string>, overrides: Record<string
     const kinds = override ?? classify(d);
     out[name] = {
       kinds,
-      ...solidJobs(d, kinds, solid),
+      ...solidJobs(d, kinds, solid, drawn[name]),
       lengths: splitPath(d).map(partLength),
     };
   }

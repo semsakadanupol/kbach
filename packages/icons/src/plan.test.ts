@@ -3,6 +3,7 @@ import { ICON_STROKE, iconPlan, iconParts, SOLID_STROKE, SPARKLES, type IconNode
 import { ANIMATION_DEFAULTS, ICON_ANIMATIONS, ICON_MOTION_CSS, motionVars, roleAttrs } from './motion';
 import { ICON_SOLID } from './meta.generated';
 import { ICON_PATHS } from './paths';
+import { SOLID_DETAILS } from './solidPaths';
 
 const flat = (nodes: IconNode[]): IconNode[] => nodes.flatMap((n) => [n, ...flat(n.children ?? [])]);
 const plan = (name: string, o: Partial<Parameters<typeof iconPlan>[1]> = {}) => iconPlan(name, { id: 't', ...o })!;
@@ -36,16 +37,38 @@ describe('iconPlan', () => {
     expect(jobs).toBe('FD');
     expect(through[0]).toBe('1'); // the flap's
     expect(through.match(/M/g)).toHaveLength(2);
-    expect(mask('mail')).toContain(through.slice(1));
+    expect(mask('mail')).toEqual(expect.arrayContaining(through.slice(1).split(/(?=M)/)));
+    // straight through (a card's stripe), the gap's mouth is rounded: a filled shape, no line
+    const [, stripe] = ICON_SOLID['credit-card'].split('|');
+    expect(stripe).toMatch(/^1M[\d.]+ [\d.]+L/);
+    expect(mask('credit-card').filter((d) => /Q.*z$/.test(String(d)))).toHaveLength(2);
     expect(ICON_SOLID['check-circle']).toBe('FN');
   });
 
   it('cuts every line and gap in a fill as wide as the outline draws it', () => {
-    for (const name of ['credit-card', 'globe', 'camera', 'clock']) {
+    for (const name of ['credit-card', 'package', 'camera', 'clock']) {
       const cuts = flat(plan(name, { variant: 'solid', explicitStroke: true })).filter((n) => n.attrs.stroke === '#000' && !/h\.01$/.test(String(n.attrs.d)));
       expect(cuts.length, name).toBeGreaterThan(0);
       expect(new Set(cuts.map((n) => n.attrs['stroke-width'])), name).toEqual(new Set([ICON_STROKE]));
     }
+  });
+
+  it('draws a part its own way in solid only', () => {
+    const has = (variant: 'outline' | 'solid' | 'duotone') => flat(plan('file', { variant })).some((n) => String(n.attrs.d).includes(iconParts('file')![1].d));
+    expect([has('outline'), has('solid'), has('duotone')]).toEqual([true, false, true]);
+  });
+
+  it('cuts a detail out of a plain body in solid only, and moves it with that body', () => {
+    const [part, d] = SOLID_DETAILS.cherry!;
+    const cuts = (o: Parameters<typeof plan>[1]) => flat(plan('cherry', o)).filter((n) => n.attrs.d === d);
+    expect(cuts({ variant: 'solid' })).toMatchObject([{ role: 'cut', index: part, attrs: { stroke: '#000', fill: 'none' } }]);
+    expect(cuts({ variant: 'solid', effect: 'auto' })).toMatchObject([{ index: part }]);
+    expect([...cuts({}), ...cuts({ variant: 'duotone' })]).toEqual([]);
+    // an icon with nothing else to cut gets its mask for it, and the fill wears it
+    const [mask, body] = plan('heart', { variant: 'solid' });
+    expect([mask.tag, body.attrs.mask]).toEqual(['mask', 'url(#ts)']);
+    // a dot is cut bigger than a line
+    expect(flat(plan('moon', { variant: 'solid' })).filter((n) => n.role === 'cut').map((n) => n.attrs['stroke-width'])).toEqual([2.1, 2.1]);
   });
 
   it('leaves a window clear and draws its line: a page in a printer', () => {
@@ -55,8 +78,10 @@ describe('iconPlan', () => {
     expect(nodes.find((n) => n.attrs.d === page && n.role !== 'cut')!.role).toBe('stroke');
   });
 
-  it("keeps the outline's weight for lines beside a fill, and is bolder only for an icon of lines", () => {
-    expect(flat(plan('bell', { variant: 'solid' })).some((n) => n.attrs['stroke-width'])).toBe(false);
+  it('draws a line beside a fill bolder than the outline, and an icon of nothing but lines bolder still', () => {
+    const beside = flat(plan('bell', { variant: 'solid' })).filter((n) => n.attrs['stroke-width']);
+    expect(beside.map((n) => n.attrs['stroke-width'])).toEqual([2]);
+    expect(SOLID_STROKE).toBeGreaterThan(2);
     for (const name of ['arrow-left', 'search', 'list']) {
       const solid = plan(name, { variant: 'solid' });
       expect(solid, name).toMatchObject([{ tag: 'g', attrs: { 'stroke-width': SOLID_STROKE } }]);
@@ -70,7 +95,7 @@ describe('iconPlan', () => {
       const nodes = plan('bell-off', { variant });
       const slash = iconParts('bell-off')!.find((p) => p.kind === 's')!.d;
       const gap = flat(flat(nodes).filter((n) => n.tag === 'mask')).find((n) => n.attrs.d === slash)!;
-      expect(gap.attrs, variant).toMatchObject({ stroke: '#000', 'stroke-width': variant === 'solid' ? ICON_STROKE * 3 : ICON_STROKE * 2.25 });
+      expect(gap.attrs, variant).toMatchObject({ stroke: '#000', 'stroke-width': variant === 'solid' ? 5 : ICON_STROKE * 2.25 });
       expect(flat(nodes).at(-1), variant).toMatchObject({ attrs: { d: slash }, role: 'stroke' });
     }
   });

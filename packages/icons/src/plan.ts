@@ -1,14 +1,19 @@
 import { ICON_PATHS } from './paths';
 import { ICON_KINDS, ICON_SOLID } from './meta.generated';
+import { SOLID_DETAILS, SOLID_PATHS } from './solidPaths';
 
 /** The set's one line width, on the 24 grid. Not an option: every icon is drawn for it. */
 export const ICON_STROKE = 1.5;
-/** An icon of nothing but lines (an arrow, a check) in solid: a little bolder, to stand beside the filled ones. Lines beside a fill keep ICON_STROKE. */
-export const SOLID_STROKE = 2;
+/** An icon of nothing but lines (an arrow, a check) in solid: bolder, to stand beside the filled ones. */
+export const SOLID_STROKE = 2.25;
+/** A line beside a fill in solid (a handle, a stem): thinner than this it looks left over from the outline. */
+const SOLID_LINE = 2;
+/** How far the mouth of a gap is rounded, where it runs straight out through an edge. */
+const SOLID_ROUND = 0.7;
 /** Every gap in solid: a divider, a detail, the space around a piece on top. As wide as the line it stands for. */
 const SOLID_GAP = 1.5;
 /** A dot cut out of a fill: larger than drawn, or it closes up at small sizes. */
-const SOLID_DOT = 1.9;
+const SOLID_DOT = 2.1;
 
 /** The three looks: lines (the drawing as it is), solid (filled, details cut out), duotone (lines over a tint). */
 export const ICON_VARIANTS = ['outline', 'solid', 'duotone'] as const;
@@ -97,6 +102,27 @@ function solidParts(name: string): { jobs: string; through: Record<number, strin
   return { jobs, through };
 }
 
+/** A gap's run through an edge, from `through`: its mouth rounded where it leaves straight (written with an L), or a plain line. */
+function mouths(through: string): { d: string; filled: boolean }[] {
+  return through.split(/(?=M)/).map((d) => {
+    const m = /^M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)$/.exec(d);
+    if (!m) return { d, filled: false };
+    const [x, y, tx, ty] = m.slice(1).map(Number);
+    const length = Math.hypot(tx - x, ty - y);
+    const [ux, uy] = [(tx - x) / length, (ty - y) / length];
+    const half = SOLID_GAP / 2;
+    const edge = ICON_STROKE / 2;
+    // `a` along the way out, `b` across it
+    const at = (a: number, b: number) => `${r2(x + ux * a - uy * b)} ${r2(y + uy * a + ux * b)}`;
+    const side = (s: number) => [at(edge - SOLID_ROUND, s * half), at(edge, s * half), at(edge, s * (half + SOLID_ROUND)), at(edge + 1, s * (half + SOLID_ROUND))];
+    const [p, q] = [side(1), side(-1)];
+    return { d: `M${at(-0.2, half)}L${p[0]}Q${p[1]} ${p[2]}L${p[3]}L${q[3]}L${q[2]}Q${q[1]} ${q[0]}L${at(-0.2, -half)}z`, filled: true };
+  });
+}
+
+/** A line of no length, for a dot. */
+const isDot = (d: string) => /h\.01$/.test(d);
+
 /** Whether solid fills something. An icon of nothing but lines (an arrow) is only bolder there. */
 export const hasFill = (name: string) => /[FP]/.test(solidParts(name).jobs);
 
@@ -151,6 +177,8 @@ export function iconPlan(name: string, o: PlanOptions): IconNode[] | undefined {
   const nodes: IconNode[] = [];
   if (variant === 'solid') {
     const { jobs, through } = solidParts(name);
+    const drawnFor = (SOLID_PATHS as Record<string, Readonly<Record<number, string>> | undefined>)[name];
+    if (drawnFor) parts.forEach((p, i) => (p.d = drawnFor[i] ?? p.d));
     if (!/[FP]/.test(jobs)) {
       // nothing to fill: the outline, bolder. A small line (N) keeps its weight, a slash its gap
       const width = { 'stroke-width': SOLID_STROKE };
@@ -170,21 +198,32 @@ export function iconPlan(name: string, o: PlanOptions): IconNode[] | undefined {
       const shown: IconNode[] = [];
       const ends: IconNode[] = [];
       const gap = ICON_STROKE + 2 * SOLID_GAP;
+      const bold = SOLID_LINE - ICON_STROKE;
       parts.forEach((p, i) => {
         const job = jobs[i];
         if (job === 'F' || job === 'P') shown.push({ tag: 'path', attrs: { d: p.d, fill: 'currentColor' }, role: 'fill', index: i });
-        else if (job === 'L' || job === 'S' || job === 'W') shown.push(stroke(p, i));
+        else if (job === 'L' || job === 'S' || job === 'W') {
+          const line = stroke(p, i);
+          shown.push({ ...line, attrs: { ...line.attrs, 'stroke-width': SOLID_LINE } });
+        }
         // a body drawn over a page covers its clear inside (a printer over its paper)
         if (job === 'F' && jobs.slice(0, i).includes('W')) paint.push(ink(i, p.d, '#fff', undefined, true));
         if (job === 'P') paint.push(ink(i, p.d, '#000', gap, true), ink(i, p.d, '#fff', undefined, true));
-        else if (job === 'S') paint.push(ink(i, p.d, '#000', gap), ink(i, p.d, '#fff'));
-        else if (job === 'W') paint.push({ tag: 'path', attrs: { d: p.d, fill: '#000', stroke: 'none' }, role: 'cut', index: i }, ink(i, p.d, '#fff'));
+        else if (job === 'S') paint.push(ink(i, p.d, '#000', gap + bold), ink(i, p.d, '#fff', SOLID_LINE));
+        else if (job === 'W') paint.push({ tag: 'path', attrs: { d: p.d, fill: '#000', stroke: 'none' }, role: 'cut', index: i }, ink(i, p.d, '#fff', SOLID_LINE));
         else if (job === 'D' || job === 'E') paint.push(ink(i, p.d, '#000', SOLID_GAP));
-        else if (job === 'N') paint.push(ink(i, p.d, '#000', /h\.01$/.test(p.d) ? SOLID_DOT : undefined));
+        else if (job === 'N') paint.push(ink(i, p.d, '#000', isDot(p.d) ? SOLID_DOT : undefined));
         else if (job === 'H') paint.push(ink(i, p.d.replace(/z?$/, 'z'), '#000', undefined, true));
-        if (through[i]) ends.push(ink(i, through[i], '#000', SOLID_GAP));
+        if (through[i]) {
+          for (const m of mouths(through[i])) {
+            ends.push(m.filled ? { tag: 'path', attrs: { d: m.d, fill: '#000', stroke: 'none' }, role: 'cut', index: i } : ink(i, m.d, '#000', SOLID_GAP));
+          }
+        }
       });
       paint.push(...ends);
+      // after the parts, or a piece on top would paint its own detail over
+      const [on, detail] = (SOLID_DETAILS as Record<string, readonly [number, string] | undefined>)[name] ?? [0, ''];
+      for (const d of detail.split(/(?=M)/).filter(Boolean)) paint.push(ink(on, d, '#000', isDot(d) ? SOLID_DOT : undefined));
       if (paint.length) nodes.push(mask('s', paint));
       nodes.push(masked(paint.length ? 's' : undefined, shown));
     }

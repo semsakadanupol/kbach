@@ -78,7 +78,7 @@ holes in it or in what it installs.
 | Variant | Works from |
 | :-- | :-- |
 | `dark:`, `not-dark:` | The current color scheme |
-| `sm:` to `2xl:`, `max-md:`, `not-md:`, your own screens | The window width |
+| `sm:` to `2xl:`, `max-md:`, `not-md:`, your own screens | The window width. Every one follows a turned phone or an opened foldable by itself (`usesWidth` in `jsxRuntimeCore.ts` reads the names from the theme) |
 | `min-[500px]:`, `max-[30rem]:` | The window width, in px or rem |
 | `active:` | Press state, on `Pressable` |
 | `hover:` | Mouse or trackpad only |
@@ -119,7 +119,8 @@ styles with CSS, so all of them work there.
   (a padding per screen size uses its `DEFAULT`). The max-width steps are web only.
 
 - For a focus outline use `border-*` or `shadow-*`, since rings don't exist here.
-- For the notch and home bar use `react-native-safe-area-context`; `pt-safe` is web only.
+- For the notch, home bar and an iPhone Duo's column on the right use
+  `react-native-safe-area-context` on all four sides; `pt-safe` is web only.
 - `text-lg` sets only the font size. Add `leading-*` for a line height.
 
 ## Dark mode

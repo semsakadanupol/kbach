@@ -266,6 +266,24 @@ describe('jsx-runtime (react-native)', () => {
       expect(mockResolveStyle).toHaveBeenCalledTimes(2);
     });
 
+    // Opening a foldable is a width change: every way to write a width must follow it.
+    it.each(['max-md:hidden', 'not-md:hidden', 'min-md:flex-row', 'not-max-md:flex-row', 'max-[600px]:hidden', 'dark:max-md:hidden', 'tablet:flex-row', 'max-tablet:hidden'])(
+      're-resolves %s on its own when the width changes',
+      async (cls) => {
+        const { setTheme, defaultTheme } = await import('./theme');
+        setTheme({ ...defaultTheme, screens: { ...defaultTheme.screens, tablet: 900 } });
+        try {
+          const { jsx } = await import('./jsx-runtime');
+          mount(jsx('View', { className: 'flex ' + cls }, undefined));
+          expect(mockResolveStyle).toHaveBeenCalledTimes(1);
+          act(() => setMockWidth(951));
+          expect(mockResolveStyle).toHaveBeenCalledTimes(2);
+        } finally {
+          setTheme(defaultTheme);
+        }
+      },
+    );
+
     it('composes with dark: on the same element — either changing re-resolves it', async () => {
       const { jsx } = await import('./jsx-runtime');
       const el = jsx('View', { className: 'bg-blue-6 dark:bg-blue-8 md:flex-row' }, undefined);

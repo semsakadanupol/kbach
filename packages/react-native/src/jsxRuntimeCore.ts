@@ -223,9 +223,24 @@ function resolvedStyleFor(
 
 // `(^|\s|:)` so a chained variant ("sm:dark:") is found too.
 const DARK_MODIFIER_RE = /(^|\s|:)dark:/;
-// Named breakpoints and arbitrary `min-[...]:` / `max-[...]:` both need a re-render when the width
-// changes.
-const BREAKPOINT_MODIFIER_RE = /(^|\s|:)(sm|md|lg|xl|2xl):|(^|\s|:)(min|max)-\[[^\]]*\]:/;
+// `min-[...]:` and `max-[...]:`, any width.
+const ARBITRARY_WIDTH_RE = /(^|\s|:)(min|max)-\[[^\]]*\]:/;
+// Every variant's name, to look up in the theme's screens. `not-`, `min-` and `max-` come off first.
+const VARIANT_NAME_RE = /(?:^|\s|:)(?:not-)?(?:min-|max-)?([\w-]+)(?=:)/g;
+/**
+ * Whether the class string depends on the window's width, so the element must follow it: a phone
+ * turned, a foldable opened, a split screen. The names come from the theme (`md:`, `max-md:`,
+ * `not-md:`, your own `tablet:`), the same ones resolveStyle.ts reads.
+ */
+function usesWidth(classStrRaw: string): boolean {
+  if (!classStrRaw.includes(':')) return false;
+  if (ARBITRARY_WIDTH_RE.test(classStrRaw)) return true;
+  const { screens } = getTheme();
+  for (const [, name] of classStrRaw.matchAll(VARIANT_NAME_RE)) {
+    if (Object.prototype.hasOwnProperty.call(screens, name)) return true;
+  }
+  return false;
+}
 const HOVER_MODIFIER_RE = /(^|\s|:)hover:/;
 const FOCUS_MODIFIER_RE = /(^|\s|:)focus:/;
 /**
@@ -426,7 +441,7 @@ function processElement(
 
   if (
     DARK_MODIFIER_RE.test(classStrRaw) ||
-    BREAKPOINT_MODIFIER_RE.test(classStrRaw) ||
+    usesWidth(classStrRaw) ||
     HOVER_MODIFIER_RE.test(classStrRaw) ||
     FOCUS_MODIFIER_RE.test(classStrRaw) ||
     classStrRaw.includes('var(--') ||

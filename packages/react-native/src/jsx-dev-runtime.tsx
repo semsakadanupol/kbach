@@ -1,5 +1,5 @@
 /**
- * @kbach/react-native/jsx-dev-runtime for native. Metro calls jsxDEV in development builds. The web
+ * kbach-react-native/jsx-dev-runtime for native. Metro calls jsxDEV in development builds. The web
  * has its own file; see jsx-runtime.tsx for why.
  */
 import { createJsxDEV } from './jsxRuntimeCore';

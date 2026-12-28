@@ -1,5 +1,5 @@
 // Copies the AI rules from packages/cli/src/aiRules.ts into each package's llms.txt. The docs keep
-// their own copy, which their tests compare with @kbach/react's llms.txt.
+// their own copy, which their tests compare with kbach-react's llms.txt.
 //
 //   node scripts/sync-ai-rules.mjs          write the copies
 //   node scripts/sync-ai-rules.mjs --check  report copies that differ (exit 1)
@@ -21,7 +21,7 @@ const PACKAGES = {
 
 const wanted = new Map();
 for (const [pkg, about] of Object.entries(PACKAGES)) {
-  wanted.set(`packages/${pkg}/llms.txt`, `# @kbach/${pkg}\n\n> ${about} Part of Kbach.\n\n## Rules for AI assistants\n\n${RULES}\n`);
+  wanted.set(`packages/${pkg}/llms.txt`, `# kbach-${pkg}\n\n> ${about} Part of Kbach.\n\n## Rules for AI assistants\n\n${RULES}\n`);
 }
 
 let differ = 0;

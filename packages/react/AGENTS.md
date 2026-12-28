@@ -1,4 +1,4 @@
-# `@kbach/react`: reference for contributors and AI assistants
+# `kbach-react`: reference for contributors and AI assistants
 
 Kbach for the web. It scans your source **at build time** and writes one CSS
 file. The config file, colors, variants and the engine are in the
@@ -18,11 +18,11 @@ file. The config file, colors, variants and the engine are in the
 ## Set up
 
 ```sh
-npx @kbach/cli init
+npx kbach-cli init
 ```
 
 It does everything below and is safe to run again. By hand, start with
-`npm install @kbach/react`.
+`npm install kbach-react`.
 
 **Vite**
 
@@ -30,7 +30,7 @@ It does everything below and is safe to run again. By hand, start with
 // vite.config.ts
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { kbach } from '@kbach/react/vite';
+import { kbach } from 'kbach-react/vite';
 
 export default defineConfig({ plugins: [kbach(), react()] });
 ```
@@ -41,7 +41,7 @@ Then `import './kbach.css'` once, in the entry file. The plugin creates it.
 
 ```js
 // postcss.config.js
-module.exports = { plugins: { '@kbach/react/postcss': {} } };
+module.exports = { plugins: { 'kbach-react/postcss': {} } };
 ```
 
 ```css
@@ -57,7 +57,7 @@ in Next.js** also need a wrapper. Vite needs nothing more.
 
 ```js
 // next.config.js
-const { withKbach } = require('@kbach/react/next');
+const { withKbach } = require('kbach-react/next');
 module.exports = withKbach({ /* your config */ });
 ```
 
@@ -81,7 +81,7 @@ edit, the error is shown and the last good theme stays.
 | :-- | :-- |
 | `safelist: ['bg-red-6', …]` in the plugin | You know the possible values. Best: still plain CSS |
 | `` kb(`bg-${color}-6`) `` | You don't. Run `await initKbach()` once first, and use the string `kb()` returns |
-| `jsxImportSource: '@kbach/react'` | Every `className` goes through the engine. Also needs `initKbach()` |
+| `jsxImportSource: 'kbach-react'` | Every `className` goes through the engine. Also needs `initKbach()` |
 
 `kb()` doesn't write a class again if `kbach.css` already has it.
 
@@ -95,7 +95,7 @@ module.exports = { darkMode: 'class' }; // or 'attribute'
 ```
 
 ```tsx
-import { useTheme } from '@kbach/react';
+import { useTheme } from 'kbach-react';
 const { mode, isDark, toggle, setMode } = useTheme();
 ```
 
@@ -125,7 +125,7 @@ mode. Outside React: `getGlobalDarkMode()`, `toggleGlobalDarkMode()`,
 
 | From | What |
 | :-- | :-- |
-| `@kbach/react` | Classes: `kb`, `initKbach`, `isKbachReady`, `clsx`, `disableRuntimeCSS`, `isRuntimeCSSDisabled`, `KbachReset` |
+| `kbach-react` | Classes: `kb`, `initKbach`, `isKbachReady`, `clsx`, `disableRuntimeCSS`, `isRuntimeCSSDisabled`, `KbachReset` |
 | | Theme: `defaultTheme`, `getTheme`, `setTheme`, `resolveKbachConfig`, `applyKbachConfig`, `useColors` |
 | | Dark mode: `useTheme`, `ThemeProvider`, `KbachThemeScript`, `themeScript`, `getGlobalDarkMode`, `getGlobalThemeMode`, `setGlobalThemeMode`, `toggleGlobalDarkMode`, `subscribeGlobalDarkMode` |
 | | Types: `ThemeConfig`, `KbachConfig`, `ColorEntry`, `ContainerConfig`, `DarkModeStrategy`, `ThemeState`, `ThemeProviderProps`, `ThemeMode`, `ThemeScriptOptions`, `ColorsAPI`, `ColorScale`, `ClassValue`, `ClassDictionary`, `ClassArray` |
@@ -172,7 +172,7 @@ Traps:
   properties are kept on purpose: they're fallbacks for older browsers.
 - **Reading `localStorage` can throw** (in a sandboxed frame). Keep it inside the
   `try`.
-- **`@kbach/browser` bundles files from this `src/`** (`kb`, `theme`, `config`,
+- **`kbach-browser` bundles files from this `src/`** (`kb`, `theme`, `config`,
   `colorVariables`, `darkModeStore`, `wasmLoader`). Its tests catch a rename.
 - **Tests run in Node by default,** which is faster. A test file that needs the DOM
   starts with `// @vitest-environment jsdom`.

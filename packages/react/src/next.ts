@@ -1,16 +1,16 @@
 /**
- * `@kbach/react/next`: `withKbach(nextConfig)` adds Kbach's loader (`@kbach/react/loader`, which
+ * `kbach-react/next`: `withKbach(nextConfig)` adds Kbach's loader (`kbach-react/loader`, which
  * expands variant groups like `hover:(a b)`) for your source files, with Turbopack and webpack. The
  * CSS still comes from the PostCSS plugin; without groups you don't need this.
  *
  *   // next.config.ts
  *   import type { NextConfig } from 'next';
- *   import { withKbach } from '@kbach/react/next';
+ *   import { withKbach } from 'kbach-react/next';
  *   const nextConfig: NextConfig = { … your config … };
  *   export default withKbach(nextConfig);
  */
 
-const LOADER = '@kbach/react/loader';
+const LOADER = 'kbach-react/loader';
 const SOURCE = '*.{js,jsx,ts,tsx,mjs,mts}';
 
 // Loose on purpose: Next's own types would make next a dependency of every user. The parameter

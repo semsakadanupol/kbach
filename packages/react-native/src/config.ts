@@ -3,7 +3,7 @@ import type { ColorEntry, ContainerConfig, ThemeConfig } from './theme';
 import { resyncDomWithActiveTheme } from './darkModeStore';
 
 /**
- * A `kbach.config.js` theme customization, like @kbach/react's `KbachConfig`. A mode-aware color is
+ * A `kbach.config.js` theme customization, like kbach-react's `KbachConfig`. A mode-aware color is
  * a `{ light, dark }` pair, as on the web, or a name in the `dark` key of `extend.colors`. Aliases
  * and opacity only work on plain hex colors; a reference to a mode-aware color is used as a
  * literal CSS value. `resolveKbachConfig` turns a config into a `ThemeConfig`.
@@ -12,7 +12,7 @@ export interface KbachConfig {
   darkMode?: ThemeConfig['darkMode'];
   /**
    * Named class sets: `{ btn: 'px-4 py-2 rounded-lg', 'btn-primary': 'btn bg-blue-6
-   * active:(opacity-75)' }`, then `className="btn-primary"`. Same as @kbach/react's `compose`: a
+   * active:(opacity-75)' }`, then `className="btn-primary"`. Same as kbach-react's `compose`: a
    * value is a class string (or an array of them) and can use groups and other names; a name takes
    * variants and `!` (`md:btn`). The element's own classes win over a name's in a tie.
    */
@@ -31,7 +31,7 @@ export interface KbachConfig {
      * CSS value.
      *
      * A color that changes with the mode is a pair, `surface: { light: 'gray-2', dark: 'gray-11' }`
-     * (the same config as @kbach/react's), or a name under `dark`: `{ surface: 'gray-2', dark: {
+     * (the same config as kbach-react's), or a name under `dark`: `{ surface: 'gray-2', dark: {
      * surface: 'gray-11' } }`. `dark` is not a color name: it holds dark-mode values for the other
      * names; a name only under `dark` is skipped, and one in both places takes `dark`'s value.
      * Each side refers to built-in colors and the same side of the other entries (a plain color

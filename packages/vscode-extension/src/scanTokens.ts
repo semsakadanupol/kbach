@@ -6,7 +6,7 @@
  * misses still works at run time; an underline on words that aren't classes is worse.
  */
 
-import { classesWithOffsets } from '@kbach/react/tools';
+import { classesWithOffsets } from 'kbach-react/tools';
 
 export interface TokenMatch {
   /** the class, its variant group's variants applied (`hover:bg-blue-7` in `hover:(bg-blue-7)`) */
@@ -19,7 +19,7 @@ export interface TokenMatch {
   prefix: string;
 }
 
-/** Every class in `str`, variant groups applied (as `@kbach/react/tools`'s classesWithOffsets). */
+/** Every class in `str`, variant groups applied (as `kbach-react/tools`'s classesWithOffsets). */
 export function splitTokensWithOffsets(str: string, baseOffset: number): TokenMatch[] {
   return classesWithOffsets(str, baseOffset).map(({ cls, start, end }) => {
     const written = str.slice(start - baseOffset, end - baseOffset);

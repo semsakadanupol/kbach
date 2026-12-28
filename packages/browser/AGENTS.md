@@ -1,4 +1,4 @@
-# `@kbach/browser`: reference for contributors and AI assistants
+# `kbach-browser`: reference for contributors and AI assistants
 
 Kbach for a plain HTML page: one `<script>` from a CDN, with no build, npm or
 React. The config file, colors, variants and the engine are in the
@@ -6,10 +6,10 @@ React. The config file, colors, variants and the engine are in the
 
 ```html
 <script>window.kbachConfig = { darkMode: 'class', extend: { colors: { brand: '#ff6b35' } } };</script>
-<script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
 ```
 
-The config must come **before** the script. `https://unpkg.com/@kbach/browser`
+The config must come **before** the script. `https://unpkg.com/kbach-browser`
 works too.
 
 ## What it does
@@ -40,7 +40,7 @@ splits `class` on spaces. Compose names stay as they are.
 `src/wasmUrl.ts` decides, in this order:
 
 1. The script tag's `data-wasm` attribute.
-2. For a short CDN address, `@kbach/browser@<this exact version>/dist/`. The version
+2. For a short CDN address, `kbach-browser@<this exact version>/dist/`. The version
    is built in, so the engine always fits the script.
 3. The file beside the script, when you host it yourself.
 
@@ -48,14 +48,14 @@ splits `class` on spaces. Compose names stay as they are.
 
 There's no second copy of Kbach's code here: `src/` imports files straight from
 `packages/react/src/` and everything is bundled into `dist/kbach.js`.
-`@kbach/react` is only a dev dependency, for the build order.
+`kbach-react` is only a dev dependency, for the build order.
 
 `npm run build` runs:
 
 | Step | Does |
 | :-- | :-- |
 | `tsup` | Makes `dist/kbach.js`. Readable on purpose, so people and scanners can check it; jsDelivr minifies it |
-| `copy-wasm.mjs` | Copies the `.wasm` that `@kbach/react` uses. The script and the engine must be the same version |
+| `copy-wasm.mjs` | Copies the `.wasm` that `kbach-react` uses. The script and the engine must be the same version |
 | `verify-bundle.mjs` | Opens the built file in a test page, from a CDN address and self-hosted, and fails the build if anything isn't styled |
 
 **Don't change `verify-bundle.mjs` to run the bundle with `eval`.** It has to load
@@ -75,5 +75,5 @@ script can't rewrite the page's classes.
 | Nothing is styled on a `file://` page that uses local files | Browsers don't load local files that way. Run `npx serve` |
 | A custom color doesn't work | `window.kbachConfig` is set after the script. Move it before |
 | `Kbach.toggle()` does nothing | The default `darkMode: 'media'` follows the system. Use `'class'` |
-| A short unstyled flash on load | Normal: styles are made in the browser. For production use `@kbach/react`'s build |
+| A short unstyled flash on load | Normal: styles are made in the browser. For production use `kbach-react`'s build |
 | A new version doesn't show up | jsDelivr caches. Put the exact version in the address |

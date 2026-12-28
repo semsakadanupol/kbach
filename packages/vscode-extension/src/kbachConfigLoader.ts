@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import type { KbachConfig } from './kbachConfigResolve';
 import { evalWindowConfig, setsWindowConfig } from './htmlConfig';
 
-/** Loads a project's `kbach.config.*` as @kbach/react's `loadConfigFile` does. */
+/** Loads a project's `kbach.config.*` as kbach-react's `loadConfigFile` does. */
 function isEsmRequireFailure(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
   const code = (err as NodeJS.ErrnoException).code;
@@ -94,7 +94,7 @@ export async function loadConfigFile(root: string): Promise<KbachConfig | undefi
     return undefined;
   }
   // A plain HTML project's config is a browser script (`window.kbachConfig = { … }`, which
-  // @kbach/browser reads): require() would fail on `window`, so it runs in a sandbox (htmlConfig.ts).
+  // kbach-browser reads): require() would fail on `window`, so it runs in a sandbox (htmlConfig.ts).
   const jsCode = readFileSync(jsPath, 'utf-8');
   if (setsWindowConfig(jsCode)) {
     configDependencies.set(pathKey(root), { root, files: new Set([pathKey(jsPath)]) });

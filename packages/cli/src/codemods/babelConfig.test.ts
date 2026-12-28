@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { patchBabelConfigPlugin } from './babelConfig';
 
-const PLUGIN = '@kbach/react-native/babel-plugin';
+const PLUGIN = 'kbach-react-native/babel-plugin';
 
 const EXPO_FUNCTION_FORM = `module.exports = function (api) {
   api.cache(true);
@@ -22,7 +22,7 @@ describe('patchBabelConfigPlugin', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.changed).toBe(true);
-    expect(result.code).toContain("plugins: ['@kbach/react-native/babel-plugin']");
+    expect(result.code).toContain("plugins: ['kbach-react-native/babel-plugin']");
   });
 
   it('adds a new plugins array to the plain object-export form', () => {
@@ -30,7 +30,7 @@ describe('patchBabelConfigPlugin', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.changed).toBe(true);
-    expect(result.code).toContain("plugins: ['@kbach/react-native/babel-plugin']");
+    expect(result.code).toContain("plugins: ['kbach-react-native/babel-plugin']");
   });
 
   it('appends to an existing non-empty plugins array without disturbing other entries', () => {

@@ -1,6 +1,6 @@
 import { PALETTE } from './generatedPalette';
 
-/** A plain hex color, or a mode-aware pair — mirrors `@kbach/react`'s own `ColorEntry` (packages/react/src/theme.ts), and the Rust engine's `ColorValue` (core-engine/src/theme.rs) accepts both shapes directly in the theme JSON. */
+/** A plain hex color, or a mode-aware pair — mirrors `kbach-react`'s own `ColorEntry` (packages/react/src/theme.ts), and the Rust engine's `ColorValue` (core-engine/src/theme.rs) accepts both shapes directly in the theme JSON. */
 export type ColorEntry = string | { light: string; dark: string };
 
 export interface ContainerConfig {
@@ -25,8 +25,8 @@ export interface EngineTheme {
 
 /**
  * The theme for a project without a `kbach.config.js`: the engine's palette and
- * @kbach/react-native's defaults. `spacing` stays empty, since the engine works out each step (n ×
- * 4px) itself. A @kbach/react project gets `WEB_DEFAULT_THEME` instead.
+ * kbach-react-native's defaults. `spacing` stays empty, since the engine works out each step (n ×
+ * 4px) itself. A kbach-react project gets `WEB_DEFAULT_THEME` instead.
  */
 export const DEFAULT_THEME: EngineTheme = {
   colors: PALETTE,
@@ -38,7 +38,7 @@ export const DEFAULT_THEME: EngineTheme = {
 };
 
 /**
- * @kbach/react's default theme: `DEFAULT_THEME` plus its `surface` color. defaultTheme.test.ts
+ * kbach-react's default theme: `DEFAULT_THEME` plus its `surface` color. defaultTheme.test.ts
  * checks the two stay the same.
  */
 export const WEB_DEFAULT_THEME: EngineTheme = {

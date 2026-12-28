@@ -1,4 +1,4 @@
-# @kbach/react
+# kbach-react
 
 Utility classes for React. Tailwind CSS-compatible names, Kbach's own colors, and
 plain CSS made when you build: nothing runs in the browser.
@@ -14,11 +14,11 @@ plain CSS made when you build: nothing runs in the browser.
 ## Install
 
 ```sh
-npx @kbach/cli init
+npx kbach-cli init
 ```
 
 It finds Vite or Next.js and sets everything up. To do it by hand, run
-`npm install @kbach/react` and follow one of these:
+`npm install kbach-react` and follow one of these:
 
 ### Vite
 
@@ -26,7 +26,7 @@ It finds Vite or Next.js and sets everything up. To do it by hand, run
 // vite.config.ts
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { kbach } from '@kbach/react/vite';
+import { kbach } from 'kbach-react/vite';
 
 export default defineConfig({ plugins: [kbach(), react()] });
 ```
@@ -43,7 +43,7 @@ the import goes in `app/root.tsx`.
 
 ```js
 // postcss.config.js
-module.exports = { plugins: { '@kbach/react/postcss': {} } };
+module.exports = { plugins: { 'kbach-react/postcss': {} } };
 ```
 
 ```css
@@ -54,13 +54,13 @@ module.exports = { plugins: { '@kbach/react/postcss': {} } };
 
 ```js
 // next.config.js: needed for variant groups, hover:(…)
-const { withKbach } = require('@kbach/react/next');
+const { withKbach } = require('kbach-react/next');
 module.exports = withKbach({});
 ```
 
 ### Plain HTML
 
-Use [`@kbach/browser`](https://www.npmjs.com/package/@kbach/browser): one script tag.
+Use [`kbach-browser`](https://www.npmjs.com/package/kbach-browser): one script tag.
 
 ## Good to know
 
@@ -112,7 +112,7 @@ export default { darkMode: 'class' };
 ```
 
 ```tsx
-import { useTheme } from '@kbach/react';
+import { useTheme } from 'kbach-react';
 
 const { isDark, toggle } = useTheme();
 <button onClick={toggle}>{isDark ? 'Light' : 'Dark'}</button>;
@@ -124,14 +124,14 @@ to `<head>`, so the right mode shows from the start. Vite does that for you.
 ## Classes and colors at run time
 
 ```ts
-import { initKbach, kb } from '@kbach/react';
+import { initKbach, kb } from 'kbach-react';
 
 await initKbach(); // once, before the first kb()
 const className = kb(`bg-${userColor}-6`);
 ```
 
 ```tsx
-import { useColors } from '@kbach/react';
+import { useColors } from 'kbach-react';
 
 const colors = useColors();
 <Chart color={colors.blue[6]} />;
@@ -142,7 +142,7 @@ If you know the possible classes, list them in the plugin instead:
 
 ## For AI assistants
 
-AI models know Tailwind CSS, not Kbach. Run `npx @kbach/cli ai` to add Kbach's
+AI models know Tailwind CSS, not Kbach. Run `npx kbach-cli ai` to add Kbach's
 rules to your project, or give your assistant the `llms.txt` in this package.
 
 ## License

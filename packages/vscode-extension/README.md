@@ -40,9 +40,9 @@ There's nothing to set up.
 Like Prettier, it decides per file, and the status bar shows the answer. It works in a
 file when:
 
-- the file imports `@kbach/…`, or the HTML page loads Kbach or sets
+- the file imports `kbach-…`, or the HTML page loads Kbach or sets
   `window.kbachConfig`;
-- or its project has an `@kbach/*` package or a `kbach.config.js`. The project is the
+- or its project has a `kbach-*` package or a `kbach.config.js`. The project is the
   nearest `package.json` with dependencies, so in a monorepo each app decides for
   itself.
 

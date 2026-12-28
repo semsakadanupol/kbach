@@ -18,7 +18,7 @@ describe('babel-plugin (react-native) — jsxImportSource pragma', () => {
     const plugin = kbachBabelPlugin(babel);
     const file = fakeFile('/app/src/App.tsx');
     plugin.pre(file);
-    expect(file.ast.comments[0]!.value).toContain('@jsxImportSource @kbach/react-native');
+    expect(file.ast.comments[0]!.value).toContain('@jsxImportSource kbach-react-native');
   });
 
   it('does not inject a pragma for a node_modules file', () => {

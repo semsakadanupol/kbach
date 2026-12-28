@@ -6,7 +6,7 @@ import { resolveWasmUrl } from './wasmUrl';
  * The CDN script, `dist/kbach.js`, for a page with no bundler:
  *
  *   <script>window.kbachConfig = { extend: { colors: { brand: '#ff6b35' } } }</script>
- *   <script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>
+ *   <script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
  *
  * The `.wasm` is found from the script tag: see `resolveWasmUrl`.
  */

@@ -1,5 +1,5 @@
 /**
- * @kbach/react-native for Expo Web. Metro picks this file over index.ts when bundling for the web.
+ * kbach-react-native for Expo Web. Metro picks this file over index.ts when bundling for the web.
  * The theme and dark-mode exports are the same as index.ts. Instead of `resolveStyle`, it exports
  * `resolveClassName`, because the web uses real CSS and `dataSet` (see nativeBridge.web.ts).
  */

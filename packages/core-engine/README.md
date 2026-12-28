@@ -1,16 +1,16 @@
-# @kbach/core-engine
+# kbach-core-engine
 
 The Rust engine behind [Kbach](https://kbach.vercel.app). It turns class names into
 CSS.
 
 > **Building an app? You don't need this package.** Install
-> [`@kbach/react`](https://www.npmjs.com/package/@kbach/react) or
-> [`@kbach/react-native`](https://www.npmjs.com/package/@kbach/react-native).
+> [`kbach-react`](https://www.npmjs.com/package/kbach-react) or
+> [`kbach-react-native`](https://www.npmjs.com/package/kbach-react-native).
 
 | Import | For |
 | :-- | :-- |
-| `@kbach/core-engine` | The browser. Call `await init()` once first |
-| `@kbach/core-engine/node` | Node.js tools. Ready at once |
+| `kbach-core-engine` | The browser. Call `await init()` once first |
+| `kbach-core-engine/node` | Node.js tools. Ready at once |
 
 Both are the same Rust code, so a class means the same thing in a build and in the
 browser.
@@ -20,7 +20,7 @@ browser.
 For a tool of your own, in Node.js:
 
 ```js
-import { default_colors_json, expand_groups, generate_css, suggest_class } from '@kbach/core-engine/node';
+import { default_colors_json, expand_groups, generate_css, suggest_class } from 'kbach-core-engine/node';
 
 // the engine knows the colors you give it: Kbach's palette, and your own
 const theme = JSON.stringify({ colors: { ...JSON.parse(default_colors_json()), brand: '#ff6b35' } });
@@ -37,7 +37,7 @@ suggest_class('bg-blue-500', theme); // 'bg-blue-6'
 In the browser, load the engine once first:
 
 ```js
-import init, { default_colors_json, generate_css } from '@kbach/core-engine';
+import init, { default_colors_json, generate_css } from 'kbach-core-engine';
 
 await init(); // fetches the .wasm file next to the script
 const theme = JSON.stringify({ colors: JSON.parse(default_colors_json()) });

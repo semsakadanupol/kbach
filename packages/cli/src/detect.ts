@@ -58,7 +58,7 @@ export function detectCandidates(root: string): Detection[] {
 }
 
 /**
- * A React Native app without Expo. @kbach/react-native is made for Expo, so `init` and `doctor` say
+ * A React Native app without Expo. kbach-react-native is made for Expo, so `init` and `doctor` say
  * how to add Expo instead of setting up something Kbach doesn't support.
  */
 export function isReactNativeWithoutExpo(root: string): boolean {
@@ -77,8 +77,8 @@ export const FRAMEWORK_LABEL: Record<Framework, string> = {
   next: 'Next.js',
 };
 
-export const FRAMEWORK_PACKAGE: Record<Framework, '@kbach/react' | '@kbach/react-native'> = {
-  expo: '@kbach/react-native',
-  vite: '@kbach/react',
-  next: '@kbach/react',
+export const FRAMEWORK_PACKAGE: Record<Framework, 'kbach-react' | 'kbach-react-native'> = {
+  expo: 'kbach-react-native',
+  vite: 'kbach-react',
+  next: 'kbach-react',
 };

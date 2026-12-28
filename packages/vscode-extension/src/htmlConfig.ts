@@ -96,12 +96,12 @@ export function loadHtmlConfig(source: Exclude<HtmlConfigSource, null>, document
 }
 
 /**
- * Whether the page itself uses Kbach: it loads @kbach/browser (or a kbach.js), sets
+ * Whether the page itself uses Kbach: it loads kbach-browser (or a kbach.js), sets
  * `window.kbachConfig`, or loads a kbach.config.js. Otherwise a page with other CSS would get every
  * class flagged.
  */
 export function pageLoadsKbach(html: string): boolean {
   const page = html.replace(/<!--[\s\S]*?-->/g, '');
-  if (/<script\b[^>]*\bsrc\s*=\s*["'][^"']*(?:@kbach\/browser|\/kbach(?:\.min)?\.js)/i.test(page)) return true;
+  if (/<script\b[^>]*\bsrc\s*=\s*["'][^"']*(?:kbach-browser|\/kbach(?:\.min)?\.js)/i.test(page)) return true;
   return inlineConfigScript(page) !== null || configScriptSources(page).length > 0;
 }

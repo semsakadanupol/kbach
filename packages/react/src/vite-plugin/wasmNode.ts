@@ -3,7 +3,7 @@
 // is a separate wasm-pack output built specifically for this: CommonJS,
 // synchronous instantiation via fs.readFileSync, no init()/await needed at
 // all — simpler than the browser loader, not just a Node port of it.
-import { expand_groups, generate_css, suggest_class } from '@kbach/core-engine/node';
+import { expand_groups, generate_css, suggest_class } from 'kbach-core-engine/node';
 
 export interface RuleEntry {
   rule: string;

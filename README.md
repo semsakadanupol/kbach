@@ -11,26 +11,26 @@ palette.
 In an existing project:
 
 ```sh
-npx @kbach/cli init
+npx kbach-cli init
 ```
 
 It finds your framework (Vite, Next.js or Expo), installs the
 right package and sets it up. For a plain HTML page, add one tag instead:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
 ```
 
 ## Packages
 
 | Package | What it's for |
 | :-- | :-- |
-| [`@kbach/react`](packages/react) | React on the web: Vite, Next.js, any PostCSS build |
-| [`@kbach/react-native`](packages/react-native) | Expo: Expo Go and Expo builds on Android and iOS, and Expo Web |
-| [`@kbach/browser`](packages/browser) | Plain HTML, from a CDN, no build |
-| [`@kbach/cli`](packages/cli) | `init` sets a project up, `doctor` checks it |
+| [`kbach-react`](packages/react) | React on the web: Vite, Next.js, any PostCSS build |
+| [`kbach-react-native`](packages/react-native) | Expo: Expo Go and Expo builds on Android and iOS, and Expo Web |
+| [`kbach-browser`](packages/browser) | Plain HTML, from a CDN, no build |
+| [`kbach-cli`](packages/cli) | `init` sets a project up, `doctor` checks it |
 | [`kbach-vscode`](packages/vscode-extension) | VS Code extension: completion, hover, warnings |
-| [`@kbach/core-engine`](packages/core-engine) | The Rust engine. Installed for you, never added by hand |
+| [`kbach-core-engine`](packages/core-engine) | The Rust engine. Installed for you, never added by hand |
 
 ## Development
 

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { MODIFIERS, BASE_UTILITIES, COLOR_PREFIXES } from '@kbach/react/tools';
+import { MODIFIERS, BASE_UTILITIES, COLOR_PREFIXES } from 'kbach-react/tools';
 import { isKnownToken, describeToken, suggestFromEngine, resolveThemeJsonForDir, resolveHtmlThemeJson, invalidateThemeJsonForRoot, invalidateAllThemes, resolveToken, shownRules, DEFAULT_THEME_JSON, WEB_DEFAULT_THEME_JSON } from './engine';
 import { rootsDependingOn } from './kbachConfigLoader';
 import { scanClassTokens, scanClassStrings, splitTokensWithOffsets, splitRespectingBrackets, writtenForm, documentKind, type ClassString } from './scanTokens';

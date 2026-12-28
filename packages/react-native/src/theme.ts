@@ -15,10 +15,10 @@ export interface ContainerConfig {
   padding?: string;
 }
 
-// Its own type rather than @kbach/react's, so a React Native project doesn't need that package.
+// Its own type rather than kbach-react's, so a React Native project doesn't need that package.
 //
 // `screens` is used: `sm:` to `2xl:` are checked against the live window width. Same px values as
-// @kbach/react's defaultTheme; keep them the same by hand.
+// kbach-react's defaultTheme; keep them the same by hand.
 export interface ThemeConfig {
   colors: Record<string, ColorEntry>;
   spacing: Record<string, number>;
@@ -42,7 +42,7 @@ export const defaultTheme: ThemeConfig = {
   colors: PALETTE,
   // Tailwind's default spacing: every step is n × 4px, with the .5 steps and "px" (1px). Steps not
   // listed still work through the formula; the table names the common ones and gives a theme
-  // override something to change. The same as @kbach/react's theme.ts.
+  // override something to change. The same as kbach-react's theme.ts.
   spacing: {
     '0': 0, 'px': 1,
     '0.5': 2, '1': 4, '1.5': 6, '2': 8, '2.5': 10, '3': 12, '3.5': 14,

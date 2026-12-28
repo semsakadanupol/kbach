@@ -7,7 +7,7 @@ import { resolveKbachConfig } from './kbachConfigResolve';
 import { htmlConfigSource, loadHtmlConfig } from './htmlConfig';
 
 /**
- * The engine's Node build, copied into dist/ by scripts/copy-engine.mjs. `@kbach/core-engine` is a
+ * The engine's Node build, copied into dist/ by scripts/copy-engine.mjs. `kbach-core-engine` is a
  * workspace link in this monorepo, which an installed .vsix doesn't have. The path is built at run
  * time so the bundler leaves the file alone: it finds its `.wasm` next to itself.
  *
@@ -15,7 +15,7 @@ import { htmlConfigSource, loadHtmlConfig } from './htmlConfig';
  */
 const vendoredPath = join(__dirname, 'kbach_core_engine.js');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { generate_css, suggest_class } = require(existsSync(vendoredPath) ? vendoredPath : '@kbach/core-engine/node') as {
+const { generate_css, suggest_class } = require(existsSync(vendoredPath) ? vendoredPath : 'kbach-core-engine/node') as {
   generate_css(classString: string, themeJson: string): string;
   suggest_class?(token: string, themeJson: string): string;
 };
@@ -29,14 +29,14 @@ interface GenerateCssResult {
 }
 
 /**
- * The default theme for a project: `WEB_DEFAULT_THEME` when it depends on @kbach/react and not
- * @kbach/react-native (Expo Web uses the native defaults), else `DEFAULT_THEME`.
+ * The default theme for a project: `WEB_DEFAULT_THEME` when it depends on kbach-react and not
+ * kbach-react-native (Expo Web uses the native defaults), else `DEFAULT_THEME`.
  */
 function baseThemeForRoot(root: string): { theme: EngineTheme; json: string } {
   try {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf-8'));
     const deps = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies };
-    if (deps['@kbach/react'] && !deps['@kbach/react-native']) return { theme: WEB_DEFAULT_THEME, json: WEB_DEFAULT_THEME_JSON };
+    if (deps['kbach-react'] && !deps['kbach-react-native']) return { theme: WEB_DEFAULT_THEME, json: WEB_DEFAULT_THEME_JSON };
   } catch {
     // unreadable/malformed package.json — the binding-agnostic default is the safe answer
   }
@@ -103,7 +103,7 @@ const htmlThemeCache = new Map<string, string>();
 /**
  * The theme for an HTML page, found the way the page finds it (htmlConfig.ts): an inline
  * `window.kbachConfig`, else a `kbach.config.js` the page loads, else the project's config. All on
- * @kbach/react's default theme, which the CDN script uses.
+ * kbach-react's default theme, which the CDN script uses.
  *
  * Cached by the config's content, so a saved change is read on the next call. Throws when the
  * config's script fails; the next call tries again.
@@ -144,7 +144,7 @@ export function isKnownToken(token: string, themeJson: string = DEFAULT_THEME_JS
 
 /**
  * `group` and `peer`, named or not: markers for `group-*`/`peer-*`, with no CSS of their own. Same
- * as @kbach/react's unknownClassWarnings.ts.
+ * as kbach-react's unknownClassWarnings.ts.
  */
 function isMarkerClass(token: string): boolean {
   const base = token.split(':').pop() ?? token;
@@ -156,7 +156,7 @@ function isMarkerClass(token: string): boolean {
 const variableThemeCache = new Map<string, string>();
 
 /**
- * The theme JSON with each light/dark color as `rgb(var(--kb-color-<name>))`, as @kbach/react's
+ * The theme JSON with each light/dark color as `rgb(var(--kb-color-<name>))`, as kbach-react's
  * static build gives it. Memoized per theme.
  */
 function withColorVariablesJson(themeJson: string): string {

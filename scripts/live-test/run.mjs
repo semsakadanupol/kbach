@@ -31,7 +31,7 @@ const write = (rel, text) => {
 const run = (cmd, args, cwd = dir, env = {}) =>
   spawnSync(cmd, args, { cwd, encoding: 'utf-8', shell: process.platform === 'win32' && cmd !== 'node', env: { ...process.env, NO_COLOR: '1', ...env } });
 
-console.log(`Kbach live test: ${local ? 'this workspace’s packages, packed' : `@kbach/*@${tag} from npm`}, in ${dir}\n`);
+console.log(`Kbach live test: ${local ? 'this workspace’s packages, packed' : `kbach-*@${tag} from npm`}, in ${dir}\n`);
 
 // 1. a project with the published packages (peer deps left out: react-native is stubbed below)
 write('package.json', JSON.stringify({ name: 'kbach-live-test', private: true, type: 'module' }, null, 2));
@@ -40,15 +40,15 @@ const pack = (p) => {
   if (packed.status !== 0) throw new Error(`npm pack failed in packages/${p}:\n${packed.stderr}`);
   return './' + packed.stdout.trim().split('\n').pop().trim();
 };
-const kbach = names.map((p) => (local ? pack(p) : `@kbach/${p}@${tag}`));
+const kbach = names.map((p) => (local ? pack(p) : `kbach-${p}@${tag}`));
 const tools = ['react@19', 'react-dom@19', 'react-test-renderer@19', 'vite@5', '@vitejs/plugin-react@4', 'next@16', 'jsdom@30'];
 const install = run('npm', ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', '--loglevel=error', ...kbach, ...tools]);
 if (install.status !== 0) {
   console.error(`npm install failed:\n${install.stderr || install.stdout}`);
   process.exit(1);
 }
-const version = (p) => JSON.parse(readFileSync(join(dir, 'node_modules', '@kbach', p, 'package.json'), 'utf-8')).version;
-for (const p of names) console.log(`  @kbach/${p.padEnd(12)} ${version(p)}`);
+const version = (p) => JSON.parse(readFileSync(join(dir, 'node_modules', 'kbach-' + p, 'package.json'), 'utf-8')).version;
+for (const p of names) console.log(`  kbach-${p.padEnd(12)} ${version(p)}`);
 console.log('');
 
 // 2. the apps: one component (fixtures/app/Card.jsx) and one kbach.config.mjs
@@ -67,13 +67,13 @@ cpSync(join(fixtures, 'app', 'Card.jsx'), join(dir, 'vite', 'src', 'Card.jsx'));
 write('vite/index.html', '<!doctype html><html><head><title>live</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>\n');
 write('vite/src/kbach.css', '');
 write('vite/src/main.jsx', "import { createRoot } from 'react-dom/client';\nimport './kbach.css';\nimport { Card } from './Card.jsx';\ncreateRoot(document.getElementById('root')).render(<><Card active /><Card /></>);\n");
-write('vite/vite.config.mjs', "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\nimport { kbach } from '@kbach/react/vite';\nexport default defineConfig({ plugins: [kbach(), react()] });\n");
+write('vite/vite.config.mjs', "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\nimport { kbach } from 'kbach-react/vite';\nexport default defineConfig({ plugins: [kbach(), react()] });\n");
 
 cpSync(join(fixtures, 'app', 'Card.jsx'), join(dir, 'next', 'app', 'Card.jsx'));
-write('next/next.config.mjs', "import { withKbach } from '@kbach/react/next';\nexport default withKbach({});\n");
-write('next/postcss.config.mjs', "export default { plugins: { '@kbach/react/postcss': {} } };\n");
+write('next/next.config.mjs', "import { withKbach } from 'kbach-react/next';\nexport default withKbach({});\n");
+write('next/postcss.config.mjs', "export default { plugins: { 'kbach-react/postcss': {} } };\n");
 write('next/app/globals.css', '/* kbach:start */\n/* kbach:end */\n');
-write('next/app/layout.jsx', "import './globals.css';\nimport { KbachThemeScript } from '@kbach/react';\nexport default function RootLayout({ children }) {\n  return <html lang=\"en\" suppressHydrationWarning><head><KbachThemeScript /></head><body>{children}</body></html>;\n}\n");
+write('next/app/layout.jsx', "import './globals.css';\nimport { KbachThemeScript } from 'kbach-react';\nexport default function RootLayout({ children }) {\n  return <html lang=\"en\" suppressHydrationWarning><head><KbachThemeScript /></head><body>{children}</body></html>;\n}\n");
 write('next/app/page.jsx', "import { Card } from './Card.jsx';\nexport default function Page() {\n  return <main><Card active /><Card /></main>;\n}\n");
 
 // 3. the checks

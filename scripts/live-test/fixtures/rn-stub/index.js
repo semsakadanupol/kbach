@@ -1,4 +1,4 @@
-// Just enough of react-native for @kbach/react-native to render in Node.
+// Just enough of react-native for kbach-react-native to render in Node.
 const React = require('react');
 
 let width = 400;

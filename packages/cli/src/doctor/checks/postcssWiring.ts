@@ -22,7 +22,7 @@ export function checkPostcssConfigWiring(root: string): DoctorCheckResult {
     return {
       label: 'postcss config has the kbach plugin',
       status: 'fail',
-      fix: `Couldn't read it (${result.reason}). Check that ${rel(root, path)} lists '@kbach/react/postcss'.`,
+      fix: `Couldn't read it (${result.reason}). Check that ${rel(root, path)} lists 'kbach-react/postcss'.`,
     };
   }
   return result.wired
@@ -30,7 +30,7 @@ export function checkPostcssConfigWiring(root: string): DoctorCheckResult {
     : {
         label: 'postcss config has the kbach plugin',
         status: 'fail',
-        fix: `Add '@kbach/react/postcss': {} to plugins in ${rel(root, path)}.`,
+        fix: `Add 'kbach-react/postcss': {} to plugins in ${rel(root, path)}.`,
       };
 }
 

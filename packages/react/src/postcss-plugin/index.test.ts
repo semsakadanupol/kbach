@@ -132,7 +132,7 @@ describe('kbachPostcss() plugin', () => {
 describe('kbachPostcss() reads an edited kbach.config.js fresh', () => {
   it('an `export default` config in a project without "type": "module" (real Node, built plugin)', () => {
     const built = join(__dirname, '..', '..', 'dist', 'postcss-plugin.mjs');
-    if (!existsSync(built)) throw new Error(built + ' not found. Build first: npm run build -w @kbach/react');
+    if (!existsSync(built)) throw new Error(built + ' not found. Build first: npm run build -w kbach-react');
     const dir = mkdtempSync(join(tmpdir(), 'kbach-postcss-reload-'));
     try {
       const project = join(dir, 'project');

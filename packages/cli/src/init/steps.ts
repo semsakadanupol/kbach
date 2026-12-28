@@ -142,7 +142,7 @@ export function finish(opts: Flow, next: string[]): void {
   p.log.info(changes.summary() + (opts.dryRun ? gray(' Dry run: nothing was written.') : ''));
   if (next.length) p.note(next.join('\n'), 'Next');
   if (changes.manualSteps) {
-    p.outro(`Almost done: ${changes.manualSteps === 1 ? 'one step' : `${changes.manualSteps} steps`} above to do by hand, then ${gray('npx @kbach/cli doctor')} checks it.`);
+    p.outro(`Almost done: ${changes.manualSteps === 1 ? 'one step' : `${changes.manualSteps} steps`} above to do by hand, then ${gray('npx kbach-cli doctor')} checks it.`);
   } else {
     p.outro(opts.dryRun ? 'Run it again without --dry-run to make these changes.' : 'Kbach is ready.');
   }

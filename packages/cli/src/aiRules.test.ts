@@ -16,7 +16,7 @@ describe('the rules', () => {
   it('state the shade conversion and the CDN script order', () => {
     expect(AI_RULES).toContain('50→1 100→2 200→3 300→4 400→5 500→6 600→7 700→8 800→9 900→10 950→11');
     expect(AI_RULES).toContain('BEFORE');
-    expect(AI_RULES).toContain('@kbach/react-native/babel-plugin');
+    expect(AI_RULES).toContain('kbach-react-native/babel-plugin');
   });
 
   it('name the Kbach-only syntax AIs never saw: variant groups and compose', () => {

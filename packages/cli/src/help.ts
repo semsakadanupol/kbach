@@ -2,7 +2,7 @@ import type { Command } from './args';
 import { VERSION } from './version';
 import { bold, gray, green } from './style';
 
-const RUN = 'npx @kbach/cli';
+const RUN = 'npx kbach-cli';
 
 const section = (title: string, rows: [string, string][]) => {
   const width = Math.max(...rows.map(([left]) => left.length)) + 3;
@@ -82,6 +82,6 @@ export function helpText(command: Command | null): string {
       [`${RUN} doctor --json`, 'Check the setup in CI'],
     ]),
     '',
-    gray('Installed with npm i -g @kbach/cli, the command is just kbach.'),
+    gray('Installed with npm i -g kbach-cli, the command is just kbach.'),
   ].join('\n');
 }

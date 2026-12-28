@@ -5,11 +5,11 @@ the engine is built. Each package's own details are in its own file.
 
 | File | Covers |
 | :-- | :-- |
-| [packages/react](packages/react/AGENTS.md) | `@kbach/react`: web, Vite, Next.js |
-| [packages/react-native](packages/react-native/AGENTS.md) | `@kbach/react-native` |
-| [packages/browser](packages/browser/AGENTS.md) | `@kbach/browser`: the CDN script |
-| [packages/icons](packages/icons/AGENTS.md) | `@kbach/icons`: one icon set for React, React Native and HTML, in three looks, with animations, plus brand logos |
-| [packages/cli](packages/cli/AGENTS.md) | `@kbach/cli`: `init`, `doctor`, `ai` |
+| [packages/react](packages/react/AGENTS.md) | `kbach-react`: web, Vite, Next.js |
+| [packages/react-native](packages/react-native/AGENTS.md) | `kbach-react-native` |
+| [packages/browser](packages/browser/AGENTS.md) | `kbach-browser`: the CDN script |
+| [packages/icons](packages/icons/AGENTS.md) | `kbach-icons`: one icon set for React, React Native and HTML, in three looks, with animations, plus brand logos |
+| [packages/cli](packages/cli/AGENTS.md) | `kbach-cli`: `init`, `doctor`, `ai` |
 | [packages/vscode-extension](packages/vscode-extension/AGENTS.md) | `kbach-vscode` |
 | [kbach-docs](https://github.com/semsakadanupol/kbach-docs) | The docs site. Its own repository, checked out at `apps/kbach-docs`; it installs Kbach from this repository's packages (`npm run kbach:update` there) |
 
@@ -37,21 +37,21 @@ three ways:
    `w-[2rem]` work; `text-[2em]` and `h-[10vh]` are dropped with a dev warning.
    A `%` works only in a few `width`/`height` forms. The web has no such limit.
 
-Not sure about a class? Check the package's file, or run `npx @kbach/cli doctor`.
+Not sure about a class? Check the package's file, or run `npx kbach-cli doctor`.
 
 ## How Kbach works
 
 | Package | Runs on | Classes become styles |
 | :-- | :-- | :-- |
-| `@kbach/react` | Web | **At build time:** it scans your source and writes one CSS file |
-| `@kbach/react-native` | Expo: Expo Go and Expo builds (Android, iOS), Expo Web | **At render time:** a style object per element |
-| `@kbach/browser` | Any HTML page | **In the browser:** as the page loads, then on every change |
-| `@kbach/core-engine` | Inside the others | Rust, compiled to WASM. On a phone, `@kbach/react-native` runs a JavaScript copy of its style code |
-| `@kbach/cli`, `kbach-vscode` | Your computer | Tools only; never part of an app |
+| `kbach-react` | Web | **At build time:** it scans your source and writes one CSS file |
+| `kbach-react-native` | Expo: Expo Go and Expo builds (Android, iOS), Expo Web | **At render time:** a style object per element |
+| `kbach-browser` | Any HTML page | **In the browser:** as the page loads, then on every change |
+| `kbach-core-engine` | Inside the others | Rust, compiled to WASM. On a phone, `kbach-react-native` runs a JavaScript copy of its style code |
+| `kbach-cli`, `kbach-vscode` | Your computer | Tools only; never part of an app |
 
 How web and native differ:
 
-| | `@kbach/react` | `@kbach/react-native` |
+| | `kbach-react` | `kbach-react-native` |
 | :-- | :-- | :-- |
 | Variants | All | On a phone: some. Expo Web: all |
 | `dark:` | Plain CSS | Checked on every render (Expo Web: CSS) |
@@ -115,7 +115,7 @@ Either way `bg-surface` follows light and dark without a `dark:` class. On the
 web it becomes `rgb(var(--kb-color-surface))`, and the variable has a value for
 each mode.
 
-Both forms work in `@kbach/react-native` too, so one config serves the web and a phone.
+Both forms work in `kbach-react-native` too, so one config serves the web and a phone.
 
 ## Colors
 
@@ -170,10 +170,10 @@ A browser splits `class` on spaces, so groups must become flat classes first:
 | Where | Who does it |
 | :-- | :-- |
 | Vite | The plugin rewrites strings in your files (`vite-plugin/groups.ts`) |
-| Next.js | `withKbach()` from `@kbach/react/next` adds a loader |
+| Next.js | `withKbach()` from `kbach-react/next` adds a loader |
 | CDN script | Rewrites the page's `class` attribute |
 | React Native | The engine, while resolving; no build step |
-| Editor tools | `classesWithOffsets` in `@kbach/react/tools` |
+| Editor tools | `classesWithOffsets` in `kbach-react/tools` |
 
 All use one expander, `groups.rs`. The phone copy (`jsEngine/groups.ts`) and the
 editor one are tested against the same cases,
@@ -264,7 +264,7 @@ not only whether a rule appears.
 | `wasm-pack --target nodejs` | `dist-node/` | Build plugins, the VS Code extension, tests |
 | `finish-packages.mjs` | Removes wasm-pack's extra files | |
 
-`@kbach/react-native` ships no native code, so it runs in Expo Go. On a phone it uses
+`kbach-react-native` ships no native code, so it runs in Expo Go. On a phone it uses
 `src/jsEngine/`, a JavaScript copy of `resolve_style.rs`; its parity test compares the two
 through `dist-node/`. A change to how a class looks on a phone goes in both.
 
@@ -308,7 +308,7 @@ Socket and `npm audit` read what npm serves. Before publishing, `npm audit` at t
 should find 0.
 
 - **No install scripts, no `eval`, no minified code** in any package, and no runtime
-  dependencies except `@kbach/core-engine` in `@kbach/react`.
+  dependencies except `kbach-core-engine` in `kbach-react`.
 - **A peer dependency's range starts at a version without known holes,** since a scanner
   judges the oldest one it allows: Vite 6.4.6, 7.3.8 and 8.1.7, PostCSS 8.5.18, React Native
   0.81. When a hole is found in one, raise it, and the versions on the docs' Installation page.

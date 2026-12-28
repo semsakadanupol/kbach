@@ -29,6 +29,6 @@ libraries.sort((a, b) => (a.title < b.title ? -1 : 1));
 const line = '-'.repeat(78);
 writeFileSync(
   join(root, 'dist', 'THIRD_PARTY_LICENSES.txt'),
-  '@kbach/cli is MIT-licensed. dist/cli.js also contains these libraries, under their own licenses.\n' + libraries.map((l) => `\n${line}\n${l.title}\n${line}\n\n${l.text}\n`).join(''),
+  'kbach-cli is MIT-licensed. dist/cli.js also contains these libraries, under their own licenses.\n' + libraries.map((l) => `\n${line}\n${l.title}\n${line}\n\n${l.text}\n`).join(''),
 );
 console.log(`dist/THIRD_PARTY_LICENSES.txt: ${libraries.map((l) => l.title).join(', ')}`);

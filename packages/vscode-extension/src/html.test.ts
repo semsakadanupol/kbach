@@ -100,7 +100,7 @@ describe("an HTML page's window.kbachConfig", () => {
   it('reads an inline config script and a script src, comments and other sites aside', () => {
     const page = [
       '<!-- <script>window.kbachConfig = { old: 1 };</script> -->',
-      '<script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>',
+      '<script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>',
       '<script src="./js/kbach.config.js?v=2"></script>',
       '<script src="https://example.com/kbach.config.js"></script>',
       "<script>window.kbachConfig = { darkMode: 'class' };</script>",
@@ -124,7 +124,7 @@ describe("an HTML page's window.kbachConfig", () => {
     expect(isKnownToken('bg-brand', await resolveHtmlThemeJson(inline, page))).toBe(true);
 
     writeFileSync(join(dir, 'kbach.config.js'), "window.kbachConfig = { extend: { colors: { ink: '#111111' } } };");
-    const linked = '<script src="kbach.config.js"></script><script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>';
+    const linked = '<script src="kbach.config.js"></script><script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>';
     const first = await resolveHtmlThemeJson(linked, page);
     expect(isKnownToken('text-ink', first)).toBe(true);
     expect(isKnownToken('text-paper', first)).toBe(false);
@@ -132,7 +132,7 @@ describe("an HTML page's window.kbachConfig", () => {
     utimesSync(join(dir, 'kbach.config.js'), new Date(), new Date(Date.now() + 5000));
     expect(isKnownToken('text-paper', await resolveHtmlThemeJson(linked, page))).toBe(true);
 
-    // no config of its own: @kbach/react's default theme (what the CDN script uses), surface included
+    // no config of its own: kbach-react's default theme (what the CDN script uses), surface included
     expect(isKnownToken('bg-surface', await resolveHtmlThemeJson('<div class="bg-surface">', join(dir, 'other.html')))).toBe(true);
   });
 
@@ -149,14 +149,14 @@ describe("an HTML page's window.kbachConfig", () => {
 describe('which HTML pages the extension works in', () => {
   // it starts for every .html file: a page on other CSS mustn't get every class flagged
   it('a page that loads Kbach, or sets or loads its config', () => {
-    expect(pageLoadsKbach('<script src="https://cdn.jsdelivr.net/npm/@kbach/browser@beta"></script>')).toBe(true);
+    expect(pageLoadsKbach('<script src="https://cdn.jsdelivr.net/npm/kbach-browser@beta"></script>')).toBe(true);
     expect(pageLoadsKbach('<script src="./vendor/kbach.min.js"></script>')).toBe(true);
     expect(pageLoadsKbach('<script>window.kbachConfig = {};</script>')).toBe(true);
     expect(pageLoadsKbach('<script src="kbach.config.js"></script>')).toBe(true);
   });
   it('not a page on other CSS, nor one whose Kbach script is commented out', () => {
     expect(pageLoadsKbach('<link rel="stylesheet" href="bootstrap.css"><div class="container row">')).toBe(false);
-    expect(pageLoadsKbach('<!-- <script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script> -->')).toBe(false);
+    expect(pageLoadsKbach('<!-- <script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script> -->')).toBe(false);
     expect(pageLoadsKbach('<script src="/js/notkbach.js"></script>')).toBe(false);
   });
 });

@@ -7,7 +7,7 @@ describe('patchPostcssConfig', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.changed).toBe(true);
-    expect(result.code).toContain("'@kbach/react/postcss': {}");
+    expect(result.code).toContain("'kbach-react/postcss': {}");
   });
 
   it('adds the entry to an existing plugins object without disturbing other plugins', () => {
@@ -17,7 +17,7 @@ describe('patchPostcssConfig', () => {
     if (!result.ok) return;
     expect(result.code).toContain('tailwindcss: {}');
     expect(result.code).toContain('autoprefixer: {}');
-    expect(result.code).toContain("'@kbach/react/postcss': {}");
+    expect(result.code).toContain("'kbach-react/postcss': {}");
   });
 
   it('supports the export default {} ESM shape (postcss.config.mjs)', () => {
@@ -25,7 +25,7 @@ describe('patchPostcssConfig', () => {
     const result = patchPostcssConfig(source);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.code).toContain("'@kbach/react/postcss': {}");
+    expect(result.code).toContain("'kbach-react/postcss': {}");
   });
 
   it('supports "const config = {...}; export default config;" (the real create-next-app default)', () => {
@@ -35,7 +35,7 @@ describe('patchPostcssConfig', () => {
     if (!result.ok) return;
     expect(result.changed).toBe(true);
     expect(result.code).toContain('@tailwindcss/postcss');
-    expect(result.code).toContain("'@kbach/react/postcss': {}");
+    expect(result.code).toContain("'kbach-react/postcss': {}");
   });
 
   it('supports an array-shaped plugins list', () => {
@@ -44,7 +44,7 @@ describe('patchPostcssConfig', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.code).toContain("'tailwindcss'");
-    expect(result.code).toContain("'@kbach/react/postcss'");
+    expect(result.code).toContain("'kbach-react/postcss'");
   });
 
   it('is a no-op when already present', () => {

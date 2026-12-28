@@ -1,9 +1,9 @@
-// @kbach/icons: the icon set itself, for any code that draws it its own way. The components are
+// kbach-icons: the icon set itself, for any code that draws it its own way. The components are
 // subpaths, so each brings only what it needs:
 //
-//   @kbach/icons/react         <Icon> for React on the web
-//   @kbach/icons/react-native  <Icon> for Expo (react-native-svg on phones, a plain <svg> on the web)
-//   @kbach/icons/element       defineIconElement(): <kb-icon> for a bundled page
+//   kbach-icons/react         <Icon> for React on the web
+//   kbach-icons/react-native  <Icon> for Expo (react-native-svg on phones, a plain <svg> on the web)
+//   kbach-icons/element       defineIconElement(): <kb-icon> for a bundled page
 //   the package's CDN script   <kb-icon> for a plain HTML page
 export { ICON_PATHS, iconNames, iconGroups } from './paths';
 export type { IconName } from './paths';

@@ -8,9 +8,9 @@ import { runScriptCommand } from '../pm';
 import { rel } from '../ui';
 import { aiRulesStep, createStep, darkModeStep, editStep, finish, installStep, type Answers, type Flow } from './steps';
 
-const PACKAGE = '@kbach/react';
+const PACKAGE = 'kbach-react';
 const POSTCSS_CONFIG_NAMES = ['postcss.config.js', 'postcss.config.mjs', 'postcss.config.cjs'];
-const POSTCSS_SNIPPET = `module.exports = { plugins: { '@kbach/react/postcss': {} } };`;
+const POSTCSS_SNIPPET = `module.exports = { plugins: { 'kbach-react/postcss': {} } };`;
 const MARKERS_SNIPPET = `/* kbach:start */\n/* kbach:end */`;
 
 export function nextPlan(root: string): string[] {
@@ -27,8 +27,8 @@ export async function runNextInit(opts: Flow, answers: Answers): Promise<void> {
   if (!(await installStep(opts, PACKAGE))) return;
 
   const config = findFirstExisting(opts.root, POSTCSS_CONFIG_NAMES);
-  if (config) editStep(opts, config, patchPostcssConfig, "'@kbach/react/postcss'", POSTCSS_SNIPPET);
-  else createStep(opts, join(opts.root, 'postcss.config.js'), `${POSTCSS_SNIPPET}\n`, "'@kbach/react/postcss'");
+  if (config) editStep(opts, config, patchPostcssConfig, "'kbach-react/postcss'", POSTCSS_SNIPPET);
+  else createStep(opts, join(opts.root, 'postcss.config.js'), `${POSTCSS_SNIPPET}\n`, "'kbach-react/postcss'");
 
   const css = findGlobalsCssFile(opts.root);
   if (css) editStep(opts, css, ensureKbachCssMarkers, 'kbach:start / kbach:end', MARKERS_SNIPPET);

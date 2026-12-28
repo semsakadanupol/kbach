@@ -1,6 +1,6 @@
 // Copies the engine's Node build into dist/, next to extension.js, and what VS Code's HTML editor
 // suggests for <kb-icon> and <kb-brand> (package.json's contributes.html.customData). In this monorepo
-// `@kbach/core-engine` is a workspace link, which an installed .vsix doesn't have (see
+// `kbach-core-engine` is a workspace link, which an installed .vsix doesn't have (see
 // src/engine.ts).
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

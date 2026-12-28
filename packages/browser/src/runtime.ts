@@ -6,7 +6,7 @@ import { ensureColorVariablesInjected } from '../../react/src/colorVariables';
 import { resyncDomWithActiveTheme, setGlobalThemeMode, toggleGlobalDarkMode, type ThemeMode } from '../../react/src/darkModeStore';
 import { toCdnTheme } from './cdnTheme';
 
-/** What @kbach/browser exposes as `window.Kbach`. */
+/** What kbach-browser exposes as `window.Kbach`. */
 export interface KbachCdnApi {
   /** Resolves once the engine is loaded and the page's existing classes have been styled. */
   ready: Promise<void>;

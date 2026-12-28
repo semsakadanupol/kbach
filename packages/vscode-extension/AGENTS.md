@@ -5,7 +5,7 @@ its [README](README.md); this file is about the code. The config file, colors, v
 and the engine are in the
 [main reference](https://github.com/semsakadanupol/kbach/blob/main/AGENTS.md).
 
-> **Never `require('@kbach/core-engine/node')` in code that ships.** It works in this
+> **Never `require('kbach-core-engine/node')` in code that ships.** It works in this
 > repository through a workspace link and breaks for every user, with no error: no
 > completion, no hover, no warnings. The build copies the engine into `dist/`, and
 > `src/engine.ts` loads that copy through a path made at run time, so the bundler
@@ -46,8 +46,8 @@ list, and can miss a class.
 1. Not JS, TS or HTML: off.
 2. Dependencies, build output, `*.min.js`, `*.d.ts`, `*.generated.*`, or over a million
    characters: off.
-3. The file imports `@kbach/…`, or the page loads Kbach (`pageLoadsKbach`): on.
-4. Walking up from the file: a `kbach.config.*`, or a `package.json` with an `@kbach/*`
+3. The file imports `kbach-…`, or the page loads Kbach (`pageLoadsKbach`): on.
+4. Walking up from the file: a `kbach.config.*`, or a `package.json` with a `kbach-*`
    package: on. A `package.json` with other dependencies is the project, and it doesn't
    use Kbach: off. A `package.json` with none (`{"type":"module"}`) is passed over. The
    walk stops at a `.git` folder or the workspace folder.
@@ -77,7 +77,7 @@ list, and can miss a class.
 
 ## Completion list
 
-It comes from `@kbach/react/tools` (`MODIFIERS`, `BASE_UTILITIES`, `COLOR_PREFIXES`),
+It comes from `kbach-react/tools` (`MODIFIERS`, `BASE_UTILITIES`, `COLOR_PREFIXES`),
 which the docs' playground uses too. `packages/react/scripts/generate-vocabulary.mjs`
 makes it from the engine's source: every name it matches on, alone and after each prefix
 that takes a value, keeping only what the engine resolves. A new word appears by itself;
@@ -125,14 +125,14 @@ length.
 1. From the edited file, go up to the nearest `package.json`. Not to the workspace
    folder, which is often a monorepo's root.
 2. Load `kbach.config.*` from there.
-3. Merge it over the defaults: the web ones if the project uses `@kbach/react`, the
+3. Merge it over the defaults: the web ones if the project uses `kbach-react`, the
    native ones otherwise.
 
 The result is kept until the config, its `package.json` or a file it `require()`s
 changes.
 
 - **`kbachConfigLoader.ts` and `kbachConfigResolve.ts` are copies** of the code in
-  `@kbach/react`, because importing it would bring React along. Change both together.
+  `kbach-react`, because importing it would bring React along. Change both together.
 - **The loader must skip Node's module cache.** The extension runs for hours, so a saved
   config would otherwise never reload.
 - **Known limit:** files that an `export`-style config `import`s can't be reloaded. The
@@ -143,13 +143,13 @@ changes.
 ## HTML pages
 
 The extension starts for every `.html` file, so it first checks that the page uses Kbach
-(`isKbachDocument`): it loads `@kbach/browser` or a `kbach.js`, sets
+(`isKbachDocument`): it loads `kbach-browser` or a `kbach.js`, sets
 `window.kbachConfig`, loads a `kbach.config.js`, or its project has Kbach. Otherwise it
 does nothing.
 
 - **`<kb-icon>` and `<kb-brand>`** are suggested by VS Code's own HTML support, not by
   `extension.ts`: `contributes.html.customData` points at `dist/kbach-icons.html-data.json`, which
-  the build copies from `@kbach/icons` (`dist/html-data.json`). It works in every HTML file,
+  the build copies from `kbach-icons` (`dist/html-data.json`). It works in every HTML file,
   whatever `kbach.detect` says. Build `packages/icons` first.
 - **A small tag reader finds `class` attributes** (`readHtmlTag`). The JavaScript scanner
   can't be used: an apostrophe in a sentence would confuse it. Values with template
@@ -183,7 +183,7 @@ same from the command line, and needs an Azure DevOps token.
 
 - **`version` must be three plain numbers.** The Marketplace refuses `-beta.1`; the
   "Preview" badge comes from `"preview": true`.
-- **Keep the `@kbach/core-engine` and `@kbach/react` versions equal to the workspace's,**
+- **Keep the `kbach-core-engine` and `kbach-react` versions equal to the workspace's,**
   or npm installs a second copy and the tests run against that one.
 - The icon must be a PNG.
 - The README is the Marketplace page.

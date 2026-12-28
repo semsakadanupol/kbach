@@ -24,7 +24,7 @@ export function patchViteConfig(source: string): PatchResult {
         this.traverse(path);
       },
       visitImportDeclaration(path: any) {
-        if (path.node.source.value === '@kbach/react/vite') {
+        if (path.node.source.value === 'kbach-react/vite') {
           hasImport = true;
           const spec = (path.node.specifiers ?? []).find((s: any) => n.ImportSpecifier.check(s) && s.imported.name === 'kbach');
           if (spec) localName = spec.local.name;
@@ -39,7 +39,7 @@ export function patchViteConfig(source: string): PatchResult {
     if (!hasImport) {
       const body = ast.program.body;
       const lastImport = body.findLastIndex((node: any) => n.ImportDeclaration.check(node));
-      body.splice(lastImport + 1, 0, b.importDeclaration([b.importSpecifier(b.identifier('kbach'))], b.stringLiteral('@kbach/react/vite')));
+      body.splice(lastImport + 1, 0, b.importDeclaration([b.importSpecifier(b.identifier('kbach'))], b.stringLiteral('kbach-react/vite')));
     }
     if (!hasPlugin) {
       const react = plugins.elements.findIndex((el: any) => isCallTo(el, 'react'));

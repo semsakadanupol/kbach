@@ -29,14 +29,14 @@ pub fn build_property_rule(name: &str) -> BuiltRule {
 }
 
 /// Which selector form `build_rule` writes. react-native-web doesn't pass `className` to the page,
-/// so @kbach/react-native's Expo Web path puts the classes in a `data-kb` attribute (through
+/// so kbach-react-native's Expo Web path puts the classes in a `data-kb` attribute (through
 /// `dataSet`) and needs `[data-kb~="..."]` selectors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SelectorMode {
     /// `.escaped\:class\:text` — real Tailwind's own shape, used by
-    /// `@kbach/react` against a literal DOM `className`.
+    /// `kbach-react` against a literal DOM `className`.
     Class,
-    /// `[data-kb~="literal:class:text"]`, for @kbach/react-native on Expo Web. An attribute value
+    /// `[data-kb~="literal:class:text"]`, for kbach-react-native on Expo Web. An attribute value
     /// is a quoted string, so only quotes and backslashes are escaped (`escape_attr_value`), which
     /// stops a crafted value from breaking out of the quotes.
     DataAttribute,

@@ -1,4 +1,4 @@
-import { BASE_UTILITIES } from '@kbach/react/tools';
+import { BASE_UTILITIES } from 'kbach-react/tools';
 
 /**
  * One-edit typo fixes (delete, swap, replace, insert), as the engine's `suggest_correction` makes,

@@ -8,7 +8,7 @@
  * ```
  *
  * The build's scanner reads the strings in `clsx(...)` calls. The same code as
- * @kbach/react-native's clsx.ts.
+ * kbach-react-native's clsx.ts.
  */
 
 /** Anything `clsx` accepts as one argument — recursively, for arrays. */

@@ -4,7 +4,7 @@ import { findFirstExisting } from '../../fsFind';
 import { rel } from '../../ui';
 import type { DoctorCheckResult } from '../types';
 
-const PLUGIN_ENTRY = '@kbach/react-native/babel-plugin';
+const PLUGIN_ENTRY = 'kbach-react-native/babel-plugin';
 
 /** RN/Expo counterpart to viteWiring.ts's check — see its own doc comment for the shared pattern. */
 export function checkBabelPluginWiring(root: string): DoctorCheckResult {

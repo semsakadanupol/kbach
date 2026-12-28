@@ -1,4 +1,4 @@
-// The published @kbach/react-native on the web, in jsdom: each web entry, through require() and
+// The published kbach-react-native on the web, in jsdom: each web entry, through require() and
 // through ESM import, loads its engine and writes a class's CSS into the page. The files are
 // CommonJS only, so import() checks that ESM apps still get their named exports.
 const path = require('node:path');
@@ -9,7 +9,7 @@ const { window } = new JSDOM('<!doctype html><html><head></head><body></body></h
 Object.assign(globalThis, { window, document: window.document, localStorage: window.localStorage, getComputedStyle: window.getComputedStyle, __DEV__: false });
 window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 
-const dist = path.join(path.dirname(require.resolve('@kbach/react-native/package.json')), 'dist');
+const dist = path.join(path.dirname(require.resolve('kbach-react-native/package.json')), 'dist');
 const css = () =>
   [...document.querySelectorAll('style')].map((s) => s.textContent + [...(s.sheet?.cssRules ?? [])].map((r) => r.cssText).join('\n')).join('\n') +
   [...(document.adoptedStyleSheets ?? [])].flatMap((s) => [...s.cssRules].map((r) => r.cssText)).join('\n');

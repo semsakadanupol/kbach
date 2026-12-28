@@ -1,9 +1,9 @@
-# @kbach/cli
+# kbach-cli
 
 Sets up [Kbach](https://kbach.vercel.app) in your project, and checks it.
 
 ```sh
-npx @kbach/cli init
+npx kbach-cli init
 ```
 
 It works with Vite, Next.js and Expo. It shows its plan and asks
@@ -19,8 +19,8 @@ set up is left alone. Run it with no command to pick one from a menu.
 | `ai [folder]` | Adds Kbach's rules for AI assistants to your project |
 | `help [command]` | Explains a command |
 
-In a monorepo, name the app (`npx @kbach/cli init apps/web`), or run it at the root
-and pick one. After `npm install -g @kbach/cli` you can write just `kbach init`.
+In a monorepo, name the app (`npx kbach-cli init apps/web`), or run it at the root
+and pick one. After `npm install -g kbach-cli` you can write just `kbach init`.
 
 | Option | |
 | :-- | :-- |
@@ -34,9 +34,9 @@ and pick one. After `npm install -g @kbach/cli` you can write just `kbach init`.
 
 | Framework | Installs | Edits |
 | :-- | :-- | :-- |
-| Vite | `@kbach/react` | `vite.config`, and the entry file |
-| Next.js | `@kbach/react` | `postcss.config`, and `globals.css` |
-| Expo | `@kbach/react-native` | `babel.config.js` |
+| Vite | `kbach-react` | `vite.config`, and the entry file |
+| Next.js | `kbach-react` | `postcss.config`, and `globals.css` |
+| Expo | `kbach-react-native` | `babel.config.js` |
 
 Your formatting and comments stay. If a config file has an unusual shape, `init`
 doesn't guess: it prints the lines to paste in yourself.

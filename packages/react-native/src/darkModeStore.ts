@@ -3,12 +3,12 @@ import { getTheme } from './theme';
 
 /**
  * The dark-mode store: one module-level store is the source of truth; ThemeProvider and useTheme
- * are optional wrappers around it. The same design as @kbach/react's darkModeStore.ts, except:
+ * are optional wrappers around it. The same design as kbach-react's darkModeStore.ts, except:
  *
  * 1. On a phone, no storage of its own: React Native has no built-in localStorage, and this package
  *    won't force a native dependency on everyone. The mode starts at 'system'; use
  *    `<ThemeProvider persist>` or call setGlobalThemeMode() at startup to restore one. On Expo Web it
- *    keeps the choice in `localStorage['kbach-theme']`, as @kbach/react does, and `<KbachStyles />`'s
+ *    keeps the choice in `localStorage['kbach-theme']`, as kbach-react does, and `<KbachStyles />`'s
  *    script reads the same key before the first paint.
  * 2. Expo Web uses this file too, and its `dark:` CSS needs the page attribute or class, so
  *    `applyToDom` writes it. Native has no `document`, so there it does nothing.

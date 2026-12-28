@@ -1,4 +1,4 @@
-// The published @kbach/react-native's JSX runtime, with the react-native stub: groups and compose
+// The published kbach-react-native's JSX runtime, with the react-native stub: groups and compose
 // on its JS engine, the one Expo Go and Expo builds use.
 //   node rn-check.cjs
 const path = require('node:path');
@@ -8,7 +8,7 @@ const RN = require('react-native');
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.__DEV__ = false;
-const dist = path.join(path.dirname(require.resolve('@kbach/react-native/package.json')), 'dist');
+const dist = path.join(path.dirname(require.resolve('kbach-react-native/package.json')), 'dist');
 const { jsx } = require(path.join(dist, 'jsx-runtime.js'));
 const { applyKbachConfig, toggleGlobalDarkMode, getGlobalDarkMode } = require(path.join(dist, 'index.js'));
 // (console noise from React's test renderer isn't part of the result)

@@ -6,12 +6,12 @@ import { runScriptCommand } from '../pm';
 import { rel } from '../ui';
 import { aiRulesStep, darkModeStep, editStep, finish, installStep, type Answers, type Flow } from './steps';
 
-const PACKAGE = '@kbach/react';
+const PACKAGE = 'kbach-react';
 const VITE_CONFIG_NAMES = ['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs'];
 
 const VITE_SNIPPET = `import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { kbach } from '@kbach/react/vite';
+import { kbach } from 'kbach-react/vite';
 
 export default defineConfig({ plugins: [kbach(), react()] });`;
 

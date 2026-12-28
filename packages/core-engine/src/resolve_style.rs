@@ -32,7 +32,7 @@ pub const STATE_HOLD_MARKER: &str = "_kbon";
 
 /// Classes that style nothing themselves: `group` and `peer` only mark elements for `group-hover:`
 /// and `peer-hover:`. Resolving to nothing would look like an unknown class, so they're listed.
-/// Same list as @kbach/react's `MARKER_CLASSES`.
+/// Same list as kbach-react's `MARKER_CLASSES`.
 const MARKER_UTILITIES: &[&str] = &["group", "peer"];
 
 /// `"group"`/`"peer"`, or a named one (`"group/sidebar"`, `"peer/field"`; see

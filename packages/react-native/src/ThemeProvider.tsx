@@ -13,7 +13,7 @@ export interface ThemeStorageAdapter {
   setItem(key: string, value: string): Promise<void>;
 }
 
-const PERSIST_STORAGE_KEY = 'kbach-theme'; // same key @kbach/react's web version uses, for parity — no actual collision risk, each platform has its own storage
+const PERSIST_STORAGE_KEY = 'kbach-theme'; // same key kbach-react's web version uses, for parity — no actual collision risk, each platform has its own storage
 
 function isThemeMode(value: string | null): value is ThemeMode {
   return value === 'light' || value === 'dark' || value === 'system';

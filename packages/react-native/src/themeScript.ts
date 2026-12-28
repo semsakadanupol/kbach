@@ -3,7 +3,7 @@ import type { ThemeMode } from './darkModeStore';
 /**
  * The script `<KbachStyles />` puts in the HTML on Expo Web: it marks `<html>` with the saved theme
  * before the first paint, so a visitor who chose dark mode doesn't see the light page for a moment.
- * The same as @kbach/react's themeScript.ts.
+ * The same as kbach-react's themeScript.ts.
  *
  * It reads `localStorage['kbach-theme']` ('light' | 'dark' | 'system'; darkModeStore.ts writes it),
  * falls back to `defaultMode`, and sets both `dark`/`light` on `<html>` (the 'class' strategy) and

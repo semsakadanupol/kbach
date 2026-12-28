@@ -76,7 +76,7 @@ function spliceGeneratedCss(root: Root, { start, end }: { start: number; end: nu
 /**
  * `postcss.config.js`:
  * ```js
- * module.exports = { plugins: { '@kbach/react/postcss': {} } };
+ * module.exports = { plugins: { 'kbach-react/postcss': {} } };
  * ```
  * Fills the CSS file that has the `kbach:start`/`kbach:end` markers (usually `app/globals.css`).
  * Other CSS files pass through untouched, without a scan.

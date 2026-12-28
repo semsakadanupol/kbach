@@ -1,5 +1,5 @@
 {
-  "name": "@kbach/browser",
+  "name": "kbach-browser",
   "version": "0.0.1-beta.0",
   "description": "Kbach from a CDN: one <script> tag styles a plain HTML page with Kbach's utility classes. No build step, no bundler, no React.",
   "keywords": [
@@ -45,7 +45,7 @@
     "lint": "tsc --noEmit"
   },
   "devDependencies": {
-    "@kbach/react": "*",
+    "kbach-react": "*",
     "esbuild": "^0.28.2",
     "jsdom": "^30.0.1",
     "tsup": "^9.0.0",

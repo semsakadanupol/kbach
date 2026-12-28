@@ -1,8 +1,8 @@
 import type { ColorEntry, ContainerConfig, EngineTheme } from './defaultTheme';
 
 /**
- * A `kbach.config.js`: a copy of @kbach/react's `KbachConfig`. Importing it would pull in React.
- * The merge below is a copy of @kbach/react's `resolveKbachConfig`; keep them the same.
+ * A `kbach.config.js`: a copy of kbach-react's `KbachConfig`. Importing it would pull in React.
+ * The merge below is a copy of kbach-react's `resolveKbachConfig`; keep them the same.
  */
 export interface KbachConfig {
   darkMode?: 'attribute' | 'class' | 'media';
@@ -120,7 +120,7 @@ function resolveColors(
   return resolved;
 }
 
-/** Merges a config into `base`. A copy of @kbach/react's `resolveKbachConfig`. */
+/** Merges a config into `base`. A copy of kbach-react's `resolveKbachConfig`. */
 export function resolveKbachConfig(config: KbachConfig, base: EngineTheme): EngineTheme {
   let theme: EngineTheme = { ...base, ...config.theme };
 

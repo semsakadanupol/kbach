@@ -1,4 +1,4 @@
-# @kbach/browser
+# kbach-browser
 
 Kbach's utility classes for a plain HTML page. One script tag: no build, no npm, no
 React.
@@ -9,7 +9,7 @@ React.
 <!doctype html>
 <html>
   <head>
-    <script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>
+    <script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
   </head>
   <body>
     <button class="rounded-lg bg-blue-6 px-4 py-2 text-white hover:(bg-blue-7 shadow-lg)">
@@ -23,8 +23,8 @@ It styles every `class` on the page, and the ones you add later. Colors go from 
 (lightest) to 12 (darkest): `bg-blue-6`, not `bg-blue-500`.
 
 On a real site, put an exact version in the address:
-`https://cdn.jsdelivr.net/npm/@kbach/browser@<version>`. For production apps,
-[`@kbach/react`](https://www.npmjs.com/package/@kbach/react) is better: it makes the
+`https://cdn.jsdelivr.net/npm/kbach-browser@<version>`. For production apps,
+[`kbach-react`](https://www.npmjs.com/package/kbach-react) is better: it makes the
 CSS when you build, so the page is never unstyled while it loads.
 
 ## Settings
@@ -39,7 +39,7 @@ Put them **before** the script:
     compose: { btn: 'px-4 py-2 rounded-lg bg-brand text-white' },
   };
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
 
 <button class="btn" onclick="Kbach.toggle()">Light or dark</button>
 ```
@@ -62,7 +62,7 @@ Copy `dist/kbach.js` and `dist/kbach_core_engine_bg.wasm` into the same folder. 
 
 ## For AI assistants
 
-AI models know Tailwind CSS, not Kbach. Run `npx @kbach/cli ai` to add Kbach's
+AI models know Tailwind CSS, not Kbach. Run `npx kbach-cli ai` to add Kbach's
 rules to your project, or give your assistant the `llms.txt` in this package.
 
 ## License

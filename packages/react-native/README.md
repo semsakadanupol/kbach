@@ -1,7 +1,7 @@
-# @kbach/react-native
+# kbach-react-native
 
 Utility classes for Expo. The same class names and config as
-[`@kbach/react`](https://www.npmjs.com/package/@kbach/react). Plain JavaScript, no
+[`kbach-react`](https://www.npmjs.com/package/kbach-react). Plain JavaScript, no
 native code: it runs in Expo Go, in Expo builds on Android and iOS, and on Expo Web.
 
 **Documentation: [kbach.vercel.app](https://kbach.vercel.app)**
@@ -15,12 +15,12 @@ native code: it runs in Expo Go, in Expo builds on Android and iOS, and on Expo 
 ## Install
 
 ```sh
-npx @kbach/cli init
+npx kbach-cli init
 ```
 
 It finds Expo and sets everything up. To do it by hand:
 
-1. `npm install @kbach/react-native`
+1. `npm install kbach-react-native`
 2. Add the plugin to `babel.config.js`. **It's needed everywhere, Expo Go included;**
    without it `className` does nothing.
 
@@ -29,7 +29,7 @@ It finds Expo and sets everything up. To do it by hand:
      api.cache(true);
      return {
        presets: ['babel-preset-expo'],
-       plugins: ['@kbach/react-native/babel-plugin'],
+       plugins: ['kbach-react-native/babel-plugin'],
      };
    };
    ```
@@ -73,7 +73,7 @@ hyphen: `'surface-dim': '#121318'`.
 `dark:` follows the phone's setting. For a button:
 
 ```tsx
-import { useTheme } from '@kbach/react-native';
+import { useTheme } from 'kbach-react-native';
 
 const { isDark, toggle } = useTheme();
 ```
@@ -90,7 +90,7 @@ and the page arrives with its CSS and the saved light/dark choice, so a reload d
 flash:
 
 ```tsx
-import { KbachStyles } from '@kbach/react-native';
+import { KbachStyles } from 'kbach-react-native';
 import { Slot } from 'expo-router';
 
 export default function RootLayout() {
@@ -110,7 +110,7 @@ for words that must be right at once, write both and pick with `dark:hidden` and
 ## Colors and changing values
 
 ```tsx
-import { setDynamicToken, useColors } from '@kbach/react-native';
+import { setDynamicToken, useColors } from 'kbach-react-native';
 
 const colors = useColors();
 colors.blue[6];      // '#3b82f6'
@@ -127,14 +127,14 @@ Set a token's first value inside your root component, not at the top of a file.
 `Button`, `Paragraph` and `H1` to `H6` become the matching HTML element:
 
 ```tsx
-import { Button, H1 } from '@kbach/react-native';
+import { Button, H1 } from 'kbach-react-native';
 
 <H1 className="text-2xl font-bold">Page title</H1>
 ```
 
 ## For AI assistants
 
-AI models know Tailwind CSS, not Kbach. Run `npx @kbach/cli ai` to add Kbach's
+AI models know Tailwind CSS, not Kbach. Run `npx kbach-cli ai` to add Kbach's
 rules to your project, or give your assistant the `llms.txt` in this package.
 
 ## License

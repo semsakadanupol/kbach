@@ -18,5 +18,5 @@ export default defineConfig({
   clean: true,
   // The engine's glue finds its .wasm next to itself, so it stays a dependency, not bundled. "vite"
   // and "postcss" are only used by the plugin entries.
-  external: ['@kbach/core-engine', '@kbach/core-engine/node', 'vite', 'postcss'],
+  external: ['kbach-core-engine', 'kbach-core-engine/node', 'vite', 'postcss'],
 });

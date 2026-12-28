@@ -1,5 +1,5 @@
 {
-  "name": "@kbach/react",
+  "name": "kbach-react",
   "version": "0.0.1-beta.0",
   "description": "A utility-first styling engine for React, powered by a Rust/WASM core: Tailwind CSS-compatible utility class names with Kbach's own color palette.",
   "keywords": [
@@ -160,7 +160,7 @@
     "generate:vocabulary": "node scripts/generate-vocabulary.mjs src/tools/generatedVocabulary.ts"
   },
   "dependencies": {
-    "@kbach/core-engine": "0.0.1-beta.0"
+    "kbach-core-engine": "0.0.1-beta.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

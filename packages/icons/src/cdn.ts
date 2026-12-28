@@ -6,7 +6,7 @@ import { iconNames } from './paths';
 /**
  * The CDN script, `dist/kb-icons.js`, for a plain HTML page:
  *
- *   <script src="https://cdn.jsdelivr.net/npm/@kbach/icons"></script>
+ *   <script src="https://cdn.jsdelivr.net/npm/kbach-icons"></script>
  *   <kb-icon name="home" class="size-5 text-ink"></kb-icon>
  *   <kb-icon name="heart" variant="solid" animate="beat" class="text-rose-6"></kb-icon>
  *

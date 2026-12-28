@@ -1,5 +1,5 @@
 /**
- * @kbach/react-native/jsx-runtime for Android and iOS (the JS engine in ./jsEngine).
+ * kbach-react-native/jsx-runtime for Android and iOS (the JS engine in ./jsEngine).
  *
  * A replacement for react/jsx-runtime that turns `className` into `style`, since View and Text have
  * no `className`. It supports layout, color, spacing, border, typography, `dark:`, `active:`

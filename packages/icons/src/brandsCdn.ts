@@ -5,7 +5,7 @@ import { defineBrandElement } from './brandsElement';
  * The brands' CDN script, `dist/kb-brands.js`, for a plain HTML page. Its own file, so a page
  * without logos doesn't load them:
  *
- *   <script src="https://cdn.jsdelivr.net/npm/@kbach/icons/dist/kb-brands.js"></script>
+ *   <script src="https://cdn.jsdelivr.net/npm/kbach-icons/dist/kb-brands.js"></script>
  *   <kb-brand name="github" class="size-5"></kb-brand>
  *   <kb-brand name="youtube" variant="badge" label="Our YouTube channel" class="size-8"></kb-brand>
  *

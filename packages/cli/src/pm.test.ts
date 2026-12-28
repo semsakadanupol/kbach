@@ -48,7 +48,7 @@ describe('detectPackageManager', () => {
 
 describe('commands to show', () => {
   it('spells install and run the way each package manager does', () => {
-    expect(installCommand('npm', '@kbach/react')).toBe('npm install @kbach/react');
+    expect(installCommand('npm', 'kbach-react')).toBe('npm install kbach-react');
     expect(installCommand('yarn', 'x', true)).toMatch(/^yarn add x -(D|-dev)$/);
     expect(runScriptCommand('npm', 'dev')).toBe('npm run dev');
     expect(runScriptCommand('pnpm', 'dev')).toBe('pnpm dev');

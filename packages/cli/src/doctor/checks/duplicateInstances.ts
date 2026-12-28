@@ -71,7 +71,7 @@ function checkOne(root: string, packageName: string): DoctorCheckResult {
   return {
     label,
     status: 'fail',
-    fix: `Found ${nested.length} extra ${packageName} instance(s) nested under another package${versionNote} — add a metro.config.js resolver.resolveRequest override pointing '${packageName}' at ${topLevel} (see "Monorepos" in @kbach/react-native's AGENTS.md).`,
+    fix: `Found ${nested.length} extra ${packageName} instance(s) nested under another package${versionNote} — add a metro.config.js resolver.resolveRequest override pointing '${packageName}' at ${topLevel} (see "Monorepos" in kbach-react-native's AGENTS.md).`,
   };
 }
 

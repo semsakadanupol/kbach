@@ -8,8 +8,8 @@ import { installedVersion } from '../installed';
 import { markWritten, rel } from '../ui';
 import { aiRulesStep, createStep, editStep, finish, installStep, type Answers, type Flow } from './steps';
 
-const PACKAGE = '@kbach/react-native';
-const PLUGIN_ENTRY = '@kbach/react-native/babel-plugin';
+const PACKAGE = 'kbach-react-native';
+const PLUGIN_ENTRY = 'kbach-react-native/babel-plugin';
 
 const BABEL_SNIPPET = `module.exports = function (api) {
   api.cache(true);

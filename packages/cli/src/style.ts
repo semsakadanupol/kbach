@@ -1,6 +1,6 @@
 /**
- * Terminal colors, a copy of @kbach/react's terminalWarn.ts: the CLI runs in projects that don't
- * have @kbach/react. Keep the two the same.
+ * Terminal colors, a copy of kbach-react's terminalWarn.ts: the CLI runs in projects that don't
+ * have kbach-react. Keep the two the same.
  */
 const useColor = !!process.stdout?.isTTY && !process.env.NO_COLOR;
 const paint = (code: string, s: string) => (useColor ? `\x1b[${code}m${s}\x1b[0m` : s);

@@ -1,4 +1,4 @@
-# `@kbach/react-native`: reference for contributors and AI assistants
+# `kbach-react-native`: reference for contributors and AI assistants
 
 Kbach for Expo. Each `className` becomes a **style object at render time**. It
 ships no native code, so it runs in Expo Go as well as in Expo builds. The config file, colors, variants and the engine are in the
@@ -24,12 +24,12 @@ ships no native code, so it runs in Expo Go as well as in Expo builds. The confi
 ## Set up
 
 ```sh
-npx @kbach/cli init
+npx kbach-cli init
 ```
 
 It does everything below and is safe to run again. By hand:
 
-1. `npm install @kbach/react-native`
+1. `npm install kbach-react-native`
 2. Add the plugin to `babel.config.js`:
 
    ```js
@@ -37,7 +37,7 @@ It does everything below and is safe to run again. By hand:
      api.cache(true);
      return {
        presets: ['babel-preset-expo'],
-       plugins: ['@kbach/react-native/babel-plugin'],
+       plugins: ['kbach-react-native/babel-plugin'],
      };
    };
    ```
@@ -126,12 +126,12 @@ styles with CSS, so all of them work there.
 ## Dark mode
 
 ```tsx
-import { useTheme } from '@kbach/react-native';
+import { useTheme } from 'kbach-react-native';
 const { mode, isDark, setMode, toggle } = useTheme();
 ```
 
 No setup or provider needed. On Expo Web the store keeps the choice in
-`localStorage['kbach-theme']` itself (the same key as `@kbach/react`). On a phone, to
+`localStorage['kbach-theme']` itself (the same key as `kbach-react`). On a phone, to
 remember it, pass any `{ getItem, setItem }` storage:
 
 ```tsx
@@ -163,7 +163,7 @@ Expo Web is real CSS and has none of these limits.
 A value you can change while the app runs, like a CSS variable:
 
 ```tsx
-import { setDynamicToken, useDynamicToken } from '@kbach/react-native';
+import { setDynamicToken, useDynamicToken } from 'kbach-react-native';
 
 setDynamicToken('sidebar-width', '240px');
 <View className="w-[var(--sidebar-width)]" />;
@@ -215,7 +215,7 @@ names to the app's own `node_modules`. A normal single project never has this.
 
 | From | What |
 | :-- | :-- |
-| `@kbach/react-native` | Classes: `resolveStyle`, `clsx` |
+| `kbach-react-native` | Classes: `resolveStyle`, `clsx` |
 | | Theme: `defaultTheme`, `getTheme`, `setTheme`, `resolveKbachConfig`, `applyKbachConfig`, `useColors` |
 | | Server rendering: `KbachStyles` (Expo Web: CSS and saved theme in the HTML; a phone renders its children) |
 | | Dark mode: `useTheme`, `ThemeProvider`, `getGlobalDarkMode`, `getGlobalThemeMode`, `setGlobalThemeMode`, `toggleGlobalDarkMode`, `subscribeGlobalDarkMode` |

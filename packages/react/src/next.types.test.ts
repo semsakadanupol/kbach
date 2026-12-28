@@ -18,7 +18,7 @@ describe('withKbach with a typed NextConfig', () => {
     expect(wrapped.cacheComponents).toBe(true);
     expect(Object.keys(wrapped.turbopack?.rules ?? {})).toEqual(['*.svg', '*.{js,jsx,ts,tsx,mjs,mts}']);
     const out = wrapped.webpack!({ module: { rules: [] } }, {} as never) as { module: { rules: { use?: string }[] } };
-    expect(out.module.rules.map((r) => r.use)).toEqual(['@kbach/react/loader']);
+    expect(out.module.rules.map((r) => r.use)).toEqual(['kbach-react/loader']);
     expect(Object.keys(empty.turbopack?.rules ?? {})).toEqual(['*.{js,jsx,ts,tsx,mjs,mts}']);
   });
 });

@@ -153,11 +153,11 @@ describe('resolveThemeJsonForDir', () => {
     expect(isKnownToken('bg-brand', fresh)).toBe(false);
   });
 
-  it("a @kbach/react project gets that binding's default surface color; a native or binding-less one doesn't", async () => {
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { '@kbach/react': '1.0.0' } }), 'utf-8');
+  it("a kbach-react project gets that binding's default surface color; a native or binding-less one doesn't", async () => {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { 'kbach-react': '1.0.0' } }), 'utf-8');
     expect(isKnownToken('bg-surface', await resolveThemeJsonForDir(dir))).toBe(true);
 
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { '@kbach/react-native': '1.0.0', '@kbach/react': '1.0.0' } }), 'utf-8');
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { 'kbach-react-native': '1.0.0', 'kbach-react': '1.0.0' } }), 'utf-8');
     invalidateThemeJsonForRoot(dir);
     expect(isKnownToken('bg-surface', await resolveThemeJsonForDir(dir))).toBe(false);
 
@@ -166,8 +166,8 @@ describe('resolveThemeJsonForDir', () => {
     expect(isKnownToken('bg-surface', await resolveThemeJsonForDir(dir))).toBe(false);
   });
 
-  it("a @kbach/react project's kbach.config.js merges over the WEB default (surface survives extend)", async () => {
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ devDependencies: { '@kbach/react': '1.0.0' } }), 'utf-8');
+  it("a kbach-react project's kbach.config.js merges over the WEB default (surface survives extend)", async () => {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ devDependencies: { 'kbach-react': '1.0.0' } }), 'utf-8');
     writeFileSync(join(dir, 'kbach.config.js'), "module.exports = { extend: { colors: { brand: '#ff6b35' } } };", 'utf-8');
     const themeJson = await resolveThemeJsonForDir(dir);
     expect(isKnownToken('bg-surface', themeJson)).toBe(true);

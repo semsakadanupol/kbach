@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockInit = vi.fn(() => Promise.resolve());
 const mockGenerateCss = vi.fn((classString: string, _themeJson: string) => `/* css for ${classString} */`);
 
-vi.mock('@kbach/core-engine', () => ({
+vi.mock('kbach-core-engine', () => ({
   default: mockInit,
   generate_css: mockGenerateCss,
 }));

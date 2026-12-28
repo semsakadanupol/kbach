@@ -69,10 +69,10 @@ describe('the Next.js side', () => {
     expect(config.reactStrictMode).toBe(true);
     const rules = config.turbopack!.rules!;
     expect(rules['*.svg']).toBe(userRule);
-    expect(Object.values(rules).some((r) => JSON.stringify(r).includes('@kbach/react/loader'))).toBe(true);
+    expect(Object.values(rules).some((r) => JSON.stringify(r).includes('kbach-react/loader'))).toBe(true);
     const webpack = config.webpack!({ module: { rules: [{ test: 'own' }] } }, {}) as { marker?: boolean; module: { rules: { use?: string; test?: unknown }[] } };
     expect(webpack.marker).toBe(true);
     expect(webpack.module.rules[0]!.test).toBe('own');
-    expect(webpack.module.rules.at(-1)!.use).toBe('@kbach/react/loader');
+    expect(webpack.module.rules.at(-1)!.use).toBe('kbach-react/loader');
   });
 });

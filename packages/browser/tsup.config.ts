@@ -4,7 +4,7 @@ import { defineConfig } from 'tsup';
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string };
 
 /**
- * One classic script, `dist/kbach.js`, with everything bundled in: @kbach/react's runtime (from its
+ * One classic script, `dist/kbach.js`, with everything bundled in: kbach-react's runtime (from its
  * src/) and the engine's glue. A script tag has no node_modules to load them from.
  *
  * The glue's own `import.meta.url` lookup never runs, because src/index.ts always passes the .wasm

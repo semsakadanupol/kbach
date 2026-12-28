@@ -1,6 +1,6 @@
-# Brand logos in @kbach/icons
+# Brand logos in kbach-icons
 
-The logos in `@kbach/icons/brands` come from [Simple Icons](https://simpleicons.org) 16.41.0,
+The logos in `kbach-icons/brands` come from [Simple Icons](https://simpleicons.org) 16.41.0,
 which releases its work under CC0. **Each logo is a trademark of its owner.** Including one here
 gives no right to use it: use a logo to point to the brand's own product or page, as its
 guidelines allow, and read those guidelines before anything else (a logo on your own product,

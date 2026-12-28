@@ -1,5 +1,5 @@
 /**
- * @kbach/react/jsx-dev-runtime: the development JSX runtime. It reuses `jsx`/`jsxs`, then adds
+ * kbach-react/jsx-dev-runtime: the development JSX runtime. It reuses `jsx`/`jsxs`, then adds
  * `_source`/`_self` so React DevTools shows the original file and line.
  */
 

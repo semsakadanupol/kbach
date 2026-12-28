@@ -37,8 +37,8 @@ describe('package.json exports — CommonJS only, so the web WASM ships once', (
 });
 
 /**
- * No top-level `"import"` for native entries. With one, Metro resolved `@kbach/react-native`
- * through "import" (index.mjs) and `@kbach/react-native/jsx-dev-runtime` through "require" in the
+ * No top-level `"import"` for native entries. With one, Metro resolved `kbach-react-native`
+ * through "import" (index.mjs) and `kbach-react-native/jsx-dev-runtime` through "require" in the
  * same bundle, giving two copies of darkModeStore.ts, and `dark:` stopped following the toggle.
  */
 describe('package.json exports — no top-level "import" condition for native entries', () => {

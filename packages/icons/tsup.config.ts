@@ -3,7 +3,7 @@ import { defineConfig } from 'tsup';
 // Four builds, each also making the brand logos' files (brands*, kb-brands.js), which have their
 // own entries so an app without logos never loads them. The "build" script empties dist/ first, so none of them cleans.
 export default defineConfig([
-  // The set and the element for bundlers: ESM and CommonJS, as @kbach/react ships. No shared
+  // The set and the element for bundlers: ESM and CommonJS, as kbach-react ships. No shared
   // chunk: each file stands alone (the docs' playground loads one as a single module).
   {
     entry: {
@@ -30,7 +30,7 @@ export default defineConfig([
     external: ['react'],
     banner: { js: '"use client";' },
   },
-  // React Native's <Icon>: CommonJS only, like @kbach/react-native (Metro then has one format to
+  // React Native's <Icon>: CommonJS only, like kbach-react-native (Metro then has one format to
   // pick). native.web is Expo Web's, chosen by the "browser" and "node" conditions.
   {
     entry: {

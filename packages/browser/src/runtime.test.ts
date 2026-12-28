@@ -3,12 +3,12 @@ import { createRequire } from 'node:module';
 
 // The real engine (its Node build) in place of the browser loader; everything else is real.
 vi.mock('../../react/src/wasmLoader', async () => {
-  // Resolved from @kbach/react's wasmLoader.ts, the same copy the real bundle uses (see scripts/copy-wasm.mjs).
+  // Resolved from kbach-react's wasmLoader.ts, the same copy the real bundle uses (see scripts/copy-wasm.mjs).
   // A plain path, not `new URL(...)`: under jsdom the global URL is jsdom's, which createRequire rejects.
   const { dirname, join } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
   const reactLoader = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'react', 'src', 'wasmLoader.ts');
-  const { generate_css, expand_groups } = createRequire(reactLoader)('@kbach/core-engine/node') as {
+  const { generate_css, expand_groups } = createRequire(reactLoader)('kbach-core-engine/node') as {
     generate_css(classString: string, themeJson: string): string;
     expand_groups(classString: string): string;
   };

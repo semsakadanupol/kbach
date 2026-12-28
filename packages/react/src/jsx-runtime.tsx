@@ -1,5 +1,5 @@
 /**
- * @kbach/react/jsx-runtime: React's JSX runtime, with every element's `className` resolved through
+ * kbach-react/jsx-runtime: React's JSX runtime, with every element's `className` resolved through
  * `kb()`. Nothing re-renders on hover, dark mode or width: the CSS does that.
  */
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { suggestCorrection } from './suggestCorrection';
-import { BASE_UTILITIES } from '@kbach/react/tools';
+import { BASE_UTILITIES } from 'kbach-react/tools';
 
 describe('suggestCorrection', () => {
   it('suggests a correction for a one-character deletion typo', () => {

@@ -1,7 +1,7 @@
 {
-  "name": "@kbach/core-engine",
+  "name": "kbach-core-engine",
   "version": "0.0.1-beta.0",
-  "description": "Rust/WASM utility-class resolution engine powering @kbach/react and @kbach/react-native.",
+  "description": "Rust/WASM utility-class resolution engine powering kbach-react and kbach-react-native.",
   "keywords": [
     "kbach",
     "css",

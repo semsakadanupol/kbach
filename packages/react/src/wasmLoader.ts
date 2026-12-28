@@ -1,4 +1,4 @@
-import init, { expand_groups as wasmExpandGroups, generate_css as wasmGenerateCss } from '@kbach/core-engine';
+import init, { expand_groups as wasmExpandGroups, generate_css as wasmGenerateCss } from 'kbach-core-engine';
 
 let readyPromise: Promise<void> | null = null;
 let ready = false;
@@ -9,7 +9,7 @@ export function initKbach(): Promise<void> {
 }
 
 /**
- * `initKbach()` with the `.wasm`'s location. Not exported from index.ts: @kbach/browser uses it,
+ * `initKbach()` with the `.wasm`'s location. Not exported from index.ts: kbach-browser uses it,
  * since a classic script has no `import.meta.url` to find the file from. `undefined` is the default
  * lookup. Shares the same promise.
  */
@@ -28,7 +28,7 @@ export function isKbachReady(): boolean {
 
 /**
  * A class string with its variant groups expanded (`hover:(a b)` → `hover:a hover:b`), nothing
- * resolved. Not exported; @kbach/browser uses it to rewrite a grouped `class` attribute. Needs the
+ * resolved. Not exported; kbach-browser uses it to rewrite a grouped `class` attribute. Needs the
  * engine loaded.
  */
 export function expandGroups(classString: string): string {

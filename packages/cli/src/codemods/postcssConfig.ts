@@ -1,6 +1,6 @@
 import { b, isModuleExports, isProperty, isString, isWired, n, patchSource, pluginsProperty, visit, type PatchResult } from './ast';
 
-const PLUGIN_ENTRY = '@kbach/react/postcss';
+const PLUGIN_ENTRY = 'kbach-react/postcss';
 
 /**
  * The object a PostCSS config exports: `module.exports = {…}`, `export default {…}`, or `const
@@ -40,7 +40,7 @@ function findExportedConfigObject(ast: any): any {
 }
 
 /**
- * Adds `'@kbach/react/postcss': {}` to `plugins`, as an object or an array, whichever the config
+ * Adds `'kbach-react/postcss': {}` to `plugins`, as an object or an array, whichever the config
  * uses (an object when there's none). Running it again changes nothing.
  */
 export function patchPostcssConfig(source: string): PatchResult {

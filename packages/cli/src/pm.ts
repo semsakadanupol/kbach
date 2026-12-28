@@ -61,7 +61,7 @@ function runInstall(pm: PackageManager, args: string[], root: string): Promise<v
   });
 }
 
-/** The command a person would type to add `pkg`: "pnpm add @kbach/react". */
+/** The command a person would type to add `pkg`: "pnpm add kbach-react". */
 export function installCommand(pm: PackageManager, pkg: string, dev = false): string {
   return [pm, ...INSTALL_ARGS[pm], pkg, ...(dev ? [DEV_FLAG[pm]] : [])].join(' ');
 }

@@ -15,7 +15,7 @@ describe('patchViteConfig', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.changed).toBe(true);
-    expect(result.code).toContain("import { kbach } from '@kbach/react/vite';");
+    expect(result.code).toContain("import { kbach } from 'kbach-react/vite';");
     expect(result.code).toMatch(/plugins:\s*\[kbach\(\),\s*react\(\)\]/);
   });
 
@@ -29,7 +29,7 @@ describe('patchViteConfig', () => {
   it('respects an existing import under a different local name instead of adding a duplicate import', () => {
     const source = `import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { kbach as myKbach } from '@kbach/react/vite';
+import { kbach as myKbach } from 'kbach-react/vite';
 
 export default defineConfig({
   plugins: [react()],
@@ -39,8 +39,8 @@ export default defineConfig({
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.changed).toBe(true);
-    // Only ever inserted once — no second '@kbach/react/vite' import line.
-    expect(result.code.match(/@kbach\/react\/vite/g)).toHaveLength(1);
+    // Only ever inserted once — no second 'kbach-react/vite' import line.
+    expect(result.code.match(/kbach-react\/vite/g)).toHaveLength(1);
     expect(result.code).toMatch(/plugins:\s*\[myKbach\(\),\s*react\(\)\]/);
   });
 

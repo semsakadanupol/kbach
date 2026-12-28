@@ -1,5 +1,5 @@
 // The little of react-native-svg that native.tsx draws with. The package is an optional peer:
-// only apps that import @kbach/icons/react-native on a phone install it, so it isn't a
+// only apps that import kbach-icons/react-native on a phone install it, so it isn't a
 // dependency here.
 declare module 'react-native-svg' {
   import type { ComponentType, ReactNode } from 'react';

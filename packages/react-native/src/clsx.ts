@@ -7,7 +7,7 @@
  * // "px-4 py-2 bg-blue-6" (when isActive is true and disabled is false)
  * ```
  *
- * The same file is in @kbach/react.
+ * The same file is in kbach-react.
  */
 
 /** Anything `clsx` accepts as one argument — recursively, for arrays. */

@@ -58,7 +58,7 @@ pub struct ThemeConfig {
     pub container: ContainerConfig,
     /// Custom `@keyframes` (`kbach.config.js`'s `extend.keyframes`): name -> the block's body as
     /// CSS, e.g. `"0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) }"`.
-    /// `@kbach/react`'s `resolveKbachConfig` turns the config's object form into this text.
+    /// `kbach-react`'s `resolveKbachConfig` turns the config's object form into this text.
     /// Written, under its own name, by any `animation` that names it. Web only.
     #[serde(default)]
     pub keyframes: HashMap<String, String>,

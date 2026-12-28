@@ -1,4 +1,4 @@
-# `@kbach/cli`: reference for contributors and AI assistants
+# `kbach-cli`: reference for contributors and AI assistants
 
 Sets Kbach up in a project and checks it. The config file, colors and the engine
 are in the
@@ -6,14 +6,14 @@ are in the
 
 | Command | What it does |
 | :-- | :-- |
-| `npx @kbach/cli init [folder]` | Installs the right package and edits the config files. Safe to run again |
-| `npx @kbach/cli doctor [folder]` | Checks a project and changes nothing. Exits with 1 if a check fails, so it works in CI |
-| `npx @kbach/cli ai [folder]` | Writes Kbach's rules for AI assistants into the project. `init` offers it too |
-| `npx @kbach/cli help [command]` | Help for one command. `<command> --help` does the same |
+| `npx kbach-cli init [folder]` | Installs the right package and edits the config files. Safe to run again |
+| `npx kbach-cli doctor [folder]` | Checks a project and changes nothing. Exits with 1 if a check fails, so it works in CI |
+| `npx kbach-cli ai [folder]` | Writes Kbach's rules for AI assistants into the project. `init` offers it too |
+| `npx kbach-cli help [command]` | Help for one command. `<command> --help` does the same |
 
 With no command, in a terminal, it asks which one, and starts on `doctor` if Kbach is
 installed, else `init`. Without a terminal it prints the help. After
-`npm i -g @kbach/cli`, the command is just `kbach`.
+`npm i -g kbach-cli`, the command is just `kbach`.
 
 | Option | |
 | :-- | :-- |
@@ -33,11 +33,11 @@ init?"). `src/args.ts` parses; `src/help.ts` has the help pages.
 
 | Found | Framework | Installs |
 | :-- | :-- | :-- |
-| `expo` | Expo | `@kbach/react-native` |
-| `vite`, `react` and a `vite.config.*` file, no `react-native` | Vite | `@kbach/react` |
-| `next` | Next.js | `@kbach/react` |
+| `expo` | Expo | `kbach-react-native` |
+| `vite`, `react` and a `vite.config.*` file, no `react-native` | Vite | `kbach-react` |
+| `next` | Next.js | `kbach-react` |
 
-`react-native` without `expo` sets up nothing: `@kbach/react-native` is made for Expo, so
+`react-native` without `expo` sets up nothing: `kbach-react-native` is made for Expo, so
 `init` and `doctor` print `WITHOUT_EXPO_HINT` (add Expo with `npx install-expo-modules`).
 
 If it finds more than one, `init` asks. If it finds none, it looks for a monorepo's

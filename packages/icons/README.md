@@ -1,4 +1,4 @@
-# @kbach/icons
+# kbach-icons
 
 Kbach's icon set: more than 550 icons with one look, drawn for a 24 × 24 box with a round
 1.5px stroke. Each comes in three looks (outline, solid, duotone) and can draw itself, pop,
@@ -9,11 +9,11 @@ plain HTML, and you size and color them with classes, like text. Plus 350 brand 
 ## React
 
 ```sh
-npm install @kbach/icons
+npm install kbach-icons
 ```
 
 ```jsx
-import { Icon } from '@kbach/icons/react';
+import { Icon } from 'kbach-icons/react';
 
 <Icon name="home" className="size-5 text-ink" />
 <Icon name="heart" variant="solid" animate="pop" />
@@ -25,12 +25,12 @@ import { Icon } from '@kbach/icons/react';
 ## React Native (Expo)
 
 ```sh
-npm install @kbach/icons
+npm install kbach-icons
 npx expo install react-native-svg
 ```
 
 ```jsx
-import { Icon } from '@kbach/icons/react-native';
+import { Icon } from 'kbach-icons/react-native';
 
 <Icon name="home" className="size-6 text-ink dark:text-white" />
 ```
@@ -40,8 +40,8 @@ Expo Web draws a plain `<svg>` and doesn't need react-native-svg.
 ## HTML
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@kbach/browser"></script>
-<script src="https://cdn.jsdelivr.net/npm/@kbach/icons"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-icons"></script>
 
 <kb-icon name="home" class="size-5 text-ink"></kb-icon>
 <kb-icon name="bell" variant="duotone" animate="wiggle" trigger="hover"></kb-icon>
@@ -52,7 +52,7 @@ inside the quotes. Without it, if you installed the package, add this to
 `.vscode/settings.json`:
 
 ```json
-{ "html.customData": ["./node_modules/@kbach/icons/dist/html-data.json"] }
+{ "html.customData": ["./node_modules/kbach-icons/dist/html-data.json"] }
 ```
 
 ## Looks and animations
@@ -85,7 +85,7 @@ colors: the full-color logo, gradients and all, for Google, Instagram, Chrome, F
 WhatsApp and 40 more) and `badge` (on a rounded square of its color).
 
 ```jsx
-import { BrandIcon } from '@kbach/icons/brands/react'; // or '/brands/react-native'
+import { BrandIcon } from 'kbach-icons/brands/react'; // or '/brands/react-native'
 
 <BrandIcon name="github" className="size-6" title="GitHub" />
 <BrandIcon name="instagram" variant="brand" />
@@ -93,13 +93,13 @@ import { BrandIcon } from '@kbach/icons/brands/react'; // or '/brands/react-nati
 ```
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@kbach/icons/dist/kb-brands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-icons/dist/kb-brands.js"></script>
 
 <kb-brand name="youtube" variant="brand" label="YouTube"></kb-brand>
 ```
 
 The logos live in their own files: an app that only uses `Icon` doesn't load them.
-`brandNames` and `brandGroups` (from `@kbach/icons/brands`) list them. They come from
+`brandNames` and `brandGroups` (from `kbach-icons/brands`) list them. They come from
 [Simple Icons](https://simpleicons.org) and [gilbarbara/logos](https://github.com/gilbarbara/logos)
 (both CC0), but **each logo is a trademark of its owner**: use it to point to that brand, as
 its guidelines allow. `BRANDS.md` lists every logo with its guidelines.
@@ -110,11 +110,11 @@ the first (a menu for phones, another for wide screens), give each its own `id`:
 
 ## Names
 
-`import { iconNames, iconGroups } from '@kbach/icons'` lists them all, and every
+`import { iconNames, iconGroups } from 'kbach-icons'` lists them all, and every
 icon is shown on the docs site. The paths themselves are `ICON_PATHS`, and
 `iconPlan()` says what each look draws, if you'd like to draw them your own way.
 `iconSvg('bell', { variant: 'solid', size: 48, color: '#e11d48' })` gives a whole `.svg`
-file's text, and `brandSvg('github', 'brand')` (from `@kbach/icons/brands`) a logo's. With `animate` (and `trigger`), an svg you paste into your own HTML moves,
+file's text, and `brandSvg('github', 'brand')` (from `kbach-icons/brands`) a logo's. With `animate` (and `trigger`), an svg you paste into your own HTML moves,
 where the page has `ICON_MOTION_CSS`, and `iconMotionCss('bell')` for `auto`.
 
 MIT

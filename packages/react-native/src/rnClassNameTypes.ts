@@ -4,7 +4,7 @@
  *
  * scripts/append-classname-types.mjs appends this file to dist/index.d.ts and dist/index.web.d.ts
  * after the build (an import gets dropped by the d.ts rollup). Importing anything from
- * '@kbach/react-native' brings it in.
+ * 'kbach-react-native' brings it in.
  *
  * Each interface below is an empty `export interface XProps extends Readonly<...> {}` in React
  * Native's types, so adding a member is safe. `ImageProps`, `TouchableOpacityProps` and

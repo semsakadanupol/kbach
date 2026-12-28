@@ -1,4 +1,4 @@
-# `@kbach/icons`: reference for contributors and AI assistants
+# `kbach-icons`: reference for contributors and AI assistants
 
 Kbach's icon set: more than 550 icons drawn for a 24 × 24 box with a 1.5px round stroke, in
 twelve groups, plus 350 brand logos ([Brand logos](#brand-logos)). One list of paths, in three
@@ -6,12 +6,12 @@ looks, with thirteen animations, drawn three ways:
 
 | Where | Use | Size and color |
 | :-- | :-- | :-- |
-| React on the web | `import { Icon } from '@kbach/icons/react'`, then `<Icon name="home" className="size-5 text-ink" />` | 1em and `currentColor` until classes say otherwise |
-| React Native (Expo) | `import { Icon } from '@kbach/icons/react-native'`, then the same JSX | 24 and black until `size-*` / `text-*` say otherwise |
-| Plain HTML | `<script src="https://cdn.jsdelivr.net/npm/@kbach/icons"></script>`, then `<kb-icon name="home" class="size-5 text-ink"></kb-icon>` | 1em and `currentColor`, like text |
+| React on the web | `import { Icon } from 'kbach-icons/react'`, then `<Icon name="home" className="size-5 text-ink" />` | 1em and `currentColor` until classes say otherwise |
+| React Native (Expo) | `import { Icon } from 'kbach-icons/react-native'`, then the same JSX | 24 and black until `size-*` / `text-*` say otherwise |
+| Plain HTML | `<script src="https://cdn.jsdelivr.net/npm/kbach-icons"></script>`, then `<kb-icon name="home" class="size-5 text-ink"></kb-icon>` | 1em and `currentColor`, like text |
 
 The names are in `iconNames`, the groups in `iconGroups`
-(`import { iconNames, iconGroups } from '@kbach/icons'`); the type is `IconName`. A wrong
+(`import { iconNames, iconGroups } from 'kbach-icons'`); the type is `IconName`. A wrong
 name is a type error in TypeScript and draws nothing at run time.
 
 **The icons are hidden from screen readers** unless they're given a meaning:
@@ -189,10 +189,10 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 
 | Where | Use |
 | :-- | :-- |
-| React | `import { BrandIcon } from '@kbach/icons/brands/react'`, then `<BrandIcon name="github" className="size-6" />` |
-| React Native (Expo) | `import { BrandIcon } from '@kbach/icons/brands/react-native'`, the same JSX |
-| Plain HTML | `<script src="https://cdn.jsdelivr.net/npm/@kbach/icons/dist/kb-brands.js"></script>`, then `<kb-brand name="github"></kb-brand>` |
-| Data only | `import { brandPlan, brandSvg, brandNames, brandGroups, BRAND_ICONS } from '@kbach/icons/brands'` |
+| React | `import { BrandIcon } from 'kbach-icons/brands/react'`, then `<BrandIcon name="github" className="size-6" />` |
+| React Native (Expo) | `import { BrandIcon } from 'kbach-icons/brands/react-native'`, the same JSX |
+| Plain HTML | `<script src="https://cdn.jsdelivr.net/npm/kbach-icons/dist/kb-brands.js"></script>`, then `<kb-brand name="github"></kb-brand>` |
+| Data only | `import { brandPlan, brandSvg, brandNames, brandGroups, BRAND_ICONS } from 'kbach-icons/brands'` |
 
 - **Three looks,** `variant` (`brandPlan()` in `brands.ts`): `mono` (the default, the text's
   color), `brand` (the full-color logo, `art`, where the brand has one, `hasBrandArt()`: its
@@ -291,9 +291,9 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 
 | Subpath | Build | Why |
 | :-- | :-- | :-- |
-| `.`, `./element` | ESM and CommonJS | As `@kbach/react` ships |
+| `.`, `./element` | ESM and CommonJS | As `kbach-react` ships |
 | `./react` | ESM and CommonJS, its own build with a `"use client";` banner | Only the React file is a client module; the set and the element stay plain |
-| `./react-native` | CommonJS only, with `react-native`, `browser` and `node` conditions | As `@kbach/react-native`: Metro gets one format. `node` is Expo's server rendering, which must get the web build |
+| `./react-native` | CommonJS only, with `react-native`, `browser` and `node` conditions | As `kbach-react-native`: Metro gets one format. `node` is Expo's server rendering, which must get the web build |
 | CDN (`unpkg`, `jsdelivr`, `./kb-icons.js`) | One classic script, not minified | So it can be read; jsDelivr minifies it |
 | `./brands`, `./brands/element`, `./brands/react` | ESM and CommonJS | Their own files, so the logos (about 200 KB, most of it the full-color ones; Safari's alone is 35 KB) stay out of the icons' bundles. `packageExports.test.ts` checks it |
 | `./brands/react-native` | CommonJS, the same conditions as `./react-native` | |
@@ -302,7 +302,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 `react`, `react-native` and `react-native-svg` are all **optional** peers: the
 HTML script needs none of them, React needs only `react`, and only phone builds
 need react-native-svg (`npx expo install react-native-svg`). `react-native` starts at
-0.81, as in `@kbach/react-native`.
+0.81, as in `kbach-react-native`.
 
 ## Adding an icon
 
@@ -328,7 +328,7 @@ need react-native-svg (`npx expo install react-native-svg`). `react-native` star
 | Nothing on the phone, and Metro can't find react-native-svg | Install it: `npx expo install react-native-svg` |
 | A black icon on a dark phone screen | React Native has no inherited color. Give it a `text-*` class (with `dark:`) or `color` |
 | `<kb-icon>` is empty | The name is wrong, or the script isn't on the page. `KbachIcons.names` lists the names |
-| `<kb-icon>` ignores `size-5` | Kbach's own CDN script (`@kbach/browser`) isn't on the page, so the class has no CSS |
+| `<kb-icon>` ignores `size-5` | Kbach's own CDN script (`kbach-browser`) isn't on the page, so the class has no CSS |
 | An icon sits a little low next to text in React | It's an inline `<svg>`. Put it in a flex row, or add `inline-block align-middle` |
 | A solid icon is a plain blob, or a part comes out wrong | Its job is wrong: give that part another letter in `SOLID_OVERRIDES` (`solid.ts`), or draw it again in `SOLID_PATHS` (`solidPaths.ts`), then `npm run meta`. A right but flat one wants a line in `SOLID_DETAILS` |
 | `paths.test.ts` says meta.generated.ts is out of date | Run `npm run meta` |

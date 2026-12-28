@@ -66,7 +66,7 @@ export async function runDoctor(flags: DoctorFlags): Promise<number> {
     } else if (apps.length) {
       p.log.warn('This is a monorepo root. Check an app:');
       const width = Math.max(...apps.map((a) => a.path.length)) + 3;
-      p.log.message(apps.map((a) => `npx @kbach/cli doctor ${a.path.padEnd(width)}${gray(FRAMEWORK_LABEL[a.framework])}`).join('\n'));
+      p.log.message(apps.map((a) => `npx kbach-cli doctor ${a.path.padEnd(width)}${gray(FRAMEWORK_LABEL[a.framework])}`).join('\n'));
     } else {
       p.log.warn('No Vite, Next.js or Expo found in package.json, so there is nothing to check.');
     }
@@ -85,7 +85,7 @@ export async function runDoctor(flags: DoctorFlags): Promise<number> {
   }
 
   if (failed.some((r) => FIXED_BY_INIT.test(r.label))) {
-    p.log.info(`Most of this is fixed by: npx @kbach/cli init${flags.folder ? ` ${flags.folder}` : ''}`);
+    p.log.info(`Most of this is fixed by: npx kbach-cli init${flags.folder ? ` ${flags.folder}` : ''}`);
   }
 
   const time = gray(`${results.length} checks in ${elapsed(started)}`);

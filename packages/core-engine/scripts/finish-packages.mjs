@@ -1,5 +1,5 @@
 // After wasm-pack: takes out what it adds for publishing dist/ and dist-node/
-// as packages of their own. They ship inside @kbach/core-engine, whose own
+// as packages of their own. They ship inside kbach-core-engine, whose own
 // package.json, README and LICENSE are the real ones: wasm-pack's copies named
 // another package, "kbach-core-engine 0.0.0", inside it (and its .gitignore of
 // "*" would hide the files from npm pack).

@@ -1,8 +1,8 @@
 /**
- * `@kbach/react/loader`: expands variant groups in a source file's strings, so the
+ * `kbach-react/loader`: expands variant groups in a source file's strings, so the
  * flat classes reach the page (`className="hover:(a b)"` → `className="hover:a hover:b"`). For
  * bundlers with no Vite plugin: Next.js (Turbopack or webpack; `withKbach()` from
- * `@kbach/react/next` adds it). A webpack-style loader, which Turbopack runs too. The PostCSS
+ * `kbach-react/next` adds it). A webpack-style loader, which Turbopack runs too. The PostCSS
  * plugin still makes the CSS; it reads the groups itself.
  */
 import { expandGroups } from './vite-plugin/wasmNode';

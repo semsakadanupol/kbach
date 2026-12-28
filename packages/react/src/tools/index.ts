@@ -1,4 +1,4 @@
-// @kbach/react/tools: what tools built on Kbach need, the same code the plugins run (used by the
+// kbach-react/tools: what tools built on Kbach need, the same code the plugins run (used by the
 // docs playground and kbach-vscode).
 //
 // - formatKbachCSS: rules written as kbach.css has them, between KBACH_START and KBACH_END.

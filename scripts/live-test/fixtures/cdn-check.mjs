@@ -1,9 +1,9 @@
-// The published @kbach/browser from jsDelivr, in jsdom, on a page with groups and compose names.
-//   node cdn-check.mjs <@kbach/browser version>
+// The published kbach-browser from jsDelivr, in jsdom, on a page with groups and compose names.
+//   node cdn-check.mjs <kbach-browser version>
 import { JSDOM } from 'jsdom';
 
 const version = process.argv[2];
-const src = `https://cdn.jsdelivr.net/npm/@kbach/browser@${version}`;
+const src = `https://cdn.jsdelivr.net/npm/kbach-browser@${version}`;
 const html = `<!doctype html><html><head>
 <script>
   window.kbachConfig = {
@@ -42,7 +42,7 @@ try {
     .join('\n');
   const check = (ok, msg) => ok || fail.push(msg);
   const cls = (id) => window.document.getElementById(id).getAttribute('class');
-  check(fetched.some((u) => u.includes(`@kbach/browser@${version}/dist/kbach_core_engine_bg.wasm`)), `the wasm came from ${fetched.join(', ')}`);
+  check(fetched.some((u) => u.includes(`kbach-browser@${version}/dist/kbach_core_engine_bg.wasm`)), `the wasm came from ${fetched.join(', ')}`);
   check(cls('g') === 'p-4 hover:bg-blue-7 hover:shadow-lg dark:text-white dark:hover:underline', `the group wasn't expanded on the page: ${cls('g')}`);
   check(css.includes('.hover\\:bg-blue-7:hover'), 'no rule for hover:bg-blue-7');
   check(css.includes('.dark\\:hover\\:underline'), 'no rule for dark:hover:underline');

@@ -221,9 +221,9 @@ ${list.map((g) => `  { name: ${quote(g.name)}, brands: [${Object.keys(g.brands).
     .filter(([, i]) => i.license && /^CC-BY/.test(i.license.type))
     .map(([, i]) => `- ${i.title}: ${CREDITS[i.slug] ?? `used under ${i.license!.type}.`}`);
 
-  const notice = `# Brand logos in @kbach/icons
+  const notice = `# Brand logos in kbach-icons
 
-The logos in \`@kbach/icons/brands\` come from [Simple Icons](https://simpleicons.org) ${version},
+The logos in \`kbach-icons/brands\` come from [Simple Icons](https://simpleicons.org) ${version},
 which releases its work under CC0. **Each logo is a trademark of its owner.** Including one here
 gives no right to use it: use a logo to point to the brand's own product or page, as its
 guidelines allow, and read those guidelines before anything else (a logo on your own product,

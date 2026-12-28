@@ -14,7 +14,7 @@ describe('resolveKbachConfig', () => {
     setTheme(defaultTheme);
   });
 
-  it('compose: class strings by name, an array joined, empty ones left out, like @kbach/react', () => {
+  it('compose: class strings by name, an array joined, empty ones left out, like kbach-react', () => {
     const theme = resolveKbachConfig({ compose: { btn: ' px-4 py-2 ', card: ['p-4', 'rounded-xl'], empty: '' } });
     expect(theme.compose).toEqual({ btn: 'px-4 py-2', card: 'p-4 rounded-xl' });
   });
@@ -65,7 +65,7 @@ describe('resolveKbachConfig', () => {
     expect((theme.colors.brandSoft as { dark: string }).dark).toBe('rgba(255,140,90,0.3)');
   });
 
-  it('a { light, dark } pair, as @kbach/react writes it, is a mode-aware color too', () => {
+  it('a { light, dark } pair, as kbach-react writes it, is a mode-aware color too', () => {
     const theme = resolveKbachConfig({
       extend: { colors: { surface: { light: '#ffffff', dark: 'gray-11' }, brand: '#ff6b35', ring: { light: 'brand/30', dark: 'brand/60' } } },
     });

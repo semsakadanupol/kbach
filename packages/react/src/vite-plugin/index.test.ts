@@ -168,7 +168,7 @@ describe('kbach() plugin — kbach.config auto-discovery across module formats',
   // runs the built plugin in a subprocess.
   it('loads kbach.config.js with import() in an ESM-type project ("type": "module")', () => {
     const builtPlugin = join(__dirname, '..', '..', 'dist', 'vite-plugin.mjs');
-    if (!existsSync(builtPlugin)) throw new Error(builtPlugin + ' not found. Build first: npm run build -w @kbach/react');
+    if (!existsSync(builtPlugin)) throw new Error(builtPlugin + ' not found. Build first: npm run build -w kbach-react');
     dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
     mkdirSync(join(dir, 'src'));
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ type: 'module' }), 'utf-8');
@@ -364,7 +364,7 @@ describe('kbach() plugin — kbach.config.js reload', () => {
   // plugin runs in a subprocess.
   it('reloads an ES-module kbach.config.js too (real Node, built plugin)', () => {
     const builtPlugin = join(__dirname, '..', '..', 'dist', 'vite-plugin.mjs');
-    if (!existsSync(builtPlugin)) throw new Error(builtPlugin + ' not found. Build first: npm run build -w @kbach/react');
+    if (!existsSync(builtPlugin)) throw new Error(builtPlugin + ' not found. Build first: npm run build -w kbach-react');
     dir = mkdtempSync(join(tmpdir(), 'kbach-test-'));
     const script = join(dir, 'reload.mjs');
     writeFileSync(

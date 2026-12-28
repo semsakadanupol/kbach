@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classesWithOffsets } from '@kbach/react/tools';
+import { classesWithOffsets } from 'kbach-react/tools';
 import { groupVariantAt, ungroupAt, removeClassAt, applyEdit } from './classActions';
 
 const at = (text: string, word: string) => text.indexOf(word) + 1;

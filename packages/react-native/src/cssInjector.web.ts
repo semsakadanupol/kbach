@@ -1,7 +1,7 @@
 /**
  * Adds `<style>` rules for Expo Web's `[data-kb~="..."]` selectors (see nativeBridge.web.ts), in
- * cascade order. A copy of @kbach/react's kb.ts injector, so this package doesn't depend on
- * @kbach/react. No reset: react-native-web has its own.
+ * cascade order. A copy of kbach-react's kb.ts injector, so this package doesn't depend on
+ * kbach-react. No reset: react-native-web has its own.
  *
  * On a server (Expo Web's "server" and "static" output) there's no page to add to: the rules are
  * kept instead, in the same order, and `<KbachStyles />` writes them into the HTML.

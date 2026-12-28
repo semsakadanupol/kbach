@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { pageLoadsKbach } from './htmlConfig';
 
-/** The languages the extension reads. `html`: a plain page on @kbach/browser. */
+/** The languages the extension reads. `html`: a plain page on kbach-browser. */
 export const LANGUAGES = ['javascript', 'javascriptreact', 'typescript', 'typescriptreact', 'html'];
 
 export const CONFIG_FILES = ['kbach.config.js', 'kbach.config.cjs', 'kbach.config.mjs'];
@@ -26,9 +26,9 @@ const SKIPPED_FILE = /(?:\.min\.[cm]?js|\.d\.[cm]?ts|\.generated\.[cm]?[jt]sx?|\
 // A bigger file is a bundle, or data. Checking it on every keystroke would slow the editor down.
 const MAX_LENGTH = 1_000_000;
 
-/** `import … from '@kbach/…'`, `require('@kbach/…')` or `import('@kbach/…')`. */
+/** `import … from 'kbach-…'`, `require('kbach-…')` or `import('kbach-…')`. */
 export function importsKbach(code: string): boolean {
-  return /(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(\s*|^\s*import\s*)['"]@kbach\//m.test(code);
+  return /(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(\s*|^\s*import\s*)['"]kbach-/m.test(code);
 }
 
 interface PackageJson {
@@ -50,7 +50,7 @@ const allDeps = (pkg: PackageJson) => ({ ...pkg.peerDependencies, ...pkg.devDepe
 /**
  * What a folder says about Kbach, walking up from it:
  * - a `kbach.config.*` on the way: Kbach;
- * - a package.json with an `@kbach/*` package: Kbach;
+ * - a package.json with a `kbach-*` package: Kbach;
  * - a package.json with other dependencies: that's the project, and it doesn't use Kbach. Stop.
  *   (A Tailwind app inside a Kbach monorepo stays quiet.)
  * - a package.json with no dependencies (`{"type":"module"}` in a subfolder): keep going.
@@ -66,7 +66,7 @@ export function detectFolder(startDir: string, stopAt: readonly string[] = []): 
     const pkg = readPackageJson(dir);
     if (pkg) {
       const deps = allDeps(pkg);
-      const kbach = Object.keys(deps).find((d) => d.startsWith('@kbach/'));
+      const kbach = Object.keys(deps).find((d) => d.startsWith('kbach-'));
       if (kbach) return { active: true, reason: `${kbach} in package.json`, source: join(dir, 'package.json') };
       if (Object.keys(deps).length > 0) {
         project = join(dir, 'package.json');
@@ -79,7 +79,7 @@ export function detectFolder(startDir: string, stopAt: readonly string[] = []): 
     dir = parent;
   }
   return project
-    ? { active: false, reason: 'This project has no @kbach/ package and no kbach.config.js', source: project }
+    ? { active: false, reason: 'This project has no kbach- package and no kbach.config.js', source: project }
     : { active: false, reason: 'Not in a project that uses Kbach' };
 }
 
@@ -100,7 +100,7 @@ export interface DetectOptions {
 /**
  * Whether the extension works in this file, the way Prettier decides with its ignore list and
  * config: the language, then dependencies and build output, then the file itself (a page that
- * loads Kbach, an `@kbach/` import), then its project.
+ * loads Kbach, a `kbach-` import), then its project.
  *
  * `filePath` is null for an unsaved file: only its text can say.
  */
@@ -112,7 +112,7 @@ export function detectFile(filePath: string | null, languageId: string, text: st
   if (text.length > MAX_LENGTH) return { active: false, reason: 'Too large to check: over a million characters' };
 
   if (languageId === 'html' ? pageLoadsKbach(text) : importsKbach(text)) {
-    return { active: true, reason: languageId === 'html' ? 'This page loads Kbach' : 'This file imports @kbach/' };
+    return { active: true, reason: languageId === 'html' ? 'This page loads Kbach' : 'This file imports kbach-' };
   }
 
   let folder: FileStatus | undefined;
@@ -126,5 +126,5 @@ export function detectFile(filePath: string | null, languageId: string, text: st
     if (folder.active) return folder;
   }
   if (options.always) return { active: true, reason: 'kbach.detect is "always"' };
-  return folder ?? { active: false, reason: 'An unsaved file that doesn’t import @kbach/' };
+  return folder ?? { active: false, reason: 'An unsaved file that doesn’t import kbach-' };
 }

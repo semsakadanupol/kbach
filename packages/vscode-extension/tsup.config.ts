@@ -8,5 +8,5 @@ export default defineConfig({
   clean: true,
   // "vscode" comes from the editor. The engine's glue finds its .wasm next to itself, so it stays a
   // separate file.
-  external: ['vscode', '@kbach/core-engine', '@kbach/core-engine/node'],
+  external: ['vscode', 'kbach-core-engine', 'kbach-core-engine/node'],
 });

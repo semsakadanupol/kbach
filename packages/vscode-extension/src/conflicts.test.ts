@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classesWithOffsets } from '@kbach/react/tools';
+import { classesWithOffsets } from 'kbach-react/tools';
 import { findConflicts, conflictMessage, escapeClass, cssShape } from './conflicts';
 import { resolveToken, DEFAULT_THEME_JSON } from './engine';
 import { nativeUnsupportedReason } from './nativeUnsupported';

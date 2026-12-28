@@ -121,7 +121,7 @@ pub fn generate_css(class_string: &str, theme_json: &str) -> String {
 }
 
 /// `generate_css` with `[data-kb~="..."]` selectors (`css::build_rule_for_attribute`), for
-/// @kbach/react-native on Expo Web. react-native-web doesn't pass `className` to the page but does
+/// kbach-react-native on Expo Web. react-native-web doesn't pass `className` to the page but does
 /// pass `dataSet`, so elements get `dataSet={{ kb: className }}`. See `css::SelectorMode`.
 pub(crate) fn resolve_class_string_for_attribute(class_string: &str, theme_json: &str) -> String {
     let theme = match theme::parse_theme_cached(theme_json) {
@@ -145,7 +145,7 @@ pub fn generate_css_attr(class_string: &str, theme_json: &str) -> String {
     resolve_class_string_for_attribute(class_string, theme_json)
 }
 
-/// Resolves `class_string` to a flat React Native style object as JSON. @kbach/react-native's JS
+/// Resolves `class_string` to a flat React Native style object as JSON. kbach-react-native's JS
 /// engine is a copy of this (its parity test compares the two), and the docs' playground and class
 /// tables call it for their React Native previews.
 #[wasm_bindgen]

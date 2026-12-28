@@ -1,5 +1,5 @@
 {
-  "name": "@kbach/icons",
+  "name": "kbach-icons",
   "version": "0.0.1-beta.0",
   "description": "Kbach's icon set: one drawing for React, React Native (Expo) and plain HTML, in outline, solid and duotone, with animations, sized and colored with classes like text, plus 340+ brand logos.",
   "keywords": [

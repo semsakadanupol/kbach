@@ -92,7 +92,7 @@
             "always"
           ],
           "enumDescriptions": [
-            "Only where Kbach is used: the file imports `@kbach/`, the page loads Kbach, or the project has an `@kbach/*` package or a `kbach.config.js`.",
+            "Only where Kbach is used: the file imports `kbach-`, the page loads Kbach, or the project has a `kbach-*` package or a `kbach.config.js`.",
             "Every JavaScript, TypeScript and HTML file."
           ],
           "default": "project",
@@ -160,9 +160,9 @@
     "publish:marketplace": "node -e \"require('fs').copyFileSync('../../LICENSE','LICENSE')\" && npx @vscode/vsce publish --no-dependencies"
   },
   "devDependencies": {
-    "@kbach/core-engine": "0.0.1-beta.0",
-    "@kbach/icons": "0.0.1-beta.0",
-    "@kbach/react": "0.0.1-beta.0",
+    "kbach-core-engine": "0.0.1-beta.0",
+    "kbach-icons": "0.0.1-beta.0",
+    "kbach-react": "0.0.1-beta.0",
     "@types/node": "^22.20.8",
     "@types/vscode": "^1.97.0",
     "esbuild": "^0.28.2",

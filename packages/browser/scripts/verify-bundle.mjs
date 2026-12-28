@@ -23,8 +23,8 @@ const cases = [
   {
     name: 'short CDN URL',
     script: minified,
-    scriptSrc: 'https://cdn.jsdelivr.net/npm/@kbach/browser',
-    expectedWasm: `https://cdn.jsdelivr.net/npm/@kbach/browser@${version}/dist/kbach_core_engine_bg.wasm`,
+    scriptSrc: 'https://cdn.jsdelivr.net/npm/kbach-browser',
+    expectedWasm: `https://cdn.jsdelivr.net/npm/kbach-browser@${version}/dist/kbach_core_engine_bg.wasm`,
   },
   {
     name: 'self-hosted',

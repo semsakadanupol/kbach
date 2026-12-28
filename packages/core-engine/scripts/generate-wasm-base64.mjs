@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes a TS file with the built WASM as a base64 string, for @kbach/react-native's
+// Writes a TS file with the built WASM as a base64 string, for kbach-react-native's
 // nativeBridge.web.ts, which loads it with `initSync({ module })`.
 //
 // The default `init()` fetches the .wasm through `new URL(..., import.meta.url)`. Vite handles

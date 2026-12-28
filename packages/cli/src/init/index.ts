@@ -70,7 +70,7 @@ async function pickTarget(root: string, start: string): Promise<Target | null> {
   const apps = findApps(root);
   if (apps.length) {
     if (!isInteractive()) {
-      p.log.error(`${where === 'this folder' ? 'This folder' : where} is a monorepo. Pick the app to set up:\n${apps.map((a) => `  npx @kbach/cli init ${a.path}`).join('\n')}`);
+      p.log.error(`${where === 'this folder' ? 'This folder' : where} is a monorepo. Pick the app to set up:\n${apps.map((a) => `  npx kbach-cli init ${a.path}`).join('\n')}`);
       return null;
     }
     const app = await choose(
@@ -81,7 +81,7 @@ async function pickTarget(root: string, start: string): Promise<Target | null> {
   }
 
   if (!existsSync(join(root, 'package.json'))) {
-    p.log.error(`There's no package.json in ${where}. Run init in your app's folder, or name it: npx @kbach/cli init apps/web`);
+    p.log.error(`There's no package.json in ${where}. Run init in your app's folder, or name it: npx kbach-cli init apps/web`);
     return null;
   }
   if (!isInteractive()) {

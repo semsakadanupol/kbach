@@ -9,12 +9,12 @@ import { defaultTheme } from '../theme';
  * The JS engine must give the same style object as the Rust engine (`resolve_style_json` from
  * core-engine's Node WASM build, the same code as the Android `.so`).
  *
- * Needs core-engine built (`npm run build -w @kbach/core-engine`). It fails instead of skipping
+ * Needs core-engine built (`npm run build -w kbach-core-engine`). It fails instead of skipping
  * when it isn't, because a skipped parity test looks like a passing one.
  */
 const enginePath = join(__dirname, '..', '..', '..', 'core-engine', 'dist-node', 'kbach_core_engine.js');
 if (!existsSync(enginePath)) {
-  throw new Error(`parity.test.ts: ${enginePath} not found. Build core-engine first: npm run build -w @kbach/core-engine`);
+  throw new Error(`parity.test.ts: ${enginePath} not found. Build core-engine first: npm run build -w kbach-core-engine`);
 }
 const { resolve_style_json } = createRequire(__filename)(enginePath) as {
   resolve_style_json(classString: string, themeJson: string, colorScheme: string, pressed: boolean, width: number): string;

@@ -6,7 +6,7 @@ import type { DoctorCheckResult } from '../types';
 /** Reads the installed version, not the range package.json asks for. */
 export function checkPackageInstalled(
   root: string,
-  pkg: '@kbach/react' | '@kbach/react-native',
+  pkg: 'kbach-react' | 'kbach-react-native',
   pm: PackageManager = 'npm',
 ): DoctorCheckResult {
   const label = `${pkg} installed`;

@@ -4,8 +4,8 @@ const path = require('path');
 const fs = require('fs');
 
 /**
- * Adds a `@jsxImportSource @kbach/react-native` comment to each app file, so Metro's JSX goes
- * through @kbach/react-native/jsx-runtime. Done per file, not as a global preset option, so
+ * Adds a `@jsxImportSource kbach-react-native` comment to each app file, so Metro's JSX goes
+ * through kbach-react-native/jsx-runtime. Done per file, not as a global preset option, so
  * node_modules and React Native's own code keep the normal runtime.
  *
  * It also applies `kbach.config.js` when one exists, so apps don't call `applyKbachConfig` by hand.
@@ -29,7 +29,7 @@ function samePath(a, b) {
  * No try/catch around the require: a broken config should fail the bundle where people can see it.
  */
 function buildConfigStatement(template, configPath) {
-  return template(`require('@kbach/react-native').applyKbachConfig(require(${JSON.stringify(configPath)}));`)();
+  return template(`require('kbach-react-native').applyKbachConfig(require(${JSON.stringify(configPath)}));`)();
 }
 
 /** `configRoot` (an option) is where `kbach.config.js` is: the folder Metro runs in by default. */
@@ -50,7 +50,7 @@ module.exports = function kbachReactNativeBabelPlugin({ template }, options) {
       const comments = file.ast.comments || (file.ast.comments = []);
       const alreadySet = comments.some((c) => /@jsxImportSource|@jsxRuntime/.test(c.value));
       if (!alreadySet) {
-        comments.unshift({ type: 'CommentLine', value: ' @jsxImportSource @kbach/react-native' });
+        comments.unshift({ type: 'CommentLine', value: ' @jsxImportSource kbach-react-native' });
       }
 
       // Never add the statement to kbach.config.js itself; it would require itself.

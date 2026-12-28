@@ -147,6 +147,10 @@ The extension starts for every `.html` file, so it first checks that the page us
 `window.kbachConfig`, loads a `kbach.config.js`, or its project has Kbach. Otherwise it
 does nothing.
 
+- **`<kb-icon>` and `<kb-brand>`** are suggested by VS Code's own HTML support, not by
+  `extension.ts`: `contributes.html.customData` points at `dist/kbach-icons.html-data.json`, which
+  the build copies from `@kbach/icons` (`dist/html-data.json`). It works in every HTML file,
+  whatever `kbach.detect` says. Build `packages/icons` first.
 - **A small tag reader finds `class` attributes** (`readHtmlTag`). The JavaScript scanner
   can't be used: an apostrophe in a sentence would confuse it. Values with template
   syntax (`{{ }}`, `{% %}`) are skipped.
@@ -168,7 +172,7 @@ there really is a mistake.
 
 | Command | |
 | :-- | :-- |
-| `npm run build` | Bundles the extension and copies the engine into `dist/` |
+| `npm run build` | Bundles the extension and copies the engine and the icons' HTML data into `dist/` |
 | `npm run package` | Makes the `.vsix` |
 | `code --install-extension <file>.vsix --force` | Installs it. **Then reload the window**, or the old one keeps running |
 

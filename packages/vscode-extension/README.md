@@ -16,6 +16,7 @@ next door gets no warnings.
 | **Unknown classes** | Underlined, with a one-click fix: `bg-blue-500` → `bg-blue-6`, `flexx` → `flex` |
 | **Conflicts** | `p-4 … p-6` set the same thing. Each is flagged, with a fix to remove it |
 | **React Native** | A warning for classes a phone can't show, such as `group-hover:` or grid. Off and on again with one click |
+| **Icons in HTML** | In `<kb-icon name="">` and `<kb-brand name="">`: every name, with a picture of the icon, and the looks and animations |
 | **Color picker** | For your own colors, such as `bg-[#ff0000]` |
 | **Variant groups** | Turn `hover:a hover:b` into `hover:(a b)`, and back |
 | **Fix on save** | Every unknown class with a sure fix, fixed at once |

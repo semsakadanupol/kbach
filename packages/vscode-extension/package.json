@@ -54,6 +54,11 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "html": {
+      "customData": [
+        "./dist/kbach-icons.html-data.json"
+      ]
+    },
     "commands": [
       {
         "command": "kbach.restart",
@@ -156,6 +161,7 @@
   },
   "devDependencies": {
     "@kbach/core-engine": "0.0.1-beta.0",
+    "@kbach/icons": "0.0.1-beta.0",
     "@kbach/react": "0.0.1-beta.0",
     "@types/node": "^22.20.8",
     "@types/vscode": "^1.97.0",

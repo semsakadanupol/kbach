@@ -30,7 +30,28 @@ for (const target of TARGETS) {
   for (const m of tree.matchAll(/^(\S+) v(\S+)/gm)) if (m[1] !== 'kbach-core-engine') linked.add(m[1] + ' ' + m[2]);
 }
 
-const packages = JSON.parse(cargo('metadata', '--locked', '--format-version', '1')).packages.filter((p) => linked.has(p.name + ' ' + p.version));
+/**
+ * Whether the compiled engine has any of unicode-ident's data. Cargo lists the crate as linked
+ * (through wasm-bindgen-shared), but only build-time macros call it, so the compiler leaves it out.
+ * Read from the engine itself, so its license comes back if that ever changes.
+ */
+function hasUnicodeTables(crateDir) {
+  const source = readFileSync(join(crateDir, 'src', 'tables.rs'), 'utf-8');
+  const tables = [...source.matchAll(/(?:0x[0-9A-Fa-f]{2},\s*){64,}/g)].map((m) => Buffer.from(m[0].match(/0x[0-9A-Fa-f]{2}/g).map(Number)));
+  if (!tables.length) throw new Error("unicode-ident: no tables found in tables.rs, so the engine can't be checked for them");
+  const engines = ['dist', 'dist-node'].map((d) => readFileSync(join(repoRoot, 'packages', 'core-engine', d, 'kbach_core_engine_bg.wasm')));
+  for (const table of tables) {
+    for (let i = 0; i + 32 <= table.length; i += 32) {
+      const piece = table.subarray(i, i + 32);
+      if (new Set(piece).size >= 8 && engines.some((e) => e.includes(piece))) return true; // (8: not just padding)
+    }
+  }
+  return false;
+}
+
+const packages = JSON.parse(cargo('metadata', '--locked', '--format-version', '1')).packages
+  .filter((p) => linked.has(p.name + ' ' + p.version))
+  .filter((p) => p.name !== 'unicode-ident' || hasUnicodeTables(dirname(p.manifest_path)));
 /** license text -> the libraries that have exactly that text */
 const byText = new Map();
 for (const p of packages) {

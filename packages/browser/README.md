@@ -54,6 +54,38 @@ Put them **before** the script:
 | `Kbach.config({ … })` | Use other settings |
 | `Kbach.refresh()` | Look at the page again (rarely needed) |
 
+For example, a menu that picks the mode:
+
+```html
+<select onchange="Kbach.setMode(this.value)">
+  <option value="system">System</option>
+  <option value="light">Light</option>
+  <option value="dark">Dark</option>
+</select>
+```
+
+Styles arrive a moment after the page opens. To run something once they're there, wait
+for `ready`:
+
+```html
+<script>
+  Kbach.ready.then(() => document.body.classList.add('loaded'));
+</script>
+```
+
+A mode chosen with `setMode` or `toggle` is remembered for the next visit.
+
+## Problems
+
+| You see | What to do |
+| :-- | :-- |
+| No styles, and the `.wasm` file is "not found" | Copy both files from `dist/`, or set `data-wasm` (see below) |
+| No styles when you open the file directly (`file://`) with your own copy | Browsers don't load local files that way. Run `npx serve` in the folder |
+| Your own color doesn't work | `window.kbachConfig` must come before the script |
+| `Kbach.toggle()` does nothing | Set `darkMode: 'class'`. The default follows the system |
+| A short flash without styles | Normal, since styles are made in the browser. For production, use `kbach-react` |
+| A new version doesn't show up | The CDN keeps old files for a while. Put the exact version in the address |
+
 ## Host it yourself
 
 Copy `dist/kbach.js` and `dist/kbach_core_engine_bg.wasm` into the same folder. If the

@@ -289,6 +289,10 @@ through `dist-node/`. A change to how a class looks on a phone goes in both.
 - **Changed a Rust dependency?** Run `generate-rust-notices.mjs`, then
   `generate-notices.mjs <package>/THIRD_PARTY_NOTICES.md` for each package. Edit only
   the root `THIRD_PARTY_NOTICES.md`; the packages' copies are generated.
+  Build the engine first: the script searches the `.wasm` for `unicode-ident`'s data, and lists
+  its Unicode license only if it finds some.
+- **Keep each package's `README.md` at 100 lines or more.** Socket's Quality score counts
+  them up to 100.
 
 ### Test what people install
 

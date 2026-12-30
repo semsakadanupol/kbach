@@ -53,6 +53,49 @@ const { rules } = JSON.parse(generate_css('p-4 bg-blue-6', theme));
 | `suggest_class(token, themeJson)` | the class you probably meant, or `''` |
 | `default_colors_json()` | Kbach's color palette, as JSON |
 
+## The theme
+
+The engine has no settings of its own: each call takes them as JSON. Everything is
+optional, but a class that needs a missing part gets no rule.
+
+| Key | What it's for |
+|---|---|
+| `colors` | Color names and their values: `{ "brand": "#ff6b35" }` |
+| `screens` | Breakpoints in px: `{ "md": 768 }`. Without it, `md:p-8` gives nothing |
+| `darkMode` | `"media"` (the default) follows the system, `"class"` looks for a `.dark` parent |
+| `compose` | Names for a set of classes: `{ "btn": "px-4 py-2" }` |
+
+```js
+const theme = JSON.stringify({ screens: { md: 768 }, darkMode: 'class' });
+
+const { rules } = JSON.parse(generate_css('md:p-8 p-4 dark:p-2', theme));
+const css = rules
+  .sort((a, b) => a.order - b.order)
+  .map((r) => r.rule)
+  .join('\n');
+```
+
+**Sort the rules by `order`** before you write them out, across every class on the page.
+It puts plain classes first, then `hover:`, dark mode and breakpoints, so the right one
+wins when two set the same thing.
+
+## React Native styles
+
+`resolve_style_json` gives a style object instead of CSS. The last three arguments are
+the color scheme, whether the element is pressed, and the screen's width:
+
+```js
+resolve_style_json('p-4 active:p-6', '{}', 'light', false, 390); // '{"padding":16.0}'
+resolve_style_json('p-4 active:p-6', '{}', 'light', true, 390); // '{"padding":24.0}'
+```
+
+## Good to know
+
+- A class the engine doesn't know gives no rule and no error. Use `suggest_class` to
+  find out what was meant.
+- If the theme isn't valid JSON, you get an empty list of rules.
+- Color shades go from 1 (lightest) to 12 (darkest): `bg-blue-6`, not `bg-blue-500`.
+
 The engine only turns text into text. The two ways it touches anything else:
 the Node.js build reads its own `.wasm` file from disk, and `init()` fetches
 it in the browser.

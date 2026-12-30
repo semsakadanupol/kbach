@@ -41,6 +41,42 @@ and pick one. After `npm install -g kbach-cli` you can write just `kbach init`.
 Your formatting and comments stay. If a config file has an unusual shape, `init`
 doesn't guess: it prints the lines to paste in yourself.
 
+`init` works in this order, so stopping at a question leaves your project as it was:
+
+1. Finds your framework and package manager.
+2. Shows what it will install and which files it will edit.
+3. Asks its questions, such as how dark mode should work.
+4. Installs the package. If that fails, it stops and changes nothing else.
+5. Edits the files, and says what to do next.
+
+For example, in a new Vite app:
+
+```sh
+npm create vite@latest my-app -- --template react
+cd my-app
+npx kbach-cli init --dry-run   # look first
+npx kbach-cli init
+npm run dev
+```
+
+It needs Node.js 18 or newer.
+
+## What `doctor` checks
+
+| Framework | Checks |
+| :-- | :-- |
+| All | The package is installed, and `kbach.config.js` has no errors, if you have one |
+| Vite | `vite.config` has the `kbach()` plugin, and `kbach.css` exists and is imported |
+| Next.js | `postcss.config` has the plugin, and `globals.css` has Kbach's two markers |
+| Expo | `babel.config.js` has the plugin, and Kbach isn't installed twice |
+
+Under each failed check it says how to fix it. In CI, add it as a step. With `--json` a
+script can read the results:
+
+```sh
+npx kbach-cli doctor --json
+```
+
 ## What `ai` writes
 
 AI assistants know Tailwind CSS, so they write classes Kbach doesn't have. `ai` adds a
@@ -50,6 +86,14 @@ marked section with Kbach's rules to:
 - `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md`, if you have them.
 
 Claude Code reads `CLAUDE.md`. If you have none, create one with the line `@AGENTS.md`.
+
+## Problems
+
+| You see | What to do |
+| :-- | :-- |
+| "No Vite, Next.js or Expo found" | Run it in the folder with your app's `package.json`, or name the folder |
+| It picked the wrong package manager | Name yours: `--pm pnpm` |
+| React Native without Expo isn't set up | `kbach-react-native` is made for Expo. Add it with `npx install-expo-modules` |
 
 ## License
 

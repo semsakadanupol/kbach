@@ -34,6 +34,10 @@ describe('package.json', () => {
     for (const name of Object.keys(pkg.peerDependencies)) expect(pkg.peerDependenciesMeta[name]?.optional, name).toBe(true);
   });
 
+  it('keeps react-native 1000.0.0 out: published by accident, and scanners pick the highest match', () => {
+    expect(pkg.peerDependencies['react-native']).toMatch(/^>=\d+\.\d+\.\d+ <1000\.0\.0$/);
+  });
+
   it('ships a CDN script that registers <kb-icon> and needs nothing else', () => {
     const script = readFileSync(join(root, pkg.jsdelivr), 'utf8');
     expect(script).toContain("customElements.define(\"kb-icon\"");

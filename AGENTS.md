@@ -312,6 +312,8 @@ should find 0.
 - **A peer dependency's range starts at a version without known holes,** since a scanner
   judges the oldest one it allows: Vite 6.4.6, 7.3.8 and 8.1.7, PostCSS 8.5.18, React Native
   0.81. When a hole is found in one, raise it, and the versions on the docs' Installation page.
+- **React Native's range also ends below 1000.0.0.** That version is on npm by accident, with old
+  dependencies that have known holes, and Socket judges the highest version a range allows.
 - **Some reports are what the package is for:** the CLI starts your package manager and writes files,
   the plugins read your project, and the web engine fetches its `.wasm`.
 

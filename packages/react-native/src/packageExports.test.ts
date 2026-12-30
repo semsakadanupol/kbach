@@ -80,7 +80,8 @@ describe('package.json exports — explicit "react-native" condition (avoids a M
  */
 describe('package.json peers', () => {
   it('keeps the react-native range, as an optional peer, and requires react', () => {
-    expect(packageJson.peerDependencies).toHaveProperty('react-native');
+    // 1000.0.0 was published by accident, with vulnerable dependencies; scanners pick the highest match.
+    expect(packageJson.peerDependencies['react-native']).toMatch(/^>=\d+\.\d+\.\d+ <1000\.0\.0$/);
     expect(packageJson.peerDependencies).toHaveProperty('react');
     expect(packageJson.peerDependenciesMeta).toEqual({ 'react-native': { optional: true } });
     expect(packageJson).not.toHaveProperty('dependencies');

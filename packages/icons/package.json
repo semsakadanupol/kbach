@@ -1,6 +1,6 @@
 {
   "name": "kbach-icons",
-  "version": "0.0.1-beta.0",
+  "version": "0.0.1-beta.1",
   "description": "Kbach's icon set: one drawing for React, React Native (Expo) and plain HTML, in outline, solid and duotone, with animations, sized and colored with classes like text, plus 340+ brand logos.",
   "keywords": [
     "kbach",
@@ -172,7 +172,7 @@
   },
   "peerDependencies": {
     "react": ">=18.0.0",
-    "react-native": ">=0.81.0",
+    "react-native": ">=0.81.0 <1000.0.0",
     "react-native-svg": ">=13.0.0"
   },
   "peerDependenciesMeta": {

@@ -7,7 +7,8 @@ import { ICON_MOTIONS } from './motions';
 import { Morph, type Look } from './morph';
 import { ALL, ownFrames, type OwnFrames } from './own';
 import { ICON_STROKE, iconParts, iconPlan, reactName, SPARKLES, sparklePath, ROOM, WATER_FLOW, WATER_RISE, WAVE_AHEAD, type IconNode } from './plan';
-import { flattenStyle, usesNativeDriver, type IconProps } from './nativeTypes';
+import { between, Moving, newClock, play, type Clock } from './nativeParts';
+import { flattenStyle, movesParts, usesNativeDriver, type IconProps } from './nativeTypes';
 
 export type { IconName, IconProps } from './nativeTypes';
 export { ICON_PATHS, iconNames, iconGroups } from './paths';
@@ -16,8 +17,6 @@ export { ICON_ANIMATIONS, ICON_TRIGGERS } from './motion';
 export type { IconVariant } from './plan';
 export type { IconAnimation, IconTrigger, MotionOptions } from './motion';
 
-const AnimatedPath = Animated.createAnimatedComponent(Path as ComponentType<Record<string, unknown>>);
-const AnimatedG = Animated.createAnimatedComponent(G as ComponentType<Record<string, unknown>>);
 const TAGS: Record<IconNode['tag'], ComponentType<Record<string, unknown>>> = {
   path: Path, g: G, mask: Mask, rect: Rect, clipPath: ClipPath as ComponentType<Record<string, unknown>>,
 };
@@ -43,21 +42,26 @@ const stops = (points: [number, number][]) => (u: number) => {
 };
 const drawEase = Easing.bezier(0.65, 0, 0.35, 1);
 const waterEase = Easing.bezier(...WATER_CURVE);
-const n4 = (v: number) => Math.round(v * 1e4) / 1e4 || 0;
+/** What a part's props are at each moment of the round. */
+type At = (u: number) => Record<string, unknown>;
 
 /** `auto`: what a part's nodes get, from its recipe's frames (own.ts), the same numbers the web plays. */
-function ownProps(t: Animated.Value, { times, matrix, opacity, dash }: OwnFrames, node: IconNode, length: number): Record<string, unknown> {
-  const over = (outputRange: number[] | string[]) => t.interpolate({ inputRange: times, outputRange: outputRange as number[] });
+function ownProps({ times, matrix, opacity, dash }: OwnFrames, node: IconNode, length: number): At {
   const lined = node.role === 'stroke' || node.role === 'cut';
-  return {
-    ...(matrix ? { transform: over(matrix.map((m) => `matrix(${m.map(n4).join(' ')})`)) } : {}),
-    ...(opacity ? { opacity: over(opacity) } : {}),
-    ...(dash && lined ? { strokeDasharray: [length, 3 * length], strokeDashoffset: over(dash.map((v) => v * length)) } : {}),
+  // each of the matrix's six numbers over the round
+  const numbers = matrix && [0, 1, 2, 3, 4, 5].map((k) => matrix.map((m) => m[k]));
+  return (u) => {
+    const now = between(times, u);
+    return {
+      ...(numbers ? { transform: numbers.map(now) } : {}),
+      ...(opacity ? { opacity: now(opacity) } : {}),
+      ...(dash && lined ? { strokeDasharray: [length, 3 * length], strokeDashoffset: now(dash) * length } : {}),
+    };
   };
 }
 
 /** `draw` and `fill`: how the water's groups move (motion.ts has the same for the web). */
-function waterProps(t: Animated.Value, animate: 'draw' | 'fill', full: boolean, node: IconNode): Record<string, unknown> {
+function waterProps(animate: 'draw' | 'fill', full: boolean, node: IconNode): At {
   const sign = node.role === 'unwater' ? -1 : 1;
   // how far the water is from where it rests, over the round
   const away = (u: number) => {
@@ -65,12 +69,9 @@ function waterProps(t: Animated.Value, animate: 'draw' | 'fill', full: boolean, 
     if (u < TIDE[0]) return waterEase(u / TIDE[0]);
     return u <= TIDE[1] ? 1 : 1 - waterEase((u - TIDE[1]) / (1 - TIDE[1]));
   };
-  if (node.role === 'ahead') {
-    return { opacity: curve(t, (u) => WAVE_AHEAD * Math.min(1, 5 * away(u) * (1 - away(u))), '', 40) };
-  }
-  const steps = Array.from({ length: 41 }, (_, k) => k / 40);
+  if (node.role === 'ahead') return (u) => ({ opacity: WAVE_AHEAD * Math.min(1, 5 * away(u) * (1 - away(u))) });
   const by = sign * (full ? WATER_RISE : -WATER_RISE);
-  return { transform: t.interpolate({ inputRange: steps, outputRange: steps.map((u) => `translate(${n4(-sign * WATER_FLOW * u)} ${n4(by * away(u))})`) }) };
+  return (u) => ({ transform: [1, 0, 0, 1, -sign * WATER_FLOW * u, by * away(u)] });
 }
 
 /** `morph`: the frame to draw instead of the icon while a change is under way. */
@@ -162,8 +163,9 @@ function useReducedMotion(on: boolean) {
  *   <Icon name="home" className="size-6 text-ink" />
  *   <Icon name="heart" variant="solid" animate="beat" className="size-6 text-rose-6" />
  *
- * Animations use React Native's Animated: transforms on the native driver (on a phone, see
- * usesNativeDriver); `auto`, `draw` and `fill`, which move the drawing's own parts, on the JS one.
+ * Animations that move the whole icon use React Native's Animated, on the native driver (on a
+ * phone, see usesNativeDriver). `auto`, `draw` and `fill` move the drawing's own parts, on a clock
+ * of their own (nativeParts.tsx).
  * They don't play when the phone asks for less motion, nor for a `hover` or `group-hover` trigger,
  * which a touch screen never fires. A changed `animate` plays again; to replay the same one,
  * change the icon's `key`. An unknown name draws nothing.
@@ -174,6 +176,8 @@ export function Icon(props: IconProps) {
   const driver = useRef<Animated.Value | null>(null);
   if (!driver.current) driver.current = new Animated.Value(0);
   const t = driver.current;
+  const own = useRef<Clock | null>(null);
+  const clock = (own.current ??= newClock());
   const reduced = useReducedMotion(!!animate || !!morph);
   const changing = useMorph(!!morph, id + 'm', { name, variant: variant ?? 'outline', tone }, duration, reduced);
   const parts = iconParts(name);
@@ -183,12 +187,13 @@ export function Icon(props: IconProps) {
   useEffect(() => {
     if (!plays || !animate) return;
     const loops = repeat === true ? -1 : repeat === false ? 1 : typeof repeat === 'number' ? repeat : ANIMATION_DEFAULTS[animate].loop ? -1 : 1;
+    if (movesParts(animate)) return play(clock, { duration: total, delay, rounds: loops });
     t.setValue(0);
     const once = Animated.timing(t, { toValue: 1, duration: total, easing: Easing.linear, useNativeDriver: usesNativeDriver(Platform.OS, animate) });
     const run = Animated.sequence([Animated.delay(delay ?? 0), loops === 1 ? once : Animated.loop(once, { iterations: loops })]);
     run.start();
     return () => run.stop();
-  }, [plays, animate, total, delay, repeat, t]);
+  }, [plays, animate, total, delay, repeat, t, clock]);
 
   if (!parts) return null;
   const { width, height, color: styleColor, ...box } = flattenStyle(style);
@@ -202,32 +207,31 @@ export function Icon(props: IconProps) {
   // the animations that move parts: auto, draw and fill
   const lengths = (ICON_LENGTHS as Record<string, readonly number[]>)[name] ?? [];
   const water = animate === 'fill' || (animate === 'draw' && drawsWater(name, variant));
-  const own = plays && animate === 'auto' ? ownFrames(name, ICON_MOTIONS[name]) : [];
-  const moving = (node: IconNode): Record<string, unknown> => {
-    if (!plays || changing || !node.role) return {};
+  const recipe = plays && animate === 'auto' ? ownFrames(name, ICON_MOTIONS[name]) : [];
+  const moving = (node: IconNode): At | undefined => {
+    if (!plays || changing || !node.role) return;
     const part = node.role === 'all' ? ALL : (node.index ?? 0);
     if (animate === 'auto') {
-      const frames = own.find((f) => f.part === part);
-      return frames ? ownProps(t, frames, node, lengths[part] ?? 100) : {};
+      const frames = recipe.find((f) => f.part === part);
+      return frames && ownProps(frames, node, lengths[part] ?? 100);
     }
-    if (animate !== 'draw' && animate !== 'fill') return {};
+    if (animate !== 'draw' && animate !== 'fill') return;
     if (animate === 'draw' && node.role === 'stroke') {
       // each line runs from its start, a later part from further back; before the water, if there is any
       const length = lengths[part] ?? 100;
-      return {
-        strokeDasharray: [length, 3 * length],
-        strokeDashoffset: t.interpolate({ inputRange: [0, water ? DRAW_LINES : 1], outputRange: [length * drawFrom(part, parts.length), 0], easing: drawEase, extrapolate: 'clamp' }),
-      };
+      const from = length * drawFrom(part, parts.length);
+      return (u) => ({ strokeDasharray: [length, 3 * length], strokeDashoffset: from * (1 - drawEase(Math.min(1, u / (water ? DRAW_LINES : 1)))) });
     }
-    return ['water', 'unwater', 'ahead'].includes(node.role) ? waterProps(t, animate, animate === 'draw' || variant === 'solid', node) : {};
+    return ['water', 'unwater', 'ahead'].includes(node.role) ? waterProps(animate, animate === 'draw' || variant === 'solid', node) : undefined;
   };
 
   const render = (node: IconNode, k: number): ReactNode => {
     const p: Record<string, unknown> = { key: k };
     for (const [attr, value] of Object.entries(node.attrs)) p[reactName(attr)] = value;
-    const animated = moving(node);
-    const Tag = Object.keys(animated).length ? (node.tag === 'path' ? AnimatedPath : AnimatedG) : TAGS[node.tag];
-    return createElement(Tag, { ...p, ...animated }, node.children?.map(render));
+    const at = moving(node);
+    const children = node.children?.map(render);
+    if (!at) return createElement(TAGS[node.tag], p, children);
+    return <Moving key={k} tag={TAGS[node.tag]} still={p} at={at} clock={clock}>{children}</Moving>;
   };
   const isDef = (n: IconNode) => n.tag === 'mask' || n.tag === 'clipPath';
   const defs = nodes.filter(isDef);

@@ -46,7 +46,6 @@ vi.mock('react-native', () => {
       delay: run,
       add: () => new Value(0),
       modulo: () => new Value(0),
-      createAnimatedComponent: (C: unknown) => C,
     },
     Easing: { linear: (u: number) => u, bezier: () => (u: number) => u },
     AccessibilityInfo: { isReduceMotionEnabled: () => Promise.resolve(false), addEventListener: () => ({ remove() {} }) },
@@ -119,7 +118,7 @@ describe('<Icon> on a phone', () => {
     expect(drawn.clips.length).toBe(3);
     const clipped = drawn.groups.filter((g) => g.clipPath);
     expect(clipped.map((g) => g.clipPath).sort()).toEqual(drawn.clips.map((c) => `url(#${c.id})`).sort());
-    expect(clipped.every((g) => (g.transform as { interpolate?: unknown })?.interpolate)).toBe(true);
+    expect(clipped.every((g) => (g.transform as number[]).length === 6)).toBe(true);
     // the outline's two lines run; the solid under the water does not
     expect(drawn.paths.filter((p) => p.strokeDasharray).length).toBe(2);
   });
@@ -129,9 +128,9 @@ describe('<Icon> on a phone', () => {
     const moving = drawn.paths.filter((p) => p.transform);
     expect(moving.length).toBe(2); // the two hands, cut out of the face
     expect(moving[0].stroke).toBe('#000');
-    const { outputRange, inputRange } = (moving[0].transform as { interpolate: { outputRange: string[]; inputRange: number[] } }).interpolate;
-    expect(outputRange.length).toBe(inputRange.length);
-    expect(outputRange.every((m) => /^matrix\((-?[\d.]+ ){5}-?[\d.]+\)$/.test(m))).toBe(true);
+    // six numbers, not a string: react-native-svg would parse a string again on every frame
+    expect(moving[0].transform).toHaveLength(6);
+    expect((moving[0].transform as number[]).every(Number.isFinite)).toBe(true);
   });
 
   it('draws the icon itself while nothing changes with morph on', () => {

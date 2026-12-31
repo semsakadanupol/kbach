@@ -161,7 +161,7 @@
   },
   "devDependencies": {
     "kbach-core-engine": "0.0.1-beta.1",
-    "kbach-icons": "0.0.1-beta.1",
+    "kbach-icons": "0.0.1-beta.2",
     "kbach-react": "0.0.1-beta.1",
     "@types/node": "^22.20.8",
     "@types/vscode": "^1.97.0",

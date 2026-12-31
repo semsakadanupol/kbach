@@ -145,7 +145,7 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   `own.ts` (`swing`, `slide`, `redraw`…), by the parts' places in the path. `ownFrames` turns it
   into frames of matrix, opacity and dash; the web writes them as keyframes, for the icons that
   play it only (`iconMotionCss`, `<style id="kb-own-<name>">`, about 4 KB each), and a phone
-  gives them to `Animated`. **The web's keyframes are written as `rotate()`, `scale()` and so on,
+  gives them to `<Moving>`. **The web's keyframes are written as `rotate()`, `scale()` and so on,
   never as `matrix()`:** past half a turn Firefox goes from one matrix to the next the long way
   round, and the turn runs backwards. **They turn about a `transform-origin`,** not by distances
   of their own: on a zoomed page Safari zooms those twice and a gear drifts. In solid what a part cuts out of the mask carries its place too
@@ -164,12 +164,18 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   group is the `group` class, or the word `group` in `data-kb`: on Expo Web a className
   reaches the page as `data-kb`, not `class`. Without that second selector, every
   `group-hover` icon on Expo Web plays all the time.
-- **On a phone the animations are `Animated`:** one 0 → 1 value drives everything. Moves run on
+- **On a phone, moves of the whole icon are `Animated`:** one 0 → 1 value drives them, on
   a wrapping `Animated.View` with the native driver, but not under react-native-web (the
   docs' phone preview): it has none, and its fallback plays a loop only once
-  (`usesNativeDriver`). `auto`, `draw` and `fill` move the drawing's own parts, on the JS driver
-  (react-native-svg props can't use the native one); dashes are as long as `ICON_LENGTHS` says. `ping`
-  and `sparkle` are views over the icon. `hover` and `group-hover` don't play on a phone, and
+  (`usesNativeDriver`). `ping` and `sparkle` are views over the icon.
+- **On a phone, `auto`, `draw` and `fill` move the drawing's own parts** on a clock in
+  `nativeParts.tsx`: one frame loop for all icons sets React state, so what moves in a frame is
+  drawn in one commit, and only the parts that move render. Dashes are as long as `ICON_LENGTHS`
+  says. **Don't use `Animated` on react-native-svg's shapes:** on Android it crashes on an
+  animated `transform` ("String cannot be cast to ReadableArray"), and it commits each part of
+  each icon apart, several times slower. Transforms are six numbers, as a string would be parsed
+  on every frame.
+- **On a phone,** `hover` and `group-hover` don't play, and
   the system's reduce-motion setting is read with `AccessibilityInfo`.
 - **For server rendering without a jump,** a page can put `ICON_MOTION_CSS` in its own
   `<style id="kb-icon-motion">` (with that id no second copy is added). React also injects
@@ -256,6 +262,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `src/dom.tsx` | `DomIcon`: an `<svg>` from the plan, with the motion attributes. Used by React and Expo Web |
 | `src/react.tsx` | `<Icon>` for React DOM. A client component (hooks, `"use client"` banner) |
 | `src/native.tsx` | `<Icon>` for Android and iOS, with react-native-svg and `Animated` |
+| `src/nativeParts.tsx` | The clock and `<Moving>`: how a phone moves an icon's parts, without `Animated` |
 | `src/native.web.tsx` | `<Icon>` for Expo Web: `DomIcon` carrying Kbach's `dataSet`, so its classes are real CSS. No react-native-svg |
 | `src/nativeTypes.ts` | The props both React Native versions take |
 | `src/element.ts` | `defineIconElement()`: the `<kb-icon>` custom element |

@@ -46,10 +46,12 @@ export function flattenStyle(style: unknown): Record<string, unknown> {
   return style as Record<string, unknown>;
 }
 
+/** The animations that move the drawing's own parts; the rest move the whole icon. */
+export const movesParts = (animate: string) => ['auto', 'draw', 'fill'].includes(animate);
+
 /**
- * Whether an animation runs on Animated's native driver: on Android and iOS, for all but
- * `auto`, `draw` and `fill`, which move react-native-svg's own props (they can't use it). Not on the web (react-native-web, as
- * the docs' phone preview runs the phone build): there it has no native driver, and the JS
- * fallback plays a loop only once.
+ * Whether a whole-icon animation runs on Animated's native driver: on Android and iOS. Not on the
+ * web (react-native-web, as the docs' phone preview runs the phone build): there it has no native
+ * driver, and the JS fallback plays a loop only once.
  */
-export const usesNativeDriver = (os: string, animate: string) => os !== 'web' && !['auto', 'draw', 'fill'].includes(animate);
+export const usesNativeDriver = (os: string, animate: string) => os !== 'web' && !movesParts(animate);

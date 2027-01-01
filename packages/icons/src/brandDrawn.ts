@@ -1,3 +1,5 @@
+import { CAMBODIA } from './brandCambodia.ts';
+
 /**
  * Full-color logos drawn here, for brands the gilbarbara/logos set has no color one for (see
  * BRAND_ART in brandList.ts): SVG markup on the 24 × 24 box, built on Simple Icons' path for the
@@ -5,7 +7,8 @@
  * badge look puts under the logo, where that's more than a square of one color.
  * `npm run brands` copies them into brands.generated.ts; nothing that ships imports this file.
  */
-export const BRAND_DRAWN: Record<string, { art: string; badge?: string }> = {
+export const BRAND_DRAWN: Record<string, { art?: string; badge?: string }> = {
+  ...Object.fromEntries(Object.entries(CAMBODIA).filter(([, { art, badge }]) => art || badge).map(([name, { art, badge }]) => [name, { art, badge }])),
   // the ornament in its gold, light at the flame's tip
   kbach: {
     art:

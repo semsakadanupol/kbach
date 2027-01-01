@@ -2,7 +2,7 @@ import { createElement, useEffect, useId, useRef, useState, type ComponentType, 
 import { AccessibilityInfo, Animated, Easing, Platform, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Mask, Path, Rect } from 'react-native-svg';
 import { ANIMATION_DEFAULTS, effectOf, roundOf, type IconAnimation } from './motion';
-import { boxMotion, Ping, Sparkles } from './nativeBoxMotion';
+import { boxMotion, originOf, Ping, Sparkles } from './nativeBoxMotion';
 import { partMotion } from './nativePartMotion';
 import { Moving, newClock, play, type Clock } from './nativeParts';
 import { flattenStyle, movesParts, usesNativeDriver, type IconProps } from './nativeTypes';
@@ -143,9 +143,9 @@ export function Icon(props: IconProps) {
 
   return (
     <View style={[boxStyle, { width, height }]} pointerEvents="box-none">
-      <Animated.View style={[{ width, height }, boxMotion(playing, time, width, height)]}>{svg}</Animated.View>
-      {playing === 'ping' && <Ping time={time} paths={parts.map(({ d }) => d)} width={width} height={height} color={ink} />}
-      {playing === 'sparkle' && <Sparkles time={time} width={width} height={height} color={tone ?? ink} />}
+      <Animated.View style={[{ width, height, transformOrigin: originOf(name, width, height) }, boxMotion(playing, time, width, height)]}>{svg}</Animated.View>
+      {playing === 'ping' && <Ping time={time} name={name} paths={parts.map(({ d }) => d)} width={width} height={height} color={ink} />}
+      {playing === 'sparkle' && <Sparkles time={time} name={name} width={width} height={height} color={tone ?? ink} />}
     </View>
   );
 }

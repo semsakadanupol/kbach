@@ -2,6 +2,7 @@
 import { act, createElement, Profiler, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fillFront } from './fills';
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -85,8 +86,12 @@ describe('<Icon> moving on a phone', () => {
     expect(mid.every((m) => m.length === 6 && m.every(Number.isFinite))).toBe(true);
     drawn = [];
     await step(200);
-    // at rest, the water's level is where it was drawn
-    expect(drawn.filter((p) => p.transform).every((p) => Math.abs((p.transform as number[])[5]) < 1e-9)).toBe(true);
+    // at the end the filled look shows in full
+    const { place, ahead } = fillFront('heart');
+    const full = [place, ahead].flatMap((p) => [p.at(1, 1), p.undoneAt(1, 1)]).map(String);
+    const last = drawn.filter((p) => p.transform).map((p) => String(p.transform));
+    expect(last.length).toBeGreaterThan(0);
+    expect(last.filter((matrix) => !full.includes(matrix))).toEqual([]);
   });
 
   it('draws all moving icons in one go each frame, and only their moving parts', async () => {

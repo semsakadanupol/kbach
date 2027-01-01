@@ -132,7 +132,7 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
           repeat: repeat === null ? undefined : repeat === '' || repeat === 'true' ? true : repeat === 'false' ? false : number(repeat),
           duration: number(this.getAttribute('duration')),
           delay: number(this.getAttribute('delay')),
-        });
+        }, playing, look.name);
         for (const [k, v] of Object.entries(vars)) svg.style.setProperty(k, v);
         if (trigger === 'in-view') this.watch(svg);
       }

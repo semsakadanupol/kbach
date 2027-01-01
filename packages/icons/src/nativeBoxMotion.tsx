@@ -4,7 +4,7 @@ import { Animated } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { IconAnimation } from './motion';
 import { ICON_STROKE } from './drawing';
-import { sparklePath, SPARKLES } from './plan';
+import { middleOf, starPath, starsOf } from './whole';
 
 type Time = Animated.Value | Animated.AnimatedInterpolation<number>;
 type Curve = (time: number) => number;
@@ -43,6 +43,12 @@ const TWINKLE_TURN = keyframes([0, 0], [0.3, 45], [0.6, 90], [1, 90]);
 /** Falls to its place in the first half, faster and faster. Goes back up in the second, slowing. */
 const bounceHeight: Curve = (time) => (time < 0.5 ? 1 - (2 * time) ** 2 : 1 - (2 - 2 * time) ** 2);
 
+/** What the box turns and grows about: the middle of what the icon draws. */
+export function originOf(name: string, width: number, height: number): [x: number, y: number, z: number] {
+  const [x, y] = middleOf(name);
+  return [(x / 24) * width, (y / 24) * height, 0];
+}
+
 /** The style that moves the icon's box. */
 export function boxMotion(animate: IconAnimation, time: Animated.Value, width: number, height: number): Record<string, unknown> {
   switch (animate) {
@@ -73,7 +79,7 @@ export function boxMotion(animate: IconAnimation, time: Animated.Value, width: n
 }
 
 /** `ping`: a copy of the icon's lines that grows and fades. */
-export function Ping({ time, paths, width, height, color }: { time: Animated.Value; paths: string[]; width: number; height: number; color: string }) {
+export function Ping({ time, name, paths, width, height, color }: { time: Animated.Value; name: string; paths: string[]; width: number; height: number; color: string }) {
   return (
     <Animated.View
       pointerEvents="none"
@@ -83,6 +89,7 @@ export function Ping({ time, paths, width, height, color }: { time: Animated.Val
         top: 0,
         width,
         height,
+        transformOrigin: originOf(name, width, height),
         opacity: follow(time, PING_FADE),
         transform: [{ scale: follow(time, PING_GROW) }],
       }}
@@ -95,8 +102,8 @@ export function Ping({ time, paths, width, height, color }: { time: Animated.Val
 }
 
 /** `sparkle`: stars that twinkle around the icon. */
-export function Sparkles({ time, width, height, color }: { time: Animated.Value; width: number; height: number; color: string }) {
-  return SPARKLES.map((star, i) => {
+export function Sparkles({ time, name, width, height, color }: { time: Animated.Value; name: string; width: number; height: number; color: string }) {
+  return starsOf(name).map((star, i) => {
     const [x, y, radius] = star;
     const size = ((2 * radius) / 24) * width;
     // each a third of a round ahead of the one before, as the web's negative delays
@@ -115,7 +122,7 @@ export function Sparkles({ time, width, height, color }: { time: Animated.Value;
         }}
       >
         <Svg width={size} height={size} viewBox={`${x - radius} ${y - radius} ${2 * radius} ${2 * radius}`}>
-          <Path d={sparklePath(star)} fill={color} />
+          <Path d={starPath(star)} fill={color} />
         </Svg>
       </Animated.View>
     );

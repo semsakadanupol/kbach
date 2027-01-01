@@ -11,6 +11,7 @@ import { BRAND_DRAWN } from './brandDrawn';
 import { brandFiles, fitPath, type LogoSet, type SimpleIcon } from './brandSource';
 import { BRAND_ICONS, BRAND_VARIANTS, brandGroups, brandNames, brandPlan, brandSvg, hasBrandArt, isMonochrome, luminance, parseSvg, type BrandNode } from './brands';
 import { BrandIcon } from './brandsReact';
+import { parsePath, sample } from './geometry';
 import { defineBrandElement, BRAND_ELEMENT_CSS } from './brandsElement';
 
 // react-native-svg, standing in: each component records what the logo gives it
@@ -79,6 +80,21 @@ describe('the brand logos', () => {
     expect(BRAND_ICONS.grok).toMatchObject({ title: 'Grok', hex: '000000' });
     expect(brandPlan('grok', 'brand')![0]!.attrs.fill).toBe('currentColor');
     expect(readFileSync(join(root, 'BRANDS.md'), 'utf8')).toMatch(/\| `grok` .*gilbarbara\/logos.*x\.ai\/legal\/brand-guidelines/);
+  });
+
+  it("has Cambodia's banks and payment services, in their own colors and inside the box", () => {
+    const names = brandGroups.find((g) => g.name === 'Banks and payments in Cambodia')!.brands;
+    expect(names).toEqual(expect.arrayContaining(['aba-bank', 'acleda-bank', 'wing-bank', 'bakong', 'khqr', 'canadia-bank', 'truemoney']));
+    for (const name of names) {
+      const { path, art = '' } = BRAND_ICONS[name];
+      for (const d of [path, ...[...art.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]!)]) {
+        const points = parsePath(d).flatMap((sub) => sample(sub));
+        expect(Math.min(...points.flat()), name).toBeGreaterThan(-0.15);
+        expect(Math.max(...points.flat()), name).toBeLessThan(24.15);
+      }
+    }
+    expect(flat(brandPlan('aba-bank', 'brand')!).map((n) => n.attrs.fill)).toEqual(['#005a83', '#ff0012']);
+    expect(readFileSync(join(root, 'BRANDS.md'), 'utf8')).toContain("owners gave no license");
   });
 
   it('gives no brand a white badge, lost on a light page', () => {

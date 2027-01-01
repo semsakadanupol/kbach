@@ -2,14 +2,15 @@
 // motion.ts has the same for the web.
 import { Easing } from 'react-native';
 import { ICON_LENGTHS } from './meta.generated';
-import { DRAW_LINES, drawFrom, TIDE, WATER_CURVE, WATER_FROM, type IconAnimation } from './motion';
+import { DRAW_LINES, drawFrom, stepsOf, TIDE, WATER_CURVE, WATER_FROM, type IconAnimation } from './motion';
 import { drawsWater } from './plan';
 import { ICON_MOTIONS } from './motions';
 import { between } from './nativeParts';
 import { ALL } from './moves';
 import { ownFrames, type OwnFrames } from './own';
 import type { IconNode, IconVariant } from './drawing';
-import { WATER_FLOW, WATER_RISE, WAVE_AHEAD } from './water';
+import { fillFront } from './fills';
+import { WAVE_AHEAD } from './water';
 import type { IconName } from './paths';
 
 /** A part's props at a moment of the round, from 0 to 1. */
@@ -37,14 +38,21 @@ export function partMotion(name: IconName, variant: IconVariant | undefined, ani
   if (animate === 'draw') {
     // with water to come, the lines are done before it rises
     const linesEnd = drawsWater(name, variant) ? DRAW_LINES : 1;
+    const { steps } = fillFront(name);
     return (node) => {
-      if (node.role !== 'stroke') return waterMotion(node, distanceBeforeRising, true);
+      if (node.role !== 'stroke') return frontMotion(node, (time) => levelWhileDrawn(time, steps));
       const part = node.index ?? 0;
       return lineMotion(lengthOf(part), drawFrom(part, partCount), linesEnd);
     };
   }
 
-  if (animate === 'fill') return (node) => waterMotion(node, distanceOverTide, variant === 'solid');
+  if (animate === 'fill') {
+    const { steps } = fillFront(name);
+    // from its own look to the other one, and back
+    const visited = (time: number) => visitAt(time, steps);
+    const levelAt = variant === 'solid' ? (time: number) => 1 - visited(time) : visited;
+    return (node) => frontMotion(node, levelAt);
+  }
   return () => undefined;
 }
 
@@ -75,33 +83,35 @@ function dashed(length: number, offset: number): Record<string, unknown> {
   return { strokeDasharray: [length, 3 * length], strokeDashoffset: offset };
 }
 
-/** `draw`'s water: it waits below the icon (1), then rises to its place (0). */
-function distanceBeforeRising(time: number): number {
-  if (time <= WATER_FROM) return 1;
-  return 1 - waterEase((time - WATER_FROM) / (1 - WATER_FROM));
+/** How far a front has come at `time` (0 to 1) of its way, a step at a time. */
+function progress(time: number, steps: number): number {
+  for (const [from, to, before, after] of stepsOf(steps)) {
+    if (time < to) return before + (after - before) * waterEase(Math.max(0, time - from) / (to - from));
+  }
+  return 1;
 }
 
-/** `fill`'s water: from its place (0) to the other side (1), and back. */
-function distanceOverTide(time: number): number {
+/** `draw`: nothing until the lines are nearly done, then all the way. */
+function levelWhileDrawn(time: number, steps: number): number {
+  return time <= WATER_FROM ? 0 : progress((time - WATER_FROM) / (1 - WATER_FROM), steps);
+}
+
+/** `fill`: there (1), and back (0). */
+function visitAt(time: number, steps: number): number {
   const [arrives, leaves] = TIDE;
-  if (time < arrives) return waterEase(time / arrives);
+  if (time < arrives) return progress(time / arrives, steps);
   if (time <= leaves) return 1;
-  return 1 - waterEase((time - leaves) / (1 - leaves));
+  return 1 - progress((time - leaves) / (1 - leaves), steps);
 }
 
-/** The groups the water is made of. `isFull` is whether the icon is full of it at rest. */
-function waterMotion({ role }: IconNode, distanceAt: (time: number) => number, isFull: boolean): PropsAt | undefined {
+/** The groups a front is made of: one goes with it, and the drawing inside is put back by as much. */
+function frontMotion({ role, moves }: IconNode, levelAt: (time: number) => number): PropsAt | undefined {
   if (role === 'ahead') {
-    // the pale wave in front: gone wherever the water rests
+    // the paler edge in front: gone wherever the color rests
     return (time) => {
-      const distance = distanceAt(time);
-      return { opacity: WAVE_AHEAD * Math.min(1, 5 * distance * (1 - distance)) };
+      const level = levelAt(time);
+      return { opacity: WAVE_AHEAD * Math.min(1, 5 * level * (1 - level)) };
     };
   }
-  if (role !== 'water' && role !== 'unwater') return undefined;
-
-  // The water's edge moves and the drawing inside it moves back by as much, so it stays in place.
-  const direction = role === 'unwater' ? -1 : 1;
-  const height = direction * (isFull ? WATER_RISE : -WATER_RISE);
-  return (time) => ({ transform: [1, 0, 0, 1, -direction * WATER_FLOW * time, height * distanceAt(time)] });
+  return moves && ((time) => ({ transform: moves.at(levelAt(time), time) }));
 }

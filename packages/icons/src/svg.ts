@@ -50,7 +50,7 @@ export function iconSvg(name: string, o: IconSvgOptions = {}): string | undefine
     'data-kb-animate': animate,
     'data-kb-trigger': trigger === 'always' ? undefined : trigger,
     ...motionData(animate, name, variant),
-    style: styleText(motionVars(o)) || undefined,
+    style: styleText(motionVars(o, animate, name)) || undefined,
   };
   return svgFile({ ...root, ...motion }, nodesText(marked(nodes, animate, iconParts(name)?.length ?? 1)), o);
 }

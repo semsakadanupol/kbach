@@ -1,7 +1,7 @@
 # `kbach-icons`: reference for contributors and AI assistants
 
 Kbach's icon set: more than 550 icons drawn for a 24 × 24 box with a 1.5px round stroke, in
-twelve groups, plus 350 brand logos ([Brand logos](#brand-logos)). One list of paths, in three
+twelve groups, plus 383 brand logos ([Brand logos](#brand-logos)). One list of paths, in three
 looks, with thirteen animations, drawn three ways:
 
 | Where | Use | Size and color |
@@ -124,18 +124,29 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   (`<style id="kb-icon-motion">`). The svg carries `data-kb-animate` and `data-kb-trigger`, and
   the options as `--kb-icon-duration`, `--kb-icon-delay` and `--kb-icon-repeat`.
   `prefers-reduced-motion` stops every animation. The numbers are shared with the phone's
-  renderer: change one in `motion.ts`, `moves.ts` or `water.ts`, not in a renderer.
+  renderer: change one in `motion.ts`, `moves.ts`, `fronts.ts` or `water.ts`, not in a renderer.
 - **`draw`** gives each line `pathLength="1"` and a dash that starts further back the later its
   part comes (`drawFrom`), so all lines share one round and a loop has no seam. On a look with a
-  fill (`drawsWater`) the outline is drawn first, then water rises (`waterPlan`): under its edge
-  the filled look shows, over it the outline, so the lines turn into the exact icon.
-- **`fill`** is the water alone, out to the other look (solid, or outline for a solid icon) and
+  fill (`drawsWater`) the outline is drawn first, then the color comes in (`waterPlan`): where it
+  has reached the filled look shows, elsewhere the outline, so the lines turn into the exact icon.
+- **`fill`** is the color alone, out to the other look (solid, or outline for a solid icon) and
   back, so it ends as the icon it was.
-- **The water is a clip path that never changes, on a group that moves,** with the drawing
+- **Each icon fills in its own way, by what it is.** `fills.ts` has the table: a battery charges
+  in steps, a star grows out as a star, a clock sweeps round, an arrow fills the way it points, and
+  only what holds a liquid, floats or flows gets water. **A new icon needs a place in it**
+  (`fills.test.ts` fails without). The kinds of front are in `fronts.ts`: `go` (an edge that
+  crosses), `bloom` and `closeIn` (a shape that grows or shrinks), `fan` (an edge that turns),
+  `open` (a slit; not one that closes, which leaves a hairline). Any of the first two can come in 2 to 5 `steps`.
+- **Halfway through, half of the icon is full:** a front's pace is measured from the drawing
+  (`halfway`), or a shape that grows would be done long before the end. Steps go evenly instead,
+  to stop where the bars or lines are.
+- **The edge of the color is a clip path that never changes, on a group that moves,** with the drawing
   inside moved back by as much. **Don't animate the clip path or what's in it:** Safari doesn't
   repaint that, and react-native-svg may not.
-- **On the web both moves read the same numbers,** `--kb-x` and `--kb-y`, registered with
-  `@property` and animated on the svg. **Don't animate the two groups' transforms instead:**
+- **On the web both moves read the same numbers,** `--kb-level` (0 to 1) and `--kb-flow` (the
+  waves), registered with `@property` and animated on the svg. Each group's `transform` is a
+  `calc()` of them, made by `fronts.ts` from the same steps as the phone's matrix. Distances
+  in it are `%` of the box, not `px`, which Safari zooms twice on a zoomed page. **Don't animate the two groups' transforms instead:**
   Chromium puts each on a layer of its own and rounds them apart, so at a display scale of 125%
   or 150% the whole icon shakes. At 100% it doesn't show.
 - **`auto` may go past the 24 box** (a turned arrowhead), so the web's svg is
@@ -152,14 +163,14 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   (role `cut`), so a moving part takes its hole along: a recipe that moves a body must move
   what's drawn on it.
 - **`morph` is drawn frame by frame** (`morph.ts`), because CSS can't bend one path into another
-  in Safari. Another look of the same icon: water. Another icon: each part is paired with its
+  in Safari. Another look of the same icon: its `fill`. Another icon: each part is paired with its
   nearest match, both as points; the whole icon turns if that lies better (an arrow, plus to
   cross), a shape both have stays put, and parts with no match shrink away or grow in. The mask's
   cuts are shapes like the others. `morphDom.ts` draws the frames in a group of its own
   (`data-kb-morph`) over the hidden icon (`data-kb-now`), so React's elements aren't touched; a
   phone sets them as state. A change under way goes on from the shapes on screen.
 - **`in-view`** uses an IntersectionObserver, plays once and then sets `data-kb-seen`. Until
-  then a `draw` icon's lines and water are hidden, so it doesn't show drawn first.
+  then a `draw` icon's lines and color are hidden, so it doesn't show drawn first.
 - **`group-hover`** plays while an ancestor that is a group is hovered or holds the focus. A
   group is the `group` class, or the word `group` in `data-kb`: on Expo Web a className
   reaches the page as `data-kb`, not `class`. Without that second selector, every
@@ -168,6 +179,13 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   a wrapping `Animated.View` with the native driver, but not under react-native-web (the
   docs' phone preview): it has none, and its fallback plays a loop only once
   (`usesNativeDriver`). `ping` and `sparkle` are views over the icon.
+- **Each icon has its own middle and its own star spots** (`whole.ts`, worked out from the drawing,
+  once an icon animates). `spin`, `pop`, `beat`, `wiggle` and `ping` turn and grow about the middle
+  of what's drawn, where that isn't the box's (`play`, `broom`, 46 icons): `--kb-middle` on the web,
+  `transformOrigin` on a phone. `watch` and `spinner` keep the box's: their round body is there.
+  `sparkle`'s three stars each come as close as they can without touching a line.
+- **An own motion never redraws a part that solid fills:** its dash would leave a jagged edge
+  (`whole.test.ts` checks).
 - **On a phone, `auto`, `draw` and `fill` move the drawing's own parts** on a clock in
   `nativeParts.tsx`: one frame loop for all icons sets React state, so what moves in a frame is
   drawn in one commit, and only the parts that move render. Dashes are as long as `ICON_LENGTHS`
@@ -185,11 +203,12 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
 
 ## Brand logos
 
-350 logos (Kbach, Facebook, Instagram, X, TikTok, YouTube, WhatsApp, GitHub, Google, Apple, Spotify…)
-in sixteen groups. The one-color logos (`mono`, `badge`, and `brand` for most) are from
-[Simple Icons](https://simpleicons.org); 101 brands' `brand` look is their full-color logo,
+383 logos (Kbach, Facebook, Instagram, X, TikTok, YouTube, WhatsApp, GitHub, Google, Apple, Spotify…)
+in seventeen groups. The one-color logos (`mono`, `badge`, and `brand` for most) are from
+[Simple Icons](https://simpleicons.org); 120 brands' `brand` look is their full-color logo,
 from [gilbarbara/logos](https://github.com/gilbarbara/logos) (`@iconify-json/logos`), or drawn
-in `brandDrawn.ts` (Instagram, Snapchat, YouTube Music, Apple Music, Hugging Face). Both sets are CC0
+in `brandDrawn.ts` (Instagram, Snapchat, YouTube Music, Apple Music, Hugging Face). Cambodia's banks and payment
+services are in neither set: `brandCambodia.ts` has them, traced. Both sets are CC0
 devDependencies. The logos aren't icons of this set, so they have their own files and
 subpaths, and an app that imports only `Icon` doesn't carry them.
 
@@ -230,6 +249,13 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
   list: its logo in gilbarbara/logos, title, color and guidelines. `fitPath()` puts its shapes on
   the 24 box, unchanged. First check why Simple Icons lacks it: an owner's refusal rules it out.
   Kbach's own logo is in neither set: its entry has the `path` itself, traced from the picture.
+- **Cambodia's banks and payment services** (ABA, ACLEDA, Wing, Bakong, KHQR…) are in
+  `src/brandCambodia.ts`, traced from each owner's app icon or site, in flat colors: `path` for
+  one color, `art` for full color (`$path` where the two share a shape). Holes go the other way
+  round from the shape they are in, since a logo is filled without a fill rule. The owners gave
+  no license, and `BRANDS.md` says so. Trace from the owner's own picture only, and compare the
+  result with it. Left out: a logo that can only be had as a few pixels (Oriental Bank), one
+  that is only its name in plain type (Phillip Bank, APD Bank), and a bank that closed (Prince Bank).
 - **`BRAND_HEX`** replaces a color. Sony and Unity are white in Simple Icons, and a white badge is
   lost on a light page, so they're black.
 - **`brand` keeps a navy logo navy,** so it's hard to see on a dark page. The Kbach icons page puts
@@ -254,10 +280,13 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `scripts/htmlData.mjs`, `scripts/html-data.mjs` | The last step of a build: `dist/html-data.json`, what an HTML editor suggests for `<kb-icon>` and `<kb-brand>` (VS Code's custom data). The VS Code extension and the docs' playground take it from there. A new attribute on an element must be added there: `src/htmlData.test.ts` compares them |
 | `scripts/meta.mts` | `npm run meta`: writes `src/meta.generated.ts` from the three above |
 | `src/meta.generated.ts` | `ICON_KINDS`, `ICON_SOLID` (each part's job in solid) and `ICON_LENGTHS`. Generated: don't edit it |
-| `src/plan.ts` | `iconPlan()`: the nodes for one icon in one look, plus the sparkle stars |
+| `src/plan.ts` | `iconPlan()`: the nodes for one icon in one look |
+| `src/whole.ts` | Where an animation of the whole icon takes place: the middle it turns about (`middleOf`), and sparkle's stars (`starsOf`) |
 | `src/drawing.ts` | What every plan is made of: the node types, an icon's parts, the pens and `ICON_STROKE` |
 | `src/solidPlan.ts` | The solid look: its parts, and the mask with what's cut out |
-| `src/water.ts` | `waterPlan()`: two looks with water between them |
+| `src/water.ts` | `waterPlan()`: two looks with the edge of the color between them |
+| `src/fills.ts` | `ICON_FILLS`: how each icon fills. **One place an icon** |
+| `src/fronts.ts` | The kinds of edge fills are made of: their shapes, and where each is at any moment, as a matrix and as CSS |
 | `src/svg.ts`, `src/svgText.ts` | `iconSvg()`: one icon as a whole `.svg` file's text (xmlns, size, `color`, masks named `kb-<name>-<look>-…`). Still, unless `animate` marks it as `<Icon>` would (same classes and data attributes, through `roleAttrs`); the page then needs the CSS (`ICON_MOTION_CSS`, `iconMotionCss`). `svgText.ts` turns nodes into markup and has no imports, so `brandSvg()` uses it without the icons |
 | `src/motion.ts` | The animation and trigger names, their defaults and shared timings |
 | `src/motionCss.ts` | The web's side of it: `ICON_MOTION_CSS`, `iconMotionCss()`, and the attributes and variables they read |
@@ -279,6 +308,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `src/element.ts` | `defineIconElement()`: the `<kb-icon>` custom element |
 | `src/cdn.ts` | The CDN script, `dist/kb-icons.js`: registers `<kb-icon>`, sets `window.KbachIcons` |
 | `src/brandList.ts` | The brand logos: Kbach name → Simple Icons slug, by group; `BRAND_ART`, the full-color ones. Build and test only |
+| `src/brandCambodia.ts` | The logos of Cambodia's banks and payment services, traced. Build and test only |
 | `src/brandDrawn.ts` | Full-color logos drawn here, on Simple Icons' shape, for brands gilbarbara/logos lacks. Build and test only |
 | `src/brandSource.ts`, `scripts/brands.mts` | `npm run brands`: writes `src/brands.generated.ts` and `BRANDS.md` from the list, fitting each full-color logo to the box and renaming its ids |
 | `src/brands.generated.ts` | `BRAND_ICONS` and `brandGroups`. Generated: don't edit it |
@@ -313,7 +343,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `./react` | ESM and CommonJS, its own build with a `"use client";` banner | Only the React file is a client module; the set and the element stay plain |
 | `./react-native` | CommonJS only, with `react-native`, `browser` and `node` conditions | As `kbach-react-native`: Metro gets one format. `node` is Expo's server rendering, which must get the web build |
 | CDN (`unpkg`, `jsdelivr`, `./kb-icons.js`) | One classic script, not minified | So it can be read; jsDelivr minifies it |
-| `./brands`, `./brands/element`, `./brands/react` | ESM and CommonJS | Their own files, so the logos (about 200 KB, most of it the full-color ones; Safari's alone is 35 KB) stay out of the icons' bundles. `packageExports.test.ts` checks it |
+| `./brands`, `./brands/element`, `./brands/react` | ESM and CommonJS | Their own files, so the logos (about 840 KB, 330 KB compressed, most of it the full-color ones; Safari's alone is 35 KB) stay out of the icons' bundles. `packageExports.test.ts` checks it |
 | `./brands/react-native` | CommonJS, the same conditions as `./react-native` | |
 | `./kb-brands.js` | One classic script | `<kb-brand>`, a script of its own for the same reason |
 

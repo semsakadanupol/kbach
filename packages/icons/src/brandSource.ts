@@ -29,7 +29,7 @@ export interface ArtSource {
   logos: LogoSet;
   version: string;
   art: Record<string, BrandArt>;
-  drawn: Record<string, { art: string; badge?: string }>;
+  drawn: Record<string, { art?: string; badge?: string }>;
   /** Colors used in place of Simple Icons' own. */
   hex?: Record<string, string>;
 }
@@ -172,7 +172,7 @@ export function brandFiles(
   const artOf = (name: string, i: SimpleIcon) => {
     if (name in source.art) return logoArt(name, source.art[name]!, source.logos);
     const drawn = source.drawn[name];
-    return drawn && drawn.art.split('$path').join(i.path);
+    return drawn?.art?.split('$path').join(i.path);
   };
   const extra = (name: string, i: SimpleIcon) => {
     const art = artOf(name, i);
@@ -180,8 +180,8 @@ export function brandFiles(
     return `${art ? `, art: ${quote(art)}` : ''}${badge ? `, badge: ${quote(badge)}` : ''}`;
   };
 
-  const generated = `// Made by \`npm run brands\` from brandList.ts, brandDrawn.ts, simple-icons ${version} and
-// @iconify-json/logos ${source.version} (both CC0). Don't edit it by hand.
+  const generated = `// Made by \`npm run brands\` from brandList.ts, brandDrawn.ts, brandCambodia.ts, simple-icons ${version} and
+// @iconify-json/logos ${source.version} (these two CC0). Don't edit it by hand.
 // Each logo is its owner's trademark: BRANDS.md has each one's license and brand guidelines.
 
 /**
@@ -214,16 +214,18 @@ ${list.map((g) => `  { name: ${quote(g.name)}, brands: [${Object.keys(g.brands).
     const license = i.license ? (i.license.url ? `[${i.license.type}](${i.license.url})` : i.license.type) : 'CC0-1.0 (Simple Icons)';
     const guide = i.guidelines ? `[guidelines](${i.guidelines})` : '';
     const link = i.source ? `[source](${i.source})` : '';
-    const full = name in source.art ? 'logos' : name in source.drawn ? 'drawn here' : '';
+    const full = name in source.art ? 'logos' : source.drawn[name]?.art ? 'drawn here' : '';
     return `| \`${name}\` | ${i.title} | #${i.hex} | ${full} | ${license} | ${[guide, link].filter(Boolean).join(' · ')} |`;
   });
+  // the ones with a shape of their own, traced from their owner's picture
+  const traced = new Set(list.flatMap((g) => Object.entries(g.brands).filter(([n, b]) => typeof b !== 'string' && b.path && n !== 'kbach').map(([n]) => n)));
   const credits = entries
     .filter(([, i]) => i.license && /^CC-BY/.test(i.license.type))
     .map(([, i]) => `- ${i.title}: ${CREDITS[i.slug] ?? `used under ${i.license!.type}.`}`);
 
   const notice = `# Brand logos in kbach-icons
 
-The logos in \`kbach-icons/brands\` come from [Simple Icons](https://simpleicons.org) ${version},
+Most logos in \`kbach-icons/brands\` come from [Simple Icons](https://simpleicons.org) ${version},
 which releases its work under CC0. **Each logo is a trademark of its owner.** Including one here
 gives no right to use it: use a logo to point to the brand's own product or page, as its
 guidelines allow, and read those guidelines before anything else (a logo on your own product,
@@ -231,11 +233,15 @@ a changed color or shape, a badge). Kbach and Simple Icons aren't affiliated wit
 
 The \`brand\` look draws a brand's own full-color logo, where there is one: its colors, the
 shapes inside it and its gradients. Most come from [gilbarbara/logos](https://github.com/gilbarbara/logos)
-(\`@iconify-json/logos\` ${source.version}, CC0); ${Object.keys(source.drawn).map((n) => entries.find(([e]) => e === n)![1].title).join(', ')} are drawn
+(\`@iconify-json/logos\` ${source.version}, CC0); ${Object.keys(source.drawn).filter((n) => !traced.has(n)).map((n) => entries.find(([e]) => e === n)![1].title).join(', ')} are drawn
 here on Simple Icons' shape, in the brand's colors. The others draw in the brand's one color;
 those whose logo is black or gray draw in the text's color instead, so they show on a dark
 screen. The \`badge\` look puts the one-color logo on a rounded square of its color; some
 brands' guidelines don't allow that.
+
+The banks and payment services of Cambodia are in neither set. Their logos are traced from each
+owner's own app icon or site, in flat colors, and the owners gave no license for them: ask
+the owner before you use one for more than pointing to its service.
 
 ${credits.length ? `## Credits\n\n${credits.join('\n')}\n\n` : ''}## The logos
 

@@ -1,6 +1,6 @@
 # Brand logos in kbach-icons
 
-The logos in `kbach-icons/brands` come from [Simple Icons](https://simpleicons.org) 16.41.0,
+Most logos in `kbach-icons/brands` come from [Simple Icons](https://simpleicons.org) 16.41.0,
 which releases its work under CC0. **Each logo is a trademark of its owner.** Including one here
 gives no right to use it: use a logo to point to the brand's own product or page, as its
 guidelines allow, and read those guidelines before anything else (a logo on your own product,
@@ -13,6 +13,10 @@ here on Simple Icons' shape, in the brand's colors. The others draw in the brand
 those whose logo is black or gray draw in the text's color instead, so they show on a dark
 screen. The `badge` look puts the one-color logo on a rounded square of its color; some
 brands' guidelines don't allow that.
+
+The banks and payment services of Cambodia are in neither set. Their logos are traced from each
+owner's own app icon or site, in flat colors, and the owners gave no license for them: ask
+the owner before you use one for more than pointing to its service.
 
 ## Credits
 
@@ -205,6 +209,39 @@ brands' guidelines don't allow that.
 | `target` | Target | #CC0000 |  | CC0-1.0 (Simple Icons) | [source](https://www.target.com) |
 | `carrefour` | Carrefour | #004E9F |  | CC0-1.0 (Simple Icons) | [source](https://en.wikipedia.org/wiki/File:Carrefour_logo_no_tag.svg) |
 | `expedia` | Expedia | #191E3B |  | CC0-1.0 (Simple Icons) | [guidelines](https://brandfolder.com/portals/brand-expedia) · [source](https://brandfolder.com/portals/brand-expedia) |
+| `aba-bank` | ABA Bank | #005A83 | drawn here | the owner's trademark | [source](https://www.ababank.com) |
+| `acleda-bank` | ACLEDA Bank | #1B3050 | drawn here | the owner's trademark | [source](https://www.acledabank.com.kh) |
+| `wing-bank` | Wing Bank | #7DC242 | drawn here | the owner's trademark | [source](https://www.wingbank.com.kh) |
+| `bakong` | Bakong | #E5232E |  | the owner's trademark | [source](https://bakong.nbc.gov.kh) |
+| `khqr` | KHQR | #DD222D |  | CC0-1.0 (Wikimedia Commons) | [source](https://bakong.nbc.gov.kh) |
+| `canadia-bank` | Canadia Bank | #DD201C | drawn here | the owner's trademark | [source](https://www.canadiabank.com.kh) |
+| `truemoney` | TrueMoney | #FF8300 | drawn here | the owner's trademark | [source](https://www.truemoney.com.kh) |
+| `sathapana` | Sathapana Bank | #0457A8 | drawn here | the owner's trademark | [source](https://www.sathapana.com.kh) |
+| `chip-mong-bank` | Chip Mong Bank | #00833E |  | the owner's trademark | [source](https://www.chipmongbank.com) |
+| `vattanac-bank` | Vattanac Bank | #013CC3 | drawn here | the owner's trademark | [source](https://www.vattanacbank.com) |
+| `hattha-bank` | Hattha Bank | #009EA7 | drawn here | the owner's trademark | [source](https://www.hatthabank.com) |
+| `kb-prasac` | KB PRASAC Bank | #FFCC00 | drawn here | the owner's trademark | [source](https://www.kbprasacbank.com.kh) |
+| `ftb-bank` | FTB Bank | #045498 | drawn here | the owner's trademark | [source](https://www.ftb.com.kh) |
+| `ppcbank` | PPCBank | #0067B5 | drawn here | the owner's trademark | [source](https://www.ppcbank.com.kh) |
+| `amk` | AMK | #B52C70 |  | the owner's trademark | [source](https://www.amkcambodia.com) |
+| `amret` | Amret | #058243 | drawn here | the owner's trademark | [source](https://www.amret.com.kh) |
+| `ardb` | ARDB Bank | #159447 | drawn here | the owner's trademark | [source](https://www.ardb.com.kh) |
+| `cp-bank` | Cambodia Post Bank | #F7861F |  | the owner's trademark | [source](https://www.cpbank.com.kh) |
+| `ucb` | Union Commercial Bank | #2C8795 |  | the owner's trademark | [source](https://www.ucb.com.kh) |
+| `mohanokor` | MOHANOKOR | #840715 | drawn here | the owner's trademark | [source](https://mohanokormfi.com.kh) |
+| `lolc` | LOLC Cambodia | #005BAA | drawn here | the owner's trademark | [source](https://www.lolc.com.kh) |
+| `j-trust-royal` | J Trust Royal Bank | #0072C6 |  | the owner's trademark | [source](https://www.jtrustroyal.com) |
+| `sbi-bank` | SBI Bank (Cambodia) | #045EA0 | drawn here | the owner's trademark | [source](https://www.sbibank.com.kh) |
+| `bred-bank` | BRED Bank Cambodia | #034AA4 |  | the owner's trademark | [source](https://www.bredcambodia.com.kh) |
+| `maybank` | Maybank | #FFC600 | drawn here | the owner's trademark | [source](https://www.maybank2u.com.kh) |
+| `cimb` | CIMB Bank | #EC1C24 | drawn here | the owner's trademark | [source](https://www.cimbbank.com.kh) |
+| `public-bank` | Cambodian Public Bank | #EC1C24 |  | the owner's trademark | [source](https://www.cpbebank.com) |
+| `woori-bank` | Woori Bank | #0A7AB8 |  | the owner's trademark | [source](https://www.wooribank.com.kh) |
+| `pi-pay` | Pi Pay | #EE3A92 |  | the owner's trademark | [source](https://www.pipay.com) |
+| `emoney` | eMoney | #ED1C24 |  | the owner's trademark | [source](https://www.emoney.com.kh) |
+| `ly-hour` | Ly Hour Pay | #DA1A33 | drawn here | the owner's trademark | [source](https://www.lyhourpaypro.com) |
+| `asia-wei-luy` | Asia Wei Luy | #1AA9F0 |  | the owner's trademark | [source](https://www.asiaweiluy.com) |
+| `kess-pay` | KESS PAY | #381961 |  | the owner's trademark | [source](https://kesspay.io) |
 | `notion` | Notion | #000000 | logos | CC0-1.0 (Simple Icons) | [source](https://www.notion.so) |
 | `trello` | Trello | #0052CC | logos | CC0-1.0 (Simple Icons) | [guidelines](https://atlassian.design/foundations/logos) · [source](https://atlassian.design/resources/logo-library) |
 | `asana` | Asana | #F06A6A |  | CC0-1.0 (Simple Icons) | [guidelines](https://asana.com/brand) · [source](https://asana.com/brand) |

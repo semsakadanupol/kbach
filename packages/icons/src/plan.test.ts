@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ICON_STROKE, iconParts, type IconNode } from './drawing';
-import { iconPlan, SPARKLES } from './plan';
+import { iconPlan } from './plan';
 import { SOLID_STROKE } from './solidPlan';
 import { ANIMATION_DEFAULTS, ICON_ANIMATIONS } from './motion';
 import { ICON_MOTION_CSS, motionVars, roleAttrs } from './motionCss';
@@ -113,7 +113,7 @@ describe('iconPlan', () => {
 
   it('adds stars for sparkle and a growing copy for ping', () => {
     const stars = flat(plan('gem', { effect: 'sparkle', tone: 'gold' })).filter((n) => n.role === 'star');
-    expect(stars.map((n) => n.index)).toEqual(SPARKLES.map((_, k) => k));
+    expect(stars.map((n) => n.index)).toEqual([0, 1, 2]);
     expect(plan('gem', { effect: 'sparkle', tone: 'gold' }).at(-1)!.attrs.fill).toBe('gold');
     const ping = plan('bell', { effect: 'ping' })[0];
     expect(ping.role).toBe('ping');
@@ -161,12 +161,12 @@ describe('motion', () => {
     expect(roleAttrs({ ...stroke, role: 'cut' }, 'auto', 3).class).toBe('kb-i2'); // a cut moves with its part
   });
 
-  it("moves the water by numbers on the svg, never by its groups' own transforms", () => {
+  it("moves the color of draw and fill by numbers on the svg, never by its groups' own transforms", () => {
     // Chromium rounds two animated groups apart at a display scale of 125%, and the icon shakes
-    const frames = [...ICON_MOTION_CSS.matchAll(/@keyframes kb-icon-(?:rise|tide-full|tide-empty|flow)\{(.*?)\}\}/g)];
-    expect(frames).toHaveLength(4);
+    const frames = [...ICON_MOTION_CSS.matchAll(/@keyframes kb-icon-(?:rise|tide-full|tide-empty|flow)(?:-\d)?\{(.*?)\}\}/g)];
+    expect(frames).toHaveLength(16); // three for each number of steps, and the waves
     for (const [css] of frames) expect(css).not.toContain('transform');
     expect(ICON_MOTION_CSS).not.toMatch(/\.kb-(?:un)?water\{[^}]*animation:/);
-    expect(ICON_MOTION_CSS).toContain('@property --kb-y{syntax:"<length>";inherits:true;initial-value:0px}');
+    expect(ICON_MOTION_CSS).toContain('@property --kb-level{syntax:"<number>";inherits:true;initial-value:0}');
   });
 });

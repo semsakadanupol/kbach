@@ -3,7 +3,7 @@
 Kbach's icon set: more than 550 icons with one look, drawn for a 24 × 24 box with a round
 1.5px stroke. Each comes in three looks (outline, solid, duotone) and can draw itself, pop,
 sparkle, spin and more. The same names and props work in React, React Native (Expo) and
-plain HTML, and you size and color them with classes, like text. Plus 350 brand logos
+plain HTML, and you size and color them with classes, like text. Plus 383 brand logos
 (social apps, messengers, big tech) in their real shapes and colors.
 
 ## React
@@ -68,9 +68,9 @@ inside the quotes. Without it, if you installed the package, add this to
 | `morph` | A new `name` or `variant` grows out of the old one |
 
 `auto` moves every icon like the thing it is: a bell swings, a lid lifts, a clock's hands go
-round. `draw` draws the lines, then fills a solid icon with rising water. `draw`, `fill` and
-`pop` play once; the rest loop. Nothing moves for readers who ask for
-less motion. On a phone `hover` and `group-hover` don't play.
+round. `draw` draws the lines, then fills a solid icon. `fill` also suits the icon: a
+battery charges bar by bar, a star grows out as a star, a cup fills with a liquid. `draw`, `fill`
+and `pop` play once; the rest loop. Nothing moves for readers who ask for less motion. On a phone `hover` and `group-hover` don't play.
 
 ## Meaning
 
@@ -81,9 +81,9 @@ Icons are hidden from screen readers unless you say what they mean: `title` on
 ## Brand logos
 
 Facebook, Instagram, X, TikTok, YouTube, WhatsApp, Discord, GitHub, Google, Apple, Spotify
-and more, each in three looks: `mono` (the text's color, the default), `brand` (its own
+and more, and Cambodia's banks and payment services (ABA, ACLEDA, Wing, Bakong, KHQR), each in three looks: `mono` (the text's color, the default), `brand` (its own
 colors: the full-color logo, gradients and all, for Google, Instagram, Chrome, Figma,
-WhatsApp and 40 more) and `badge` (on a rounded square of its color).
+WhatsApp and 100 more) and `badge` (on a rounded square of its color).
 
 ```jsx
 import { BrandIcon } from 'kbach-icons/brands/react'; // or '/brands/react-native'
@@ -102,7 +102,7 @@ import { BrandIcon } from 'kbach-icons/brands/react'; // or '/brands/react-nativ
 The logos live in their own files: an app that only uses `Icon` doesn't load them.
 `brandNames` and `brandGroups` (from `kbach-icons/brands`) list them. They come from
 [Simple Icons](https://simpleicons.org) and [gilbarbara/logos](https://github.com/gilbarbara/logos)
-(both CC0), but **each logo is a trademark of its owner**: use it to point to that brand, as
+(both CC0), and the Cambodian ones are traced from the owners' own pictures. **Each logo is a trademark of its owner**: use it to point to that brand, as
 its guidelines allow. `BRANDS.md` lists every logo with its guidelines.
 
 A full-color logo's gradients have ids. When a page draws the same one twice and may hide

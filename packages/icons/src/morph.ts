@@ -73,7 +73,7 @@ export class Morph {
     if (this.shapesAt) return nodesOf(this.shapesAt(u), this.id, this.look.tone);
     if (!this.water) return [];
     const { below, above } = this.water;
-    return waterPlan(this.plan(below, 'd'), this.plan(above, 'e'), this.id, 1, levelAt(this.water, u), u * 0.75);
+    return waterPlan(below.name, this.plan(below, 'd'), this.plan(above, 'e'), this.id, 1, levelAt(this.water, u), u * 0.75);
   }
 
   private plan({ name, variant, tone }: Look, suffix: string): IconNode[] {

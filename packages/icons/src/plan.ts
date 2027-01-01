@@ -2,7 +2,6 @@ import {
   ICON_STROKE,
   iconParts,
   penFor,
-  round2,
   type IconNode,
   type IconPart,
   type IconVariant,
@@ -10,6 +9,7 @@ import {
 } from './drawing';
 import { hasFill, solidNodes, solidParts } from './solidPlan';
 import { still, waterPlan } from './water';
+import { starPath, starsOf } from './whole';
 
 export const ICON_EFFECTS = ['ping', 'sparkle', 'draw', 'fill', 'auto'] as const;
 export type IconEffect = (typeof ICON_EFFECTS)[number];
@@ -22,7 +22,7 @@ export type PlanOptions = {
   tone?: string;
   /**
    * What an animation needs drawn besides the icon: a copy that grows and fades (ping), stars
-   * around it (sparkle), its outline over rising water (draw, fill), or its parts apart (auto).
+   * around it (sparkle), its outline and the color that takes its place (draw, fill), or its parts apart (auto).
    */
   effect?: IconEffect;
   /** Put the stroke width on the masks' paths too: React Native's masks don't inherit it. */
@@ -58,7 +58,7 @@ export function iconPlan(name: string, options: PlanOptions): IconNode[] | undef
     case 'ping':
       return [pingCopy(parts), ...nodes];
     case 'sparkle':
-      return [...nodes, stars(options.tone)];
+      return [...nodes, stars(name, options.tone)];
     default:
       return nodes;
   }
@@ -75,9 +75,9 @@ function wateredPlan(name: string, options: PlanOptions): IconNode[] {
     iconPlan(name, { ...options, effect: undefined, variant, id: id + suffix })!;
 
   const own = look(variant, 'a');
-  if (effect === 'draw') return waterPlan(still(own), look('outline', 'b'), id, 1);
-  if (variant === 'solid') return waterPlan(own, look('outline', 'b'), id, 1);
-  return waterPlan(look('solid', 'b'), own, id, 0);
+  if (effect === 'draw') return waterPlan(name, still(own), look('outline', 'b'), id, 1);
+  if (variant === 'solid') return waterPlan(name, own, look('outline', 'b'), id, 1);
+  return waterPlan(name, look('solid', 'b'), own, id, 0);
 }
 
 /** Outline, and with `tinted` duotone. */
@@ -124,31 +124,12 @@ const pingCopy = (parts: IconPart[]): IconNode => ({
   children: parts.map(({ d }) => ({ tag: 'path', attrs: { d } })),
 });
 
-const stars = (tone: string | undefined): IconNode => ({
+/** `sparkle`'s stars, in the free space around the icon. */
+const stars = (name: string, tone: string | undefined): IconNode => ({
   tag: 'g',
   attrs: { fill: tone ?? 'currentColor', stroke: 'none' },
-  children: SPARKLES.map((spot, index) => ({ tag: 'path', attrs: { d: sparklePath(spot) }, role: 'star', index })),
+  children: starsOf(name).map((star, index) => ({ tag: 'path', attrs: { d: starPath(star) }, role: 'star', index })),
 });
-
-/** Four-pointed stars around the icon for `sparkle`: x, y and radius on the 24 grid, partly outside it. */
-export const SPARKLES: readonly (readonly [number, number, number])[] = [
-  [21.5, 2.5, 4],
-  [2, 20.5, 3],
-  [23.5, 13.5, 2.2],
-];
-
-/** One sparkle's path: four points, the sides curving in. */
-export function sparklePath([x, y, radius]: readonly [number, number, number]): string {
-  const waist = radius * 0.12;
-  const spot = (dx: number, dy: number) => `${round2(x + dx)} ${round2(y + dy)}`;
-  return (
-    `M${spot(0, -radius)}` +
-    `Q${spot(waist, -waist)} ${spot(radius, 0)}` +
-    `Q${spot(waist, waist)} ${spot(0, radius)}` +
-    `Q${spot(-waist, waist)} ${spot(-radius, 0)}` +
-    `Q${spot(-waist, -waist)} ${spot(0, -radius)}Z`
-  );
-}
 
 /** An SVG attribute name as React (and react-native-svg) spell it: `stroke-width` → `strokeWidth`. */
 export const reactName = (attr: string) => attr.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());

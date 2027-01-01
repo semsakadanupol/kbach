@@ -105,7 +105,7 @@ describe('<Icon> on a phone', () => {
 
   it('animates in a view, its box style moved there; draw dashes each line', () => {
     renderToStaticMarkup(<Icon name="bell" animate="spin" style={{ marginTop: 4 }} />);
-    expect(animated.views[0].style).toEqual([{ width: 24, height: 24 }, { transform: [{ rotate: expect.anything() }] }]);
+    expect(animated.views[0].style).toEqual([{ width: 24, height: 24, transformOrigin: [12, 12, 0] }, { transform: [{ rotate: expect.anything() }] }]);
     expect(drawn.svg[0].style).toBeUndefined();
     renderToStaticMarkup(<Icon name="bell" animate="draw" />);
     const dashed = drawn.paths.filter((p) => p.strokeDasharray);

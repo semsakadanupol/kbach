@@ -21,10 +21,10 @@ export type IconRole =
   | 'cut'
   /** Everything, for an icon that moves as one (`auto`). */
   | 'all'
-  /** The water's two nested groups: one that moves with its edge, and the same undone for the drawing inside (water.ts). */
+  /** The two nested groups of a front: one that moves with it, and the same undone for the drawing inside (water.ts). */
   | 'water'
   | 'unwater'
-  /** The paler wave that runs ahead of the water. */
+  /** The paler edge that runs ahead of it. */
   | 'ahead';
 
 /**
@@ -36,6 +36,8 @@ export type IconNode = {
   tag: 'path' | 'g' | 'mask' | 'rect' | 'clipPath';
   attrs: Record<string, string | number>;
   role?: IconRole;
+  /** How a front's group moves: as a CSS transform for the web, and as a matrix for a phone (water.ts). */
+  moves?: { css: string; at: (level: number, flow: number) => number[] };
   /** The part's place in the icon (for a stroke or fill), or the star's (for a sparkle). */
   index?: number;
   children?: IconNode[];

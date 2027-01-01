@@ -3,6 +3,7 @@ import {
   ANIMATION_DEFAULTS,
   DRAW_LINES,
   drawFrom,
+  stepsOf,
   TIDE,
   WATER_CURVE,
   WATER_DURATION,
@@ -15,7 +16,9 @@ import { ALL } from './moves';
 import { ownFrames, r3, type OwnFrames } from './own';
 import type { IconName } from './paths';
 import { drawsWater } from './plan';
-import { WATER_FLOW, WATER_RISE, WAVE_AHEAD } from './water';
+import { fillFront } from './fills';
+import { WAVE_AHEAD } from './water';
+import { middleOf } from './whole';
 
 /**
  * The animations on the web: the CSS, and the classes, variables and attributes an icon carries for
@@ -24,9 +27,16 @@ import { WATER_FLOW, WATER_RISE, WAVE_AHEAD } from './water';
 
 // ── What an icon carries ────────────────────────────────────────────────────
 
-/** The CSS variables for an icon's options. */
-export function motionVars({ repeat, duration, delay }: MotionOptions): Record<string, string> {
+/** The animations that turn or grow the whole icon, and so need its middle. */
+const ABOUT_MIDDLE: ReadonlySet<string> = new Set<IconAnimation>(['pop', 'spin', 'beat', 'wiggle', 'ping']);
+
+/** The CSS variables for an icon's options, and for where its middle is when that isn't the box's. */
+export function motionVars({ repeat, duration, delay }: MotionOptions, animate?: IconAnimation, name = ''): Record<string, string> {
   const vars: Record<string, string> = {};
+  if (animate && ABOUT_MIDDLE.has(animate)) {
+    const [x, y] = middleOf(name);
+    if (x !== 12 || y !== 12) vars['--kb-middle'] = `${r3((x / 24) * 100)}% ${r3((y / 24) * 100)}%`;
+  }
   if (repeat === true) vars['--kb-icon-repeat'] = 'infinite';
   else if (repeat === false) vars['--kb-icon-repeat'] = '1';
   else if (repeat !== undefined) vars['--kb-icon-repeat'] = String(repeat);
@@ -38,9 +48,13 @@ export function motionVars({ repeat, duration, delay }: MotionOptions): Record<s
 /** The svg's data attributes that only one animation needs: whose own motion it plays, and where its water rests. */
 export function motionData(animate: IconAnimation | undefined, name: string, variant?: IconVariant): Record<string, string> {
   if (animate === 'auto') return { 'data-kb-own': name };
-  if (animate === 'fill') return { 'data-kb-water': variant === 'solid' ? 'full' : 'empty' };
-  if (animate === 'draw' && drawsWater(name, variant)) return { 'data-kb-water': 'full' };
-  return {};
+  const isFilled = animate === 'fill' || (animate === 'draw' && drawsWater(name, variant));
+  if (!isFilled) return {};
+  const { steps } = fillFront(name);
+  return {
+    'data-kb-water': animate === 'fill' && variant !== 'solid' ? 'empty' : 'full',
+    ...(steps > 1 ? { 'data-kb-steps': String(steps) } : {}),
+  };
 }
 
 type RoleAttrs = { class?: string; style?: Record<string, string>; pathLength?: number };
@@ -51,7 +65,8 @@ export function roleAttrs(node: IconNode, animate: IconAnimation | undefined, co
   if (role === 'ping') return { class: 'kb-ping' };
   if (role === 'star') return { class: 'kb-star', style: { '--kb-i': String(index) } };
   if (!role || !animate) return {};
-  if (role === 'water' || role === 'unwater' || role === 'ahead') return { class: 'kb-' + role };
+  if (role === 'water' || role === 'unwater') return { class: 'kb-' + role, style: { transform: node.moves!.css } };
+  if (role === 'ahead') return { class: 'kb-ahead' };
 
   if (animate === 'auto') {
     if (role === 'all') return { class: ownClass(ALL) };
@@ -120,15 +135,21 @@ function partMotionCss(name: IconName, frames: OwnFrames, round: number): string
   return `@keyframes ${id}{${steps.join('')}}` + `[data-kb-own=${name}] .${ownClass(part)}{${rule.join(';')}}`;
 }
 
-// ── draw and fill: lines, and water ─────────────────────────────────────────
+// ── draw and fill: lines, and the color that follows ────────────────────────
 
 const water = '[data-kb-water]';
 const waterRound = `var(--kb-icon-duration,${WATER_DURATION}ms)`;
 const waterEase = `cubic-bezier(${WATER_CURVE.join(',')})`;
 const [tideIn, tideOut] = TIDE;
+const MOST_STEPS = 5;
 
-/** The water's three animations at once: its level, its waves, and the paler wave ahead. */
-function waterRule(name: 'draw' | 'fill', which: string, level: string, ahead: string): string {
+/** The color's three animations at once: how far it has come, its waves, and the paler edge ahead. */
+function waterRule(name: 'draw' | 'fill', which: string, level: string, ahead: string, steps: number): string {
+  // in steps only the keyframes are others
+  if (steps > 1) {
+    const names = [`${level}-${steps}`, 'flow', ahead].map((animation) => `kb-icon-${animation}`);
+    return `${on(name)}${which}[data-kb-steps="${steps}"]{animation-name:${names.join(',')}}`;
+  }
   const round = name === 'draw' ? waterRound : duration('fill');
   const rest = `${delay} ${repeat(name)} both`;
   const animations = [
@@ -137,6 +158,34 @@ function waterRule(name: 'draw' | 'fill', which: string, level: string, ahead: s
     `kb-icon-${ahead} ${round} linear ${rest}`,
   ];
   return `${on(name)}${which}{animation:${animations.join(',')}}`;
+}
+
+/** Keyframes that take the level from one end to the other between two moments, in `steps` moves. */
+function levels(from: number, to: number, start: number, end: number, steps: number): string {
+  const level = (share: number) => `{--kb-level:${r3(start + (end - start) * share)}}`;
+  return stepsOf(steps)
+    .map(([begins, arrives, before, after]) => {
+      const at = (share: number) => percent(from + (to - from) * share);
+      return at(begins) + level(before) + at(arrives) + level(after);
+    })
+    .join('');
+}
+
+/** A front's rules for icons that fill in `steps` moves (1: in one). */
+function frontCss(steps: number): string {
+  const suffix = steps > 1 ? `-${steps}` : '';
+  const there = (start: number) => levels(0, tideIn, start, 1 - start, steps);
+  const back = (start: number) => levels(tideOut, 1, 1 - start, start, steps);
+  return [
+    // draw: in, once the lines are nearly done
+    keyframes('rise' + suffix, `0%{--kb-level:0}${levels(WATER_FROM, 1, 0, 1, steps)}to{--kb-level:1}`),
+    // fill: out to the other look and back
+    keyframes('tide-full' + suffix, `${there(1)}${back(1)}to{--kb-level:1}`),
+    keyframes('tide-empty' + suffix, `${there(0)}${back(0)}to{--kb-level:0}`),
+    waterRule('draw', water, 'rise', 'ahead', steps),
+    waterRule('fill', '[data-kb-water=full]', 'tide-full', 'ahead-tide', steps),
+    waterRule('fill', '[data-kb-water=empty]', 'tide-empty', 'ahead-tide', steps),
+  ].join('');
 }
 
 const DRAW_CSS = [
@@ -150,35 +199,28 @@ const DRAW_CSS = [
 ];
 
 const WATER_CSS = [
-  // The water is three numbers on the svg, and its groups read them: the edge's group moves by
-  // (x, y) and the drawing in it by (-x, -y), from the same numbers in the same frame. Two animated
-  // transforms can't do this: a browser may place each on its own layer, rounded on its own, and
-  // the icon shakes.
-  '@property --kb-x{syntax:"<length>";inherits:true;initial-value:0px}',
-  '@property --kb-y{syntax:"<length>";inherits:true;initial-value:0px}',
+  // A front is two numbers on the svg, and its groups read them (the transform fronts.ts gives
+  // each): the clipped group goes with the front and the drawing in it is put back by as much,
+  // from the same numbers in the same frame. Two animated transforms can't do this: a browser may
+  // place each on its own layer, rounded on its own, and the icon shakes.
+  '@property --kb-level{syntax:"<number>";inherits:true;initial-value:0}',
+  '@property --kb-flow{syntax:"<number>";inherits:true;initial-value:0}',
   '@property --kb-ahead{syntax:"<number>";inherits:true;initial-value:0}',
-  `${water} .kb-water{transform:translate(var(--kb-x,0px),var(--kb-y,0px))}`,
-  `${water} .kb-unwater{transform:translate(calc(-1*var(--kb-x,0px)),calc(-1*var(--kb-y,0px)))}`,
+  // (a registered number has a value even when nothing animates it)
+  '[data-kb-water=full]{--kb-level:1}',
   `${water} .kb-ahead{opacity:var(--kb-ahead,0)}`,
-  // draw: up, once the lines are nearly done
-  keyframes('rise', `0%,${percent(WATER_FROM)}{--kb-y:${WATER_RISE}px}to{--kb-y:0px}`),
   keyframes(
     'ahead',
     `0%,${percent(WATER_FROM)}{--kb-ahead:0}${percent(WATER_FROM + 0.1)},85%{--kb-ahead:${WAVE_AHEAD}}to{--kb-ahead:0}`,
   ),
-  // fill: out to the other look and back. From full it falls first, from empty it rises
-  keyframes('tide-full', `0%,to{--kb-y:0px}${percent(tideIn)},${percent(tideOut)}{--kb-y:${WATER_RISE}px}`),
-  keyframes('tide-empty', `0%,to{--kb-y:0px}${percent(tideIn)},${percent(tideOut)}{--kb-y:${-WATER_RISE}px}`),
   keyframes(
     'ahead-tide',
     `0%,${percent(tideIn)},${percent(tideOut)},to{--kb-ahead:0}` +
       `10%,${percent(tideIn - 0.08)},${percent(tideOut + 0.08)},90%{--kb-ahead:${WAVE_AHEAD}}`,
   ),
   // the waves run on under both
-  keyframes('flow', `0%{--kb-x:0px}to{--kb-x:-${WATER_FLOW}px}`),
-  waterRule('draw', water, 'rise', 'ahead'),
-  waterRule('fill', '[data-kb-water=full]', 'tide-full', 'ahead-tide'),
-  waterRule('fill', '[data-kb-water=empty]', 'tide-empty', 'ahead-tide'),
+  keyframes('flow', 'to{--kb-flow:1}'),
+  ...Array.from({ length: MOST_STEPS }, (_, i) => frontCss(i + 1)),
 ];
 
 // ── The ones that move the whole icon ───────────────────────────────────────
@@ -188,7 +230,7 @@ const wholeIcon = (name: IconAnimation, easing: string, frames: string) =>
   keyframes(name, frames) + `${on(name)}{animation:${play(name, easing)}}`;
 
 const WHOLE_ICON_CSS = [
-  'svg[data-kb-animate]{transform-origin:50% 50%}',
+  'svg[data-kb-animate]{transform-origin:var(--kb-middle,50% 50%)}',
   wholeIcon('pop', 'ease-out', '0%{transform:scale(.4);opacity:0}60%{transform:scale(1.12);opacity:1}to{transform:none}'),
   wholeIcon('spin', 'linear', 'to{transform:rotate(1turn)}'),
   wholeIcon('pulse', 'ease-in-out', '50%{opacity:.35}'),
@@ -223,7 +265,7 @@ const AROUND_ICON_CSS = [
   // room for what goes past the box: a turned arrowhead, a copy that grows, stars
   `${on('auto')},${on('ping')},${on('sparkle')}{overflow:visible}`,
   // a copy grows out of the icon and fades
-  '.kb-ping{transform-box:view-box;transform-origin:50% 50%;opacity:0}',
+  '.kb-ping{transform-box:view-box;transform-origin:var(--kb-middle,50% 50%);opacity:0}',
   keyframes('ping', '0%{transform:none;opacity:.6}80%,to{transform:scale(1.8);opacity:0}'),
   `${on('ping')} .kb-ping{animation:${play('ping', 'cubic-bezier(0,0,.2,1)')}}`,
   // stars twinkle around it, one after another, while it glows

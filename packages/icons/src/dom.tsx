@@ -121,7 +121,7 @@ export function DomIcon({ o, svg }: { o: DomIconOptions; svg: Record<string, unk
         'data-kb-seen': trigger === 'in-view' && seen ? '' : undefined,
       }
     : {};
-  const vars = animate ? motionVars(o) : {};
+  const vars = animate ? motionVars(o, animate, name) : {};
   const css = { ...vars, ...(style as object | undefined) };
   return createElement(
     'svg',

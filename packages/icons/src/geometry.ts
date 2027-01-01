@@ -2,7 +2,7 @@
  * Path geometry. `scripts/meta.mts` uses all of it to write `meta.generated.ts` (what each part of
  * an icon is, and how long it is), and the tests use it to check that file is current. What ships
  * uses only `parsePath` and `sample`: morphShapes.ts to turn a shape into points, own.ts to find a
- * part's middle. The rest falls out of the bundles.
+ * part's middle, fronts.ts to see how far a drawing reaches. The rest falls out of the bundles.
  *
  * Handles what the set is drawn with: M L H V C S Q T A Z, absolute or relative.
  */

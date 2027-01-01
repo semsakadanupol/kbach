@@ -46,6 +46,12 @@ export const WATER_CURVE = [0.35, 0.2, 0.6, 0.85] as const;
 /** `fill`: when the water has reached the other side, and when it turns back. */
 export const TIDE = [0.42, 0.58] as const;
 
+/** How much of a step is movement. The rest is a pause, so the steps can be counted. */
+const STEP_MOVES = 0.72;
+/** When a front that comes in `steps` moves, and how far: [from, to, level before, level after], all 0 to 1. */
+export const stepsOf = (steps: number) =>
+  Array.from({ length: steps }, (_, i) => [i / steps, steps === 1 ? 1 : (i + STEP_MOVES) / steps, i / steps, (i + 1) / steps] as const);
+
 /** One round of an icon's animation when no duration is given, in ms. */
 export function roundOf(animate: IconAnimation, name: string, variant?: IconVariant): number {
   if (animate === 'auto') return ICON_MOTIONS[name as IconName]?.duration ?? ANIMATION_DEFAULTS.auto.duration;

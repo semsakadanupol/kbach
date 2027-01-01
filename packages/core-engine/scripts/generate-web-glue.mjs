@@ -13,8 +13,8 @@
 //   - __wbg_load, __wbg_init (the async init; __wbg_init uses import.meta.url)
 // Everything else stays exactly as wasm-bindgen wrote it, so this only removes code.
 //
-// Usage: node generate-web-glue.mjs <output-path-relative-to-cwd> Run by hand after `npm run build`
-// rebuilds dist/kbach_core_engine.js.
+// Usage: node generate-web-glue.mjs <output-path-relative-to-cwd>
+// Run by hand after `npm run build` rebuilds dist/kbach_core_engine.js.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { dirname, join } from 'path';
@@ -31,11 +31,17 @@ if (!outputArg) {
 const glueSourcePath = join(thisDir, '..', 'dist', 'kbach_core_engine.js');
 let source = readFileSync(glueSourcePath, 'utf8');
 
-/** Removes one top-level function declaration (by its exact start marker) via brace counting, plus its preceding `/** ... *\/` JSDoc block if it has one — throws if the marker isn't found, so a wasm-bindgen codegen change fails loudly instead of silently shipping a stale/wrong trim. */
+/**
+ * `src` without the top-level function that starts with `startMarker`, nor the doc comment before it.
+ * Throws when it isn't there, so a change in what wasm-bindgen writes can't go unnoticed.
+ */
 function stripFunction(src, startMarker) {
   let start = src.indexOf(startMarker);
   if (start === -1) {
-    throw new Error(`generate-web-glue.mjs: expected to find "${startMarker}" in ${glueSourcePath} — wasm-bindgen's codegen may have changed; update this script's strip list.`);
+    throw new Error(
+      `generate-web-glue.mjs: expected to find "${startMarker}" in ${glueSourcePath} — ` +
+        "wasm-bindgen's codegen may have changed; update this script's strip list.",
+    );
   }
   // Remove the doc comment right before the function too (and the blank line before it).
   const docEnd = src.lastIndexOf('*/', start);

@@ -14,3 +14,4 @@ function run(cmd, args) {
 run('wasm-pack', ['build', '--target', 'web', '--out-dir', 'dist']);
 run('wasm-pack', ['build', '--target', 'nodejs', '--out-dir', 'dist-node']);
 run('node', ['scripts/finish-packages.mjs']);
+run('node', ['scripts/generate-notices.mjs', 'dist/THIRD_PARTY_LICENSES.txt']);

@@ -103,5 +103,5 @@ MIT
 
 Tailwind CSS is a trademark of Tailwind Labs Inc. Kbach is an independent
 project and is not affiliated with, sponsored by, or endorsed by Tailwind Labs.
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the Tailwind CSS
+See `dist/THIRD_PARTY_LICENSES.txt` for the Tailwind CSS
 license notice.

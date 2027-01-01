@@ -35,7 +35,8 @@ import { Icon } from 'kbach-icons/react-native';
 <Icon name="home" className="size-6 text-ink dark:text-white" />
 ```
 
-Expo Web draws a plain `<svg>` and doesn't need react-native-svg.
+Expo Web draws a plain `<svg>` and doesn't need react-native-svg. You need Expo SDK 54
+(React Native 0.81) or newer.
 
 ## HTML
 

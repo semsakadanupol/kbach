@@ -171,9 +171,7 @@
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
-    "react": ">=18.0.0",
-    "react-native": ">=0.81.0 <1000.0.0",
-    "react-native-svg": ">=13.0.0"
+    "react": ">=18.0.0"
   },
   "peerDependenciesMeta": {
     "react": {

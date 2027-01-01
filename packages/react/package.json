@@ -1,6 +1,6 @@
 {
   "name": "kbach-react",
-  "version": "0.0.1-beta.1",
+  "version": "0.0.1-beta.2",
   "description": "A utility-first styling engine for React, powered by a Rust/WASM core: Tailwind CSS-compatible utility class names with Kbach's own color palette.",
   "keywords": [
     "kbach",
@@ -35,8 +35,7 @@
   "files": [
     "dist",
     "llms.txt",
-    "AGENTS.md",
-    "THIRD_PARTY_NOTICES.md"
+    "AGENTS.md"
   ],
   "source": "./src/index.ts",
   "main": "./dist/index.js",
@@ -151,7 +150,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsup && node scripts/fix-postcss-cjs-interop.mjs",
+    "build": "tsup && node scripts/fix-postcss-cjs-interop.mjs && node ../core-engine/scripts/generate-notices.mjs dist/THIRD_PARTY_LICENSES.txt",
     "dev": "tsup --watch",
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage --passWithNoTests",
@@ -160,7 +159,7 @@
     "generate:vocabulary": "node scripts/generate-vocabulary.mjs src/tools/generatedVocabulary.ts"
   },
   "dependencies": {
-    "kbach-core-engine": "0.0.1-beta.1"
+    "kbach-core-engine": "0.0.1-beta.2"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

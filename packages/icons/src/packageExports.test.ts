@@ -34,8 +34,13 @@ describe('package.json', () => {
     for (const name of Object.keys(pkg.peerDependencies)) expect(pkg.peerDependenciesMeta[name]?.optional, name).toBe(true);
   });
 
-  it('keeps react-native 1000.0.0 out: published by accident, and scanners pick the highest match', () => {
-    expect(pkg.peerDependencies['react-native']).toMatch(/^>=\d+\.\d+\.\d+ <1000\.0\.0$/);
+  it('names the phone libraries as optional peers of any version (peerDependenciesMeta only)', () => {
+    // in peerDependencies, scanners list all they install as this package's; without the entries
+    // here, a pnpm workspace gives it another app's copy
+    for (const name of ['react-native', 'react-native-svg']) {
+      expect(pkg.peerDependencies).not.toHaveProperty(name);
+      expect(pkg.peerDependenciesMeta[name]).toEqual({ optional: true });
+    }
   });
 
   it('ships a CDN script that registers <kb-icon> and needs nothing else', () => {

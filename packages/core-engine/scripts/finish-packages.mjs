@@ -12,7 +12,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ADDED_BY_WASM_PACK = ['.gitignore', 'LICENSE', 'README.md', 'package.json'];
 for (const dir of ['dist', 'dist-node']) {
-  for (const file of ['.gitignore', 'LICENSE', 'README.md', 'package.json']) rmSync(join(root, dir, file), { force: true });
+  for (const file of ADDED_BY_WASM_PACK) rmSync(join(root, dir, file), { force: true });
 }
 writeFileSync(join(root, 'dist-node', 'package.json'), '{\n  "type": "commonjs"\n}\n');

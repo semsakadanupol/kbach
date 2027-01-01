@@ -18,7 +18,7 @@ native code: it runs in Expo Go, in Expo builds on Android and iOS, and on Expo 
 npx kbach-cli init
 ```
 
-It finds Expo and sets everything up. To do it by hand:
+It finds Expo and sets everything up. You need Expo SDK 54 (React Native 0.81) or newer. To do it by hand:
 
 1. `npm install kbach-react-native`
 2. Add the plugin to `babel.config.js`. **It's needed everywhere, Expo Go included;**
@@ -143,5 +143,5 @@ MIT
 
 Tailwind CSS is a trademark of Tailwind Labs Inc. Kbach is an independent
 project and is not affiliated with, sponsored by, or endorsed by Tailwind Labs.
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the Tailwind CSS
+See `dist/THIRD_PARTY_LICENSES.txt` for the Tailwind CSS
 license notice.

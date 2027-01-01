@@ -73,16 +73,13 @@ describe('package.json exports — explicit "react-native" condition (avoids a M
 });
 
 /**
- * `react-native` is an optional peer on purpose: the app always brings its own. As a required peer,
- * security scanners judged this package by the oldest React Native the range allows (0.70–0.78,
- * whose own dependencies have known CVEs), not by the one the app has installed. npm still checks
- * the range when react-native is installed. `react` stays required.
+ * The app always brings its own `react-native`. It's named in `peerDependenciesMeta` only: an
+ * optional peer of any version. In `peerDependencies`, security scanners list all it installs as
+ * this package's. Without the entry, a pnpm workspace gives Kbach another app's copy.
  */
 describe('package.json peers', () => {
-  it('keeps the react-native range, as an optional peer, and requires react', () => {
-    // 1000.0.0 was published by accident, with vulnerable dependencies; scanners pick the highest match.
-    expect(packageJson.peerDependencies['react-native']).toMatch(/^>=\d+\.\d+\.\d+ <1000\.0\.0$/);
-    expect(packageJson.peerDependencies).toHaveProperty('react');
+  it('names react-native as an optional peer without a range, and requires react', () => {
+    expect(Object.keys(packageJson.peerDependencies)).toEqual(['react']);
     expect(packageJson.peerDependenciesMeta).toEqual({ 'react-native': { optional: true } });
     expect(packageJson).not.toHaveProperty('dependencies');
   });
@@ -91,7 +88,7 @@ describe('package.json peers', () => {
 /** Expo Go can't load native code, so the package ships none: no Android folder, no Codegen spec. */
 describe('package.json — no native code', () => {
   it('lists only JavaScript and text files', () => {
-    expect(packageJson.files).toEqual(['dist', 'llms.txt', 'src/babel-plugin.js', 'AGENTS.md', 'THIRD_PARTY_NOTICES.md']);
+    expect(packageJson.files).toEqual(['dist', 'llms.txt', 'src/babel-plugin.js', 'AGENTS.md']);
     expect(packageJson).not.toHaveProperty('codegenConfig');
   });
 });

@@ -24,10 +24,17 @@ const TARGETS = ['wasm32-unknown-unknown'];
 const cargo = (...args) => execFileSync('cargo', args, { cwd: repoRoot, encoding: 'utf-8', maxBuffer: 1 << 28 });
 const read = (path) => readFileSync(path, 'utf-8').replace(/\r\n/g, '\n').trim();
 
-const linked = new Set();
-for (const target of TARGETS) {
-  const tree = cargo('tree', '--locked', '-p', 'kbach-core-engine', '-e', 'normal,no-proc-macro', '--target', target, '--prefix', 'none');
-  for (const m of tree.matchAll(/^(\S+) v(\S+)/gm)) if (m[1] !== 'kbach-core-engine') linked.add(m[1] + ' ' + m[2]);
+/** `name version` of every library linked into the engine. */
+function linkedLibraries() {
+  const linked = new Set();
+  for (const target of TARGETS) {
+    const onlyLinked = ['-e', 'normal,no-proc-macro', '--target', target, '--prefix', 'none'];
+    const tree = cargo('tree', '--locked', '-p', 'kbach-core-engine', ...onlyLinked);
+    for (const [, name, version] of tree.matchAll(/^(\S+) v(\S+)/gm)) {
+      if (name !== 'kbach-core-engine') linked.add(`${name} ${version}`);
+    }
+  }
+  return linked;
 }
 
 /**
@@ -37,51 +44,80 @@ for (const target of TARGETS) {
  */
 function hasUnicodeTables(crateDir) {
   const source = readFileSync(join(crateDir, 'src', 'tables.rs'), 'utf-8');
-  const tables = [...source.matchAll(/(?:0x[0-9A-Fa-f]{2},\s*){64,}/g)].map((m) => Buffer.from(m[0].match(/0x[0-9A-Fa-f]{2}/g).map(Number)));
-  if (!tables.length) throw new Error("unicode-ident: no tables found in tables.rs, so the engine can't be checked for them");
-  const engines = ['dist', 'dist-node'].map((d) => readFileSync(join(repoRoot, 'packages', 'core-engine', d, 'kbach_core_engine_bg.wasm')));
-  for (const table of tables) {
-    for (let i = 0; i + 32 <= table.length; i += 32) {
-      const piece = table.subarray(i, i + 32);
-      if (new Set(piece).size >= 8 && engines.some((e) => e.includes(piece))) return true; // (8: not just padding)
-    }
+  const tables = [...source.matchAll(/(?:0x[0-9A-Fa-f]{2},\s*){64,}/g)].map(([bytes]) =>
+    Buffer.from(bytes.match(/0x[0-9A-Fa-f]{2}/g).map(Number)),
+  );
+  if (!tables.length) {
+    throw new Error("unicode-ident: no tables found in tables.rs, so the engine can't be checked for them");
   }
-  return false;
+  const engines = ['dist', 'dist-node'].map((dir) =>
+    readFileSync(join(repoRoot, 'packages', 'core-engine', dir, 'kbach_core_engine_bg.wasm')),
+  );
+  return tables.flatMap(recognizablePieces).some((piece) => engines.some((engine) => engine.includes(piece)));
 }
 
-const packages = JSON.parse(cargo('metadata', '--locked', '--format-version', '1')).packages
-  .filter((p) => linked.has(p.name + ' ' + p.version))
+/** A table in pieces of 32 bytes, without the ones that are mostly padding. */
+function recognizablePieces(table) {
+  const pieces = [];
+  for (let i = 0; i + 32 <= table.length; i += 32) pieces.push(table.subarray(i, i + 32));
+  return pieces.filter((piece) => new Set(piece).size >= 8);
+}
+
+/**
+ * The license Kbach uses a library under: MIT where it's one of a choice ("(MIT OR Apache-2.0) AND
+ * X" gives "MIT AND X").
+ */
+function usedLicense(license) {
+  return license.replace(/\(?(?:[\w.-]+ OR )*\bMIT\b(?: OR [\w.-]+)*\)?/, 'MIT');
+}
+
+/** A library's MIT text, and any text that applies on top of it. */
+function licenseText({ name, version, manifest_path }) {
+  const dir = dirname(manifest_path);
+  const has = (file) => existsSync(join(dir, file));
+  const main = ['LICENSE-MIT', 'LICENSE'].find(has);
+  if (!main) throw new Error(`${name} ${version}: no license file in ${dir}`);
+  const files = [main, ...['LICENSE-UNICODE'].filter(has)];
+  return files.map((file) => read(join(dir, file))).join('\n\n');
+}
+
+const linked = linkedLibraries();
+const packages = JSON.parse(cargo('metadata', '--locked', '--format-version', '1'))
+  .packages.filter((p) => linked.has(`${p.name} ${p.version}`))
   .filter((p) => p.name !== 'unicode-ident' || hasUnicodeTables(dirname(p.manifest_path)));
-/** license text -> the libraries that have exactly that text */
+
+// Libraries with exactly the same license text are listed together, above it.
 const byText = new Map();
 for (const p of packages) {
-  const dir = dirname(p.manifest_path);
-  const files = ['LICENSE-MIT', 'LICENSE'];
-  // the MIT text where there's a choice, and any text that applies on top of it
-  const main = files.find((f) => existsSync(join(dir, f)));
-  if (!main) throw new Error(`${p.name} ${p.version}: no license file in ${dir}`);
-  const text = [main, ...['LICENSE-UNICODE'].filter((f) => existsSync(join(dir, f)))].map((f) => read(join(dir, f))).join('\n\n');
-  byText.set(text, [...(byText.get(text) ?? []), `${p.name} ${p.version} (${p.license}), ${p.repository}`]);
+  const text = licenseText(p);
+  const entry = `${p.name} ${p.version} (${usedLicense(p.license)}), ${p.repository}`;
+  byText.set(text, [...(byText.get(text) ?? []), entry]);
 }
-
-const groups = [...byText].map(([text, names]) => ({ text, names: names.sort() })).sort((a, b) => (a.names[0] < b.names[0] ? -1 : 1));
+const groups = [...byText]
+  .map(([text, names]) => ({ text, names: names.sort() }))
+  .sort((a, b) => (a.names[0] < b.names[0] ? -1 : 1));
 const section = [
   START,
   '## Rust libraries in the compiled engine',
   '',
-  'The engine (`.wasm`) contains these libraries. Where a library',
-  'offers a choice of licenses, Kbach uses it under the MIT license.',
+  'The engine (`.wasm`) contains these libraries, each with the license Kbach uses it',
+  'under. Some are also offered under another license: see their sources.',
   ...groups.flatMap(({ names, text }) => ['', ...names.map((n) => '- ' + n), '', '```', text, '```']),
   '',
   'It also contains parts of the Rust standard library, https://github.com/rust-lang/rust',
-  '(MIT OR Apache-2.0), copyright (c) The Rust Project Contributors, used under the MIT license,',
-  'whose text is the same as above.',
+  '(MIT), copyright (c) The Rust Project Contributors. The license text is the same as above.',
   END,
 ].join('\n');
 
+/** The notices with `section` in place of the old one, or at the end when there is none. */
+function withSection(notices) {
+  const start = notices.indexOf(START);
+  if (start < 0) return `${notices.trimEnd()}\n\n${section}\n`;
+  return notices.slice(0, start) + section + notices.slice(notices.indexOf(END) + END.length);
+}
+
 const current = readFileSync(noticesPath, 'utf-8').replace(/\r\n/g, '\n');
-const at = current.indexOf(START);
-const fresh = at < 0 ? current.trimEnd() + '\n\n' + section + '\n' : current.slice(0, at) + section + current.slice(current.indexOf(END) + END.length);
+const fresh = withSection(current);
 if (process.argv.includes('--check')) {
   if (fresh !== current) {
     console.error('✗ THIRD_PARTY_NOTICES.md is out of date with Cargo.lock.\n  Regenerate it: node packages/core-engine/scripts/generate-rust-notices.mjs, then each package’s copy');

@@ -1,6 +1,6 @@
 {
   "name": "kbach-react-native",
-  "version": "0.0.1-beta.1",
+  "version": "0.0.1-beta.2",
   "description": "Kbach's utility-class styling engine for Expo: the same class names as kbach-react, turned into React Native style objects in plain JavaScript. Runs in Expo Go and in Expo development and release builds on Android and iOS, with no native code to install; Expo Web uses the same WASM engine as kbach-react. Beta.",
   "keywords": [
     "kbach",
@@ -35,8 +35,7 @@
     "dist",
     "llms.txt",
     "src/babel-plugin.js",
-    "AGENTS.md",
-    "THIRD_PARTY_NOTICES.md"
+    "AGENTS.md"
   ],
   "source": "./src/index.ts",
   "main": "./dist/index.js",
@@ -67,7 +66,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup && node scripts/append-classname-types.mjs",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup && node scripts/append-classname-types.mjs && node ../core-engine/scripts/generate-notices.mjs dist/THIRD_PARTY_LICENSES.txt",
     "dev": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup --watch",
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage --passWithNoTests",
@@ -90,8 +89,7 @@
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
-    "react": ">=18.0.0",
-    "react-native": ">=0.81.0 <1000.0.0"
+    "react": ">=18.0.0"
   },
   "peerDependenciesMeta": {
     "react-native": {

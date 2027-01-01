@@ -2,12 +2,12 @@ import type { IconName } from './paths';
 import {
   ALL, beat, blink, bloom, drift, during, flip, grow, hands, hop, inTurn, lift, lightUp, look, nudge, pass, pop, recipe, redraw,
   redrawBack, shiver, shut, slide, spin, stretch, sway, swing, tilt, turn, write, type Recipe,
-} from './own';
+} from './moves';
 
 /**
  * How each icon moves with `animate="auto"`: like the thing it is. A bell swings and its clapper
  * lags, a lid lifts, a clock's hands go round. Part numbers are places in the icon's path
- * (paths.ts), the same in every look; own.ts says what each move does. Every icon has one, and
+ * (paths.ts), the same in every look; moves.ts says what each move does. Every icon has one, and
  * no two are the same (own.test.ts).
  *
  * recipe(how long a round takes in ms, how much of it moves, the moves…). The rest of the round is

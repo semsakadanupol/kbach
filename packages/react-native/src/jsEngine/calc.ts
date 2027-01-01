@@ -20,20 +20,16 @@ export function reduceConstantMath(raw: string): number | null {
     // Real CSS clamp(MIN, PREFERRED, MAX) semantics: max(MIN, min(PREFERRED, MAX)).
     return Math.max(min, Math.min(preferred, max));
   }
-  const min = stripCall(trimmed, 'min');
-  if (min !== null) {
-    const values = splitTopLevelCommas(min).map((a) => evaluateCalc(a, PX_OPS));
-    return values.some((v) => v === null) ? null : Math.min(...(values as number[]));
-  }
-  const max = stripCall(trimmed, 'max');
-  if (max !== null) {
-    const values = splitTopLevelCommas(max).map((a) => evaluateCalc(a, PX_OPS));
-    return values.some((v) => v === null) ? null : Math.max(...(values as number[]));
+  for (const name of ['min', 'max'] as const) {
+    const inner = stripCall(trimmed, name);
+    if (inner === null) continue;
+    const values = splitTopLevelCommas(inner).map((a) => evaluateCalc(a, PX_OPS));
+    return values.some((v) => v === null) ? null : Math[name](...(values as number[]));
   }
   return null;
 }
 
-/** Exported for `layoutCalc.ts`'s percentage-relative parsing, which needs this exact same "isolate a function call's inner text, honoring nested parens" extraction — a naive `[^)]+`-style regex breaks the moment a nested `(...)` appears before the real closing paren (`calc((100%/2)-10px)`). */
+/** What's inside a call to `name`, nested parentheses too, or null when `raw` isn't one. */
 export function stripCall(raw: string, name: string): string | null {
   if (!raw.startsWith(name)) return null;
   const afterName = raw.slice(name.length).trimStart();
@@ -41,7 +37,7 @@ export function stripCall(raw: string, name: string): string | null {
   return afterName.slice(1, -1);
 }
 
-/** Splits on top-level commas only — a comma inside a nested `(...)` doesn't count as an argument separator. Exported for `layoutCalc.ts`'s percentage-relative `min()`/`max()`/`clamp()` support, which needs the exact same argument-splitting this file already does. */
+/** A call's arguments. A comma inside nested parentheses doesn't split. */
 export function splitTopLevelCommas(s: string): string[] {
   const parts: string[] = [];
   let depth = 0;

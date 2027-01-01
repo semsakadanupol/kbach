@@ -1,7 +1,7 @@
 /**
  * Path geometry. `scripts/meta.mts` uses all of it to write `meta.generated.ts` (what each part of
  * an icon is, and how long it is), and the tests use it to check that file is current. What ships
- * uses only `parsePath` and `sample`: morph.ts to turn a shape into points, own.ts to find a
+ * uses only `parsePath` and `sample`: morphShapes.ts to turn a shape into points, own.ts to find a
  * part's middle. The rest falls out of the bundles.
  *
  * Handles what the set is drawn with: M L H V C S Q T A Z, absolute or relative.
@@ -17,121 +17,168 @@ type Segment =
 /** One subpath: its segments, and whether it ends with Z. */
 export type Subpath = { segments: Segment[]; closed: boolean; start: Point };
 
+/** How many numbers each command takes. */
 const ARGS: Record<string, number> = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
+
+const isCommand = (token: string) => /[a-zA-Z]/.test(token);
 
 /** The path's subpaths, every point absolute. */
 export function parsePath(d: string): Subpath[] {
   const tokens = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? [];
   const subpaths: Subpath[] = [];
   let current: Subpath | undefined;
-  let x = 0, y = 0;
-  let cmd = '';
-  let lastControl: Point | undefined; // for S and T
+  let pen: Point = [0, 0];
+  let command = '';
+  let next = 0;
+  // what S and T go on from: the last curve's control point, when the command before was a curve too
+  let lastControl: Point | undefined;
   let lastType = '';
-  let i = 0;
-  while (i < tokens.length) {
-    if (/[a-zA-Z]/.test(tokens[i])) cmd = tokens[i++];
-    const lower = cmd.toLowerCase();
-    const rel = cmd === lower;
-    if (lower === 'z') {
+
+  const open = (): Subpath => {
+    const subpath: Subpath = { segments: [], closed: false, start: pen };
+    subpaths.push(subpath);
+    return subpath;
+  };
+
+  while (next < tokens.length) {
+    if (isCommand(tokens[next])) command = tokens[next++];
+    const type = command.toLowerCase();
+    const isRelative = command === type;
+    const [x, y] = pen;
+
+    if (type === 'z') {
       if (current) {
-        if (x !== current.start[0] || y !== current.start[1]) current.segments.push({ type: 'L', from: [x, y], to: current.start });
+        const { start, segments } = current;
+        if (x !== start[0] || y !== start[1]) segments.push({ type: 'L', from: pen, to: start });
         current.closed = true;
-        [x, y] = current.start;
+        pen = start;
       }
       lastType = 'z';
       continue;
     }
-    const a = tokens.slice(i, i + ARGS[lower]).map(Number);
-    i += ARGS[lower];
-    const from: Point = [x, y];
-    const abs = (px: number, py: number): Point => (rel ? [x + px, y + py] : [px, py]);
-    if (lower === 'm') {
-      [x, y] = abs(a[0], a[1]);
-      current = { segments: [], closed: false, start: [x, y] };
-      subpaths.push(current);
-      cmd = rel ? 'l' : 'L'; // more pairs after a move are lines
+
+    const args = tokens.slice(next, next + ARGS[type]).map(Number);
+    next += ARGS[type];
+    /** The point at `args[i]` and the one after it. */
+    const point = (i: number): Point => (isRelative ? [x + args[i], y + args[i + 1]] : [args[i], args[i + 1]]);
+    /** The last control point mirrored at the pen, after one of these commands. Else the pen itself. */
+    const mirrored = (...after: string[]): Point =>
+      lastControl && after.includes(lastType) ? [2 * x - lastControl[0], 2 * y - lastControl[1]] : pen;
+
+    if (type === 'm') {
+      pen = point(0);
+      current = open();
+      command = isRelative ? 'l' : 'L'; // more pairs after a move are lines
       lastType = 'm';
       continue;
     }
-    if (!current) {
-      current = { segments: [], closed: false, start: [x, y] };
-      subpaths.push(current);
-    }
-    let to: Point;
-    if (lower === 'l' || lower === 'h' || lower === 'v') {
-      to = lower === 'l' ? abs(a[0], a[1]) : lower === 'h' ? [rel ? x + a[0] : a[0], y] : [x, rel ? y + a[0] : a[0]];
-      current.segments.push({ type: 'L', from, to });
-      lastControl = undefined;
-    } else if (lower === 'c' || lower === 's') {
-      const c1: Point =
-        lower === 'c' ? abs(a[0], a[1]) : lastControl && (lastType === 'c' || lastType === 's') ? [2 * x - lastControl[0], 2 * y - lastControl[1]] : [x, y];
-      const c2 = lower === 'c' ? abs(a[2], a[3]) : abs(a[0], a[1]);
-      to = lower === 'c' ? abs(a[4], a[5]) : abs(a[2], a[3]);
-      current.segments.push({ type: 'C', from, c1, c2, to });
-      lastControl = c2;
-    } else if (lower === 'q' || lower === 't') {
-      const c: Point =
-        lower === 'q' ? abs(a[0], a[1]) : lastControl && (lastType === 'q' || lastType === 't') ? [2 * x - lastControl[0], 2 * y - lastControl[1]] : [x, y];
-      to = lower === 'q' ? abs(a[2], a[3]) : abs(a[0], a[1]);
-      current.segments.push({ type: 'Q', from, c, to });
-      lastControl = c;
-    } else {
-      to = abs(a[5], a[6]);
-      current.segments.push({ type: 'A', from, rx: Math.abs(a[0]), ry: Math.abs(a[1]), rotation: a[2], large: a[3] !== 0, sweep: a[4] !== 0, to });
-      lastControl = undefined;
-    }
-    [x, y] = to;
-    lastType = lower;
+
+    const segment = ((): Segment => {
+      const from = pen;
+      switch (type) {
+        case 'l':
+          return { type: 'L', from, to: point(0) };
+        case 'h':
+          return { type: 'L', from, to: [isRelative ? x + args[0] : args[0], y] };
+        case 'v':
+          return { type: 'L', from, to: [x, isRelative ? y + args[0] : args[0]] };
+        case 'c':
+          return { type: 'C', from, c1: point(0), c2: point(2), to: point(4) };
+        case 's':
+          return { type: 'C', from, c1: mirrored('c', 's'), c2: point(0), to: point(2) };
+        case 'q':
+          return { type: 'Q', from, c: point(0), to: point(2) };
+        case 't':
+          return { type: 'Q', from, c: mirrored('q', 't'), to: point(0) };
+        default: {
+          const [rx, ry, rotation, large, sweep] = args;
+          return {
+            type: 'A',
+            from,
+            rx: Math.abs(rx),
+            ry: Math.abs(ry),
+            rotation,
+            large: large !== 0,
+            sweep: sweep !== 0,
+            to: point(5),
+          };
+        }
+      }
+    })();
+
+    current ??= open();
+    current.segments.push(segment);
+    lastControl = segment.type === 'C' ? segment.c2 : segment.type === 'Q' ? segment.c : undefined;
+    lastType = type;
+    pen = segment.to;
   }
   return subpaths;
 }
 
+/** Points added up, each by its share. */
+const blend = (...parts: [share: number, point: Point][]): Point => [
+  parts.reduce((sum, [share, [x]]) => sum + share * x, 0),
+  parts.reduce((sum, [share, [, y]]) => sum + share * y, 0),
+];
+
 /** A point `t` (0 to 1) along a segment. */
 function at(s: Segment, t: number): Point {
   const u = 1 - t;
-  if (s.type === 'L') return [s.from[0] + (s.to[0] - s.from[0]) * t, s.from[1] + (s.to[1] - s.from[1]) * t];
-  if (s.type === 'Q') return [u * u * s.from[0] + 2 * u * t * s.c[0] + t * t * s.to[0], u * u * s.from[1] + 2 * u * t * s.c[1] + t * t * s.to[1]];
-  if (s.type === 'C')
-    return [
-      u * u * u * s.from[0] + 3 * u * u * t * s.c1[0] + 3 * u * t * t * s.c2[0] + t * t * t * s.to[0],
-      u * u * u * s.from[1] + 3 * u * u * t * s.c1[1] + 3 * u * t * t * s.c2[1] + t * t * t * s.to[1],
-    ];
-  return arcAt(s, t);
+  switch (s.type) {
+    case 'L':
+      return [s.from[0] + (s.to[0] - s.from[0]) * t, s.from[1] + (s.to[1] - s.from[1]) * t];
+    case 'Q':
+      return blend([u * u, s.from], [2 * u * t, s.c], [t * t, s.to]);
+    case 'C':
+      return blend([u * u * u, s.from], [3 * u * u * t, s.c1], [3 * u * t * t, s.c2], [t * t * t, s.to]);
+    case 'A':
+      return arcAt(s, t);
+  }
 }
 
-/** SVG's endpoint arc as a center, radii and angles (the SVG spec's appendix F.6.5). */
+/** The angle from one direction to another. */
+const angleBetween = ([ux, uy]: Point, [vx, vy]: Point) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+
+/** SVG's endpoint arc as a center, radii and angles (the SVG spec's appendix F.6.5, with its names). */
 function arcAt(s: Extract<Segment, { type: 'A' }>, t: number): Point {
   const [x1, y1] = s.from;
   const [x2, y2] = s.to;
   let { rx, ry } = s;
   if (rx === 0 || ry === 0 || (x1 === x2 && y1 === y2)) return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+
   const phi = (s.rotation * Math.PI) / 180;
-  const cos = Math.cos(phi), sin = Math.sin(phi);
-  const dx = (x1 - x2) / 2, dy = (y1 - y2) / 2;
-  const xp = cos * dx + sin * dy, yp = -sin * dx + cos * dy;
+  const cos = Math.cos(phi);
+  const sin = Math.sin(phi);
+  const dx = (x1 - x2) / 2;
+  const dy = (y1 - y2) / 2;
+  const xp = cos * dx + sin * dy;
+  const yp = -sin * dx + cos * dy;
+
+  // radii too small to reach from end to end grow until they do
   const lambda = (xp * xp) / (rx * rx) + (yp * yp) / (ry * ry);
   if (lambda > 1) {
     rx *= Math.sqrt(lambda);
     ry *= Math.sqrt(lambda);
   }
+
   const num = rx * rx * ry * ry - rx * rx * yp * yp - ry * ry * xp * xp;
   const den = rx * rx * yp * yp + ry * ry * xp * xp;
   let k = Math.sqrt(Math.max(0, num / den));
   if (s.large === s.sweep) k = -k;
-  const cxp = (k * rx * yp) / ry, cyp = (-k * ry * xp) / rx;
+  const cxp = (k * rx * yp) / ry;
+  const cyp = (-k * ry * xp) / rx;
   const cx = cos * cxp - sin * cyp + (x1 + x2) / 2;
   const cy = sin * cxp + cos * cyp + (y1 + y2) / 2;
-  const angle = (ux: number, uy: number, vx: number, vy: number) => {
-    const a = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
-    return a;
-  };
-  const theta1 = angle(1, 0, (xp - cxp) / rx, (yp - cyp) / ry);
-  let delta = angle((xp - cxp) / rx, (yp - cyp) / ry, (-xp - cxp) / rx, (-yp - cyp) / ry);
+
+  const start: Point = [(xp - cxp) / rx, (yp - cyp) / ry];
+  const end: Point = [(-xp - cxp) / rx, (-yp - cyp) / ry];
+  let delta = angleBetween(start, end);
   if (!s.sweep && delta > 0) delta -= 2 * Math.PI;
   if (s.sweep && delta < 0) delta += 2 * Math.PI;
-  const theta = theta1 + delta * t;
-  return [cx + rx * Math.cos(theta) * cos - ry * Math.sin(theta) * sin, cy + rx * Math.cos(theta) * sin + ry * Math.sin(theta) * cos];
+  const theta = angleBetween([1, 0], start) + delta * t;
+  const ex = rx * Math.cos(theta);
+  const ey = ry * Math.sin(theta);
+  return [cx + ex * cos - ey * sin, cy + ex * sin + ey * cos];
 }
 
 /** Points along a subpath: `steps` to a curve, `lineSteps` to a straight line. */
@@ -163,16 +210,22 @@ export function subpathLength(sub: Subpath): number {
 function inside([px, py]: Point, poly: Point[]): boolean {
   let hit = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j];
-    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    const crossesHeight = yi > py !== yj > py;
+    if (crossesHeight && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
   }
   return hit;
 }
 
-const area = (poly: Point[]) => Math.abs(poly.reduce((sum, [x, y], i) => {
-  const [nx, ny] = poly[(i + 1) % poly.length];
-  return sum + x * ny - nx * y;
-}, 0)) / 2;
+function area(poly: Point[]): number {
+  let twice = 0;
+  poly.forEach(([x, y], i) => {
+    const [nextX, nextY] = poly[(i + 1) % poly.length];
+    twice += x * nextY - nextX * y;
+  });
+  return Math.abs(twice) / 2;
+}
 
 /**
  * A subpath is closed with Z, or when it ends where it started (a circle drawn as two arcs). A dot
@@ -224,7 +277,7 @@ export function classify(d: string): string {
 
 /**
  * The job of each part of an icon in the solid look, one letter each. `solidJobs` works them out;
- * solid.ts names the few it can't know. plan.ts draws them.
+ * solid.ts names the few it can't know. solidPlan.ts draws them.
  *
  *   F  fill: a body, filled to its outline's outer edge
  *   P  piece: a body on top of the others (a wheel, a lid), with a gap around it
@@ -247,72 +300,124 @@ const TOUCH = 0.85;
 /** How far a divider runs past the middle of the edge it reaches: through its other half, and slantwise too. */
 const RUN = 1.3;
 
-const nearest = (p: Point, poly: Point[]) => {
-  let best = Infinity;
-  for (let i = 1; i < poly.length; i++) {
-    const [ax, ay] = poly[i - 1], [bx, by] = poly[i];
-    const dx = bx - ax, dy = by - ay;
-    const t = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy || 1)));
-    best = Math.min(best, Math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy));
+/** How far a point is from a line. */
+function distanceTo(line: Point[], [px, py]: Point): number {
+  let nearest = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = line[i - 1];
+    const [bx, by] = line[i];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const share = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1);
+    const t = Math.max(0, Math.min(1, share));
+    nearest = Math.min(nearest, Math.hypot(px - ax - t * dx, py - ay - t * dy));
   }
-  return best;
-};
+  return nearest;
+}
 
-/** Whether `way` leaves `p` at about a right angle to the edge there, with the edge going on both ways far enough to round a corner on it. */
-const square = (p: Point, way: Point, poly: Point[]) => {
+/**
+ * Whether `way` leaves `p` at about a right angle to the edge there, with the edge going on both
+ * ways far enough to round a corner on it.
+ */
+function leavesStraight(p: Point, way: Point, edge: Point[]): boolean {
   const length = Math.hypot(way[0], way[1]) || 1;
   const [ux, uy] = [way[0] / length, way[1] / length];
-  return nearest(p, poly) < 0.3 && [-1.6, 1.6].every((s) => nearest([p[0] - uy * s, p[1] + ux * s], poly) < 0.35);
-};
+  const beside = [-1.6, 1.6].map((by): Point => [p[0] - uy * by, p[1] + ux * by]);
+  return distanceTo(edge, p) < 0.3 && beside.every((spot) => distanceTo(edge, spot) < 0.35);
+}
+
+/** The narrower of a shape's width and height. */
+function narrowSide(poly: Point[]): number {
+  const extent = (axis: 0 | 1) => {
+    const values = poly.map((p) => p[axis]);
+    return Math.max(...values) - Math.min(...values);
+  };
+  return Math.min(extent(0), extent(1));
+}
+
+const text = (value: number) => String(Math.round(value * 100) / 100);
+const spot = (x: number, y: number) => `${text(x)} ${text(y)}`;
 
 /**
  * What `npm run meta` writes for solid: each part's job, and `through`, short lines that carry the
  * cuts on through the edges they reach, each with its part ('' for none), so a cut that moves takes
  * its ends along.
  */
-export function solidJobs(d: string, kinds: string, override?: string, drawn: Readonly<Record<number, string>> = {}): { jobs: string; through: string[] } {
+export function solidJobs(
+  d: string,
+  kinds: string,
+  override?: string,
+  drawn: Readonly<Record<number, string>> = {},
+): { jobs: string; through: string[] } {
   // (a part drawn again for solid may hold more shapes: its first one stands for it)
-  const subs = splitPath(d).map((p, i) => parsePath(drawn[i] ?? p)[0]);
-  const polys = subs.map((s) => sample(s, 48, 16));
-  const across = (poly: Point[]) => Math.min(...[0, 1].map((k) => Math.max(...poly.map((p) => p[k])) - Math.min(...poly.map((p) => p[k]))));
-  const bodies = [...kinds].map((k, i) => ((override && override[i] !== '.' ? override[i] : { b: 'F', p: 'P' }[k] ?? '').match(/[FP]/) ? i : -1)).filter((i) => i >= 0);
-  const ends = polys.map((poly) => [poly[0], poly[poly.length - 1]]);
-  const reaches = (p: Point, own: number, others: number[]) => others.some((j) => j !== own && nearest(p, polys[j]) < TOUCH);
-  const all = subs.map((_, i) => i);
-  const auto = [...kinds].map((kind, i) => {
-    // (a dot on its own is a line's end, not a shape)
-    if (kind === 'b') return across(polys[i]) < 2 ? 'L' : 'F';
-    if (kind === 'p') return 'P';
-    if (kind === 's') return 'S';
-    if (kind === 'l' || !bodies.length) return 'L';
-    if (kind === 'h') return across(polys[i]) - 1.5 >= RING_MIDDLE ? 'E' : 'H';
-    if (isClosed(subs[i])) return 'H';
-    return subpathLength(subs[i]) > 0.5 && ends[i].some((p) => reaches(p, i, bodies)) && ends[i].every((p) => reaches(p, i, all)) ? 'D' : 'N';
+  const parts = splitPath(d).map((part, i) => parsePath(drawn[i] ?? part)[0]);
+  const polys = parts.map((part) => sample(part, 48, 16));
+  const ends = polys.map((poly): [Point, Point] => [poly[0], poly[poly.length - 1]]);
+  const named = (i: number) => (override && override[i] !== '.' ? override[i] : undefined);
+
+  const everyPart = parts.map((_, i) => i);
+  const bodies = everyPart.filter((i) => {
+    const job = named(i) ?? { b: 'F', p: 'P' }[kinds[i]] ?? '';
+    return job === 'F' || job === 'P';
   });
-  const jobs = override ? [...override].map((o, i) => (o === '.' ? auto[i] : o)).join('') : auto.join('');
-  const n = (v: number) => String(Math.round(v * 100) / 100);
-  const through = subs.map(() => '');
-  [...jobs].forEach((job, i) => {
-    if (!'DNH'.includes(job) || isClosed(subs[i])) return;
-    if (job === 'H') {
-      // an opening (a doorway): cleared past the edge it stands on, or a hairline is left there
-      const [a, b] = ends[i];
-      const top = polys[i][Math.floor(polys[i].length / 2)];
-      const [mx, my] = [(a[0] + b[0]) / 2 - top[0], (a[1] + b[1]) / 2 - top[1]];
-      const k = RUN / (Math.hypot(mx, my) || 1);
-      through[i] += `M${n(a[0])} ${n(a[1])}l${n(mx * k)} ${n(my * k)}L${n(b[0] + mx * k)} ${n(b[1] + my * k)}L${n(b[0])} ${n(b[1])}`;
-      return;
+  /** Whether a point of part `own` touches one of the others. */
+  const touches = (p: Point, own: number, others: number[]) =>
+    others.some((i) => i !== own && distanceTo(polys[i], p) < TOUCH);
+
+  const jobOf = (i: number): string => {
+    switch (kinds[i]) {
+      case 'b':
+        // (a dot on its own is a line's end, not a shape)
+        return narrowSide(polys[i]) < 2 ? 'L' : 'F';
+      case 'p':
+        return 'P';
+      case 's':
+        return 'S';
+      case 'l':
+        return 'L';
     }
-    ends[i].forEach((p, k) => {
-      if (!reaches(p, i, bodies)) return;
-      const poly = k ? polys[i] : [...polys[i]].reverse();
-      const from = [...poly].reverse().find((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.15) ?? poly[0];
-      const length = Math.hypot(p[0] - from[0], p[1] - from[1]) || 1;
-      const way: Point = [((p[0] - from[0]) / length) * RUN, ((p[1] - from[1]) / length) * RUN];
-      // straight through the edge, the gap's mouth can be rounded (an absolute L says so); slantwise it can't
-      const straight = bodies.some((j) => j !== i && square(p, way, polys[j]));
-      through[i] += straight ? `M${n(p[0])} ${n(p[1])}L${n(p[0] + way[0])} ${n(p[1] + way[1])}` : `M${n(p[0])} ${n(p[1])}l${n(way[0])} ${n(way[1])}`;
-    });
+    if (!bodies.length) return 'L';
+    if (kinds[i] === 'h') return narrowSide(polys[i]) - 1.5 >= RING_MIDDLE ? 'E' : 'H';
+    if (isClosed(parts[i])) return 'H';
+    const splitsBody =
+      subpathLength(parts[i]) > 0.5 &&
+      ends[i].some((end) => touches(end, i, bodies)) &&
+      ends[i].every((end) => touches(end, i, everyPart));
+    return splitsBody ? 'D' : 'N';
+  };
+  const jobs = [...kinds].map((_, i) => named(i) ?? jobOf(i)).join('');
+
+  /** From `end`, on in the direction the line has there. */
+  const throughEdge = (i: number, end: Point, line: Point[]): string => {
+    const before = [...line].reverse().find((p) => Math.hypot(p[0] - end[0], p[1] - end[1]) > 0.15) ?? line[0];
+    const [dx, dy] = [end[0] - before[0], end[1] - before[1]];
+    const length = Math.hypot(dx, dy) || 1;
+    const way: Point = [(dx / length) * RUN, (dy / length) * RUN];
+    // straight through the edge, the gap's mouth can be rounded (an absolute L says so); slantwise it can't
+    const isStraight = bodies.some((body) => body !== i && leavesStraight(end, way, polys[body]));
+    const exit = isStraight ? `L${spot(end[0] + way[0], end[1] + way[1])}` : `l${spot(...way)}`;
+    return `M${spot(...end)}${exit}`;
+  };
+
+  /** An opening (a doorway): cleared past the edge it stands on, or a hairline is left there. */
+  const throughFloor = (i: number): string => {
+    const [a, b] = ends[i];
+    const top = polys[i][Math.floor(polys[i].length / 2)];
+    const [dx, dy] = [(a[0] + b[0]) / 2 - top[0], (a[1] + b[1]) / 2 - top[1]];
+    const run = RUN / (Math.hypot(dx, dy) || 1);
+    const [wayX, wayY] = [dx * run, dy * run];
+    return `M${spot(...a)}l${spot(wayX, wayY)}L${spot(b[0] + wayX, b[1] + wayY)}L${spot(...b)}`;
+  };
+
+  const through = parts.map((part, i) => {
+    if (isClosed(part)) return '';
+    if (jobs[i] === 'H') return throughFloor(i);
+    if (jobs[i] !== 'D' && jobs[i] !== 'N') return '';
+    const [start, end] = ends[i];
+    return [
+      touches(start, i, bodies) ? throughEdge(i, start, [...polys[i]].reverse()) : '',
+      touches(end, i, bodies) ? throughEdge(i, end, polys[i]) : '',
+    ].join('');
   });
   return { jobs, through };
 }
@@ -321,31 +426,43 @@ export function solidJobs(d: string, kinds: string, override?: string, drawn: Re
 export const splitPath = (d: string) => d.split(/(?=M)/);
 
 /** A part's length, rounded up, with room to spare: a dash this long covers it. */
-export const partLength = (part: string): number => Math.ceil(parsePath(part).reduce((sum, sub) => sum + subpathLength(sub), 0) * 10) / 10 + 0.5;
+export function partLength(part: string): number {
+  const length = parsePath(part).reduce((sum, subpath) => sum + subpathLength(subpath), 0);
+  return Math.ceil(length * 10) / 10 + 0.5;
+}
+
+/** What is written for one icon. */
+export type IconMeta = { kinds: string; lengths: number[]; jobs: string; through: string[] };
 
 /**
  * What `npm run meta` writes for each icon, worked out from its path: the kinds (`classify`, or
- * the override) and each part's length, rounded up with room to spare so a dash covers it.
- * paths.test.ts compares it with meta.generated.ts.
+ * the override), the solid look's jobs, and each part's length. paths.test.ts compares it with
+ * meta.generated.ts.
  */
-export function iconMeta(paths: Record<string, string>, overrides: Record<string, string | undefined>, solids: Record<string, string | undefined> = {}, drawn: Record<string, Readonly<Record<number, string>> | undefined> = {}) {
-  const out: Record<string, { kinds: string; lengths: number[]; jobs: string; through: string[] }> = {};
+export function iconMeta(
+  paths: Record<string, string>,
+  overrides: Record<string, string | undefined>,
+  solids: Record<string, string | undefined> = {},
+  drawn: Record<string, Readonly<Record<number, string>> | undefined> = {},
+) {
+  const meta: Record<string, IconMeta> = {};
   for (const [name, d] of Object.entries(paths)) {
-    const parts = splitPath(d).length;
+    const parts = splitPath(d);
     const override = overrides[name];
-    if (override && (override.length !== parts || !/^[bhclsp]+$/.test(override))) {
-      throw new Error(`kindOverrides.ts: ${name} has ${parts} parts, so it needs ${parts} of b h c l s p, not '${override}'`);
-    }
     const solid = solids[name];
-    if (solid && (solid.length !== parts || !new RegExp(`^[.${SOLID_JOBS}]+$`).test(solid))) {
-      throw new Error(`solid.ts: ${name} has ${parts} parts, so it needs ${parts} of . ${[...SOLID_JOBS].join(' ')}, not '${solid}'`);
-    }
+    if (override) checkLetters('kindOverrides.ts', name, override, parts.length, 'bhclsp');
+    if (solid) checkLetters('solid.ts', name, solid, parts.length, '.' + SOLID_JOBS);
+
     const kinds = override ?? classify(d);
-    out[name] = {
-      kinds,
-      ...solidJobs(d, kinds, solid, drawn[name]),
-      lengths: splitPath(d).map(partLength),
-    };
+    meta[name] = { kinds, ...solidJobs(d, kinds, solid, drawn[name]), lengths: parts.map(partLength) };
   }
-  return out;
+  return meta;
+}
+
+/** An override needs one known letter for each part. */
+function checkLetters(file: string, name: string, letters: string, parts: number, allowed: string): void {
+  const isValid = letters.length === parts && [...letters].every((letter) => allowed.includes(letter));
+  if (isValid) return;
+  const choices = [...allowed].join(' ');
+  throw new Error(`${file}: ${name} has ${parts} parts, so it needs ${parts} of ${choices}, not '${letters}'`);
 }

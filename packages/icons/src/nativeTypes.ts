@@ -1,7 +1,7 @@
 import type { ColorValue, StyleProp, TextStyle, ViewStyle } from 'react-native';
 import type { IconName } from './paths';
 import type { IconAnimation, IconTrigger } from './motion';
-import type { IconVariant } from './plan';
+import type { IconVariant } from './drawing';
 
 export type { IconName };
 

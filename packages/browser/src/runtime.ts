@@ -3,7 +3,12 @@ import { kb } from '../../react/src/kb';
 import { setTheme } from '../../react/src/theme';
 import { resolveKbachConfig, type KbachConfig } from '../../react/src/config';
 import { ensureColorVariablesInjected } from '../../react/src/colorVariables';
-import { resyncDomWithActiveTheme, setGlobalThemeMode, toggleGlobalDarkMode, type ThemeMode } from '../../react/src/darkModeStore';
+import {
+  resyncDomWithActiveTheme,
+  setGlobalThemeMode,
+  toggleGlobalDarkMode,
+  type ThemeMode,
+} from '../../react/src/darkModeStore';
 import { toCdnTheme } from './cdnTheme';
 
 /** What kbach-browser exposes as `window.Kbach`. */
@@ -12,11 +17,14 @@ export interface KbachCdnApi {
   ready: Promise<void>;
   /** Replaces the active config (same shape as `kbach.config.js`) and re-styles the whole page. */
   config(config: KbachConfig): void;
-  /** Re-scans the whole page. Rarely needed: added elements and `class` changes are picked up automatically. */
+  /** Scans the whole page again. Rarely needed: added elements and `class` changes are noticed. */
   refresh(): void;
-  /** `'light' | 'dark' | 'system'`, persisted. Visible only with `darkMode: 'class'` or `'attribute'` (under the default `'media'`, the OS setting decides). */
+  /**
+   * Light, dark, or as the system. Saved. Needs `darkMode: 'class'` or `'attribute'`: under the
+   * default, `'media'`, the system's setting decides.
+   */
   setMode(mode: ThemeMode): void;
-  /** Flips light/dark. Same caveat as `setMode`. */
+  /** Switches between light and dark. Needs the same `darkMode` as `setMode`. */
   toggle(): void;
 }
 
@@ -27,9 +35,9 @@ export interface StartKbachCdnOptions {
   config?: KbachConfig;
 }
 
+/** An element's classes. Variant groups on it are written out as plain classes first. */
 function classTokens(el: Element): string[] {
-  // getAttribute, not el.className: on SVG elements className is an
-  // SVGAnimatedString, not a string.
+  // (not el.className, which isn't a string on SVG elements)
   let value = el.getAttribute('class');
   // A variant group can't match a selector as written, so the attribute becomes its flat classes.
   // Rewriting it fires the observer again, which then finds nothing to do.
@@ -62,7 +70,10 @@ export function holdTransitions(document: Document): () => void {
     released = true;
     void document.documentElement.offsetHeight;
     const win = document.defaultView;
-    const nextFrame = (fn: () => void) => (win?.requestAnimationFrame ? win.requestAnimationFrame(fn) : setTimeout(fn, 16));
+    const nextFrame = (fn: () => void) => {
+      if (win?.requestAnimationFrame) win.requestAnimationFrame(fn);
+      else setTimeout(fn, 16);
+    };
     nextFrame(() => nextFrame(() => hold.remove()));
   };
 }
@@ -80,10 +91,9 @@ export function startKbachCdn({ document, wasmUrl, config }: StartKbachCdnOption
     const fresh: string[] = [];
     for (const el of elements) {
       for (const token of classTokens(el)) {
-        if (!seen.has(token)) {
-          seen.add(token);
-          fresh.push(token);
-        }
+        if (seen.has(token)) continue;
+        seen.add(token);
+        fresh.push(token);
       }
     }
     if (fresh.length > 0) kb(fresh.join(' '));
@@ -107,19 +117,13 @@ export function startKbachCdn({ document, wasmUrl, config }: StartKbachCdnOption
   // animate from the browser's default look on each load.
   const releaseTransitions = holdTransitions(document);
 
-  const observer = new document.defaultView!.MutationObserver((records) => {
-    const touched: Element[] = [];
-    for (const record of records) {
-      if (record.type === 'attributes') {
-        touched.push(record.target as Element);
-      } else {
-        for (const node of Array.from(record.addedNodes)) {
-          if (node.nodeType === 1) touched.push(...subtree(node as Element));
-        }
-      }
-    }
-    styleTokens(touched);
-  });
+  /** The elements a change touched: the one whose class changed, or the ones added. */
+  const touchedBy = (record: MutationRecord): Element[] => {
+    if (record.type === 'attributes') return [record.target as Element];
+    const added = Array.from(record.addedNodes).filter((node) => node.nodeType === 1) as Element[];
+    return added.flatMap(subtree);
+  };
+  const observer = new document.defaultView!.MutationObserver((records) => styleTokens(records.flatMap(touchedBy)));
 
   const ready = initKbachFrom(wasmUrl).then(
     () => {

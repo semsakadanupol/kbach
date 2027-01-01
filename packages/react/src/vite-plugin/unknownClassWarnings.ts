@@ -12,32 +12,26 @@ const CSS_FILE_RE = /\.(css|scss|sass|less)$/;
 // inside `p-48`. The location is printed as `path:line:column`, which terminals turn into a link.
 const CLASS_EDGE = /[\s"'`{}()]/;
 
-function findLineCol(code: string, needle: string): { line: number; column: number } | null {
-  let index = code.indexOf(needle);
-  while (index !== -1) {
-    const before = index === 0 ? ' ' : code[index - 1]!;
-    const after = index + needle.length >= code.length ? ' ' : code[index + needle.length]!;
-    if (CLASS_EDGE.test(before) && CLASS_EDGE.test(after)) break;
-    index = code.indexOf(needle, index + 1);
+/** Where `token` stands on its own in `code`, or else where its text first appears. -1: nowhere. */
+function findToken(code: string, token: string): number {
+  for (let at = code.indexOf(token); at !== -1; at = code.indexOf(token, at + 1)) {
+    const before = code[at - 1] ?? ' ';
+    const after = code[at + token.length] ?? ' ';
+    if (CLASS_EDGE.test(before) && CLASS_EDGE.test(after)) return at;
   }
-  if (index === -1) index = code.indexOf(needle);
-  if (index === -1) return null;
-  let line = 1;
-  let lastNewline = -1;
-  for (let i = 0; i < index; i++) {
-    if (code.charCodeAt(i) === 10 /* \n */) {
-      line++;
-      lastNewline = i;
-    }
-  }
-  return { line, column: index - lastNewline };
+  return code.indexOf(token);
 }
 
-/** Exported for tests only — internal to the plugin otherwise. */
+function findLineCol(code: string, token: string): { line: number; column: number } | null {
+  const index = findToken(code, token);
+  if (index === -1) return null;
+  const linesBefore = code.slice(0, index).split('\n');
+  return { line: linesBefore.length, column: linesBefore[linesBefore.length - 1]!.length + 1 };
+}
+
+/** Adds every class selector in a stylesheet to `into`. Exported for tests. */
 export function scanCssFileInto(code: string, into: Set<string>): void {
-  const re = new RegExp(CSS_CLASS_SELECTOR_RE.source, 'g');
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(code)) !== null) into.add(m[1]!);
+  for (const match of code.matchAll(CSS_CLASS_SELECTOR_RE)) into.add(match[1]!);
 }
 
 /** Scans every stylesheet under `includeDirs` for literal class selectors. */
@@ -58,12 +52,23 @@ function stripModifierPrefix(token: string): string {
 // their own, so they'd look like typos.
 const MARKER_CLASSES = new Set(['group', 'peer']);
 
-/** `group`/`peer` exactly, or `group/sidebar`/`peer/field` — real Tailwind's named-group/peer syntax (see registry.rs's `split_named_group_suffix` for the modifier half of this feature). Mirrors `resolve_style.rs`'s own `is_marker_utility` exactly. */
+/** `group`, `peer`, or a named one (`group/sidebar`). The same rule as resolve_style.rs's `is_marker_utility`. */
 function isMarkerClass(base: string): boolean {
   if (MARKER_CLASSES.has(base)) return true;
-  const slashIdx = base.lastIndexOf('/');
-  if (slashIdx === -1) return false;
-  return MARKER_CLASSES.has(base.slice(0, slashIdx)) && slashIdx < base.length - 1;
+  const slash = base.lastIndexOf('/');
+  if (slash === -1) return false;
+  const hasName = slash < base.length - 1;
+  return hasName && MARKER_CLASSES.has(base.slice(0, slash));
+}
+
+/** A Tailwind CSS shade at the end of a color class: bg-blue-500, text-gray-50/40. */
+const TAILWIND_SHADE = /-(?:50|[1-9]00|950)(?:\/|$)/;
+
+/** What the warning says after the class: the class that was probably meant, or that nothing matches. */
+function hintFor(token: string, suggestion: string | null): string {
+  if (!suggestion) return gray('— no Kbach utility or project CSS rule matches it. Typo?');
+  const shades = TAILWIND_SHADE.test(token) ? gray(' Kbach color shades run 1–12, not 50–950.') : '';
+  return `${gray('— did you mean')} ${highlight(suggestion)}${gray('?')}${shades}`;
 }
 
 /**
@@ -71,9 +76,6 @@ function isMarkerClass(base: string): boolean {
  * is the caller's to decide. `code` is the file's source, only used to find the class's
  * `line:column`; without it, the path alone is printed.
  */
-/** A Tailwind CSS shade at the end of a color class: bg-blue-500, text-gray-50/40. */
-const TAILWIND_SHADE = /-(?:50|[1-9]00|950)(?:\/|$)/;
-
 export function warnIfUnknownClass(
   token: string,
   filePath: string,
@@ -92,11 +94,7 @@ export function warnIfUnknownClass(
   const pos = findLineCol(code, token);
   // The path in blue, the line and column in green, as most tools print a location.
   const location = pos ? `${blue(filePath)}${green(`:${pos.line}:${pos.column}`)}` : blue(filePath);
-  // Only computed for a class that really is unknown (the engine tries
-  // every one-character edit, so it isn't free).
-  const suggestion = suggest?.(token) ?? null;
-  const hint = suggestion
-    ? `${gray('— did you mean')} ${highlight(suggestion)}${gray('?')}${TAILWIND_SHADE.test(token) ? gray(' Kbach color shades run 1–12, not 50–950.') : ''}`
-    : gray('— no Kbach utility or project CSS rule matches it. Typo?');
+  // Asked only for a class that really is unknown: the engine tries every one-character edit.
+  const hint = hintFor(token, suggest?.(token) ?? null);
   console.warn(`${kbachTag()} ${gray('Unknown class')} ${highlight(token)} ${hint}\n  ${bold('at')} ${location}`);
 }

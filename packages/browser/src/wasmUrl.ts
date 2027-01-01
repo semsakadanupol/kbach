@@ -14,7 +14,12 @@ const PACKAGE_ROOT_RE = /(\/kbach-browser)(@[^/]*)?\/?$/;
  * 3. Any other script URL: the file next to the script.
  * 4. No script src: next to the page.
  */
-export function resolveWasmUrl(scriptSrc: string | undefined, dataWasm: string | undefined, baseURI: string, version: string): string {
+export function resolveWasmUrl(
+  scriptSrc: string | undefined,
+  dataWasm: string | undefined,
+  baseURI: string,
+  version: string,
+): string {
   if (dataWasm) return new URL(dataWasm, baseURI).href;
   if (!scriptSrc) return new URL(WASM_FILE, baseURI).href;
 

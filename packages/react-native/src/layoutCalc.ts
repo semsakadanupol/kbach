@@ -21,13 +21,13 @@ export interface PercentRelativeCalc {
   constantPx: number;
 }
 
-/** Common shape any percentage-relative expression (`calc()`, `min()`, `max()`, `clamp()`) reduces to — see `parsePercentRelativeExpr`'s own doc comment. */
+/** What `calc()`, `min()`, `max()` and `clamp()` with a percentage all become. */
 export interface PercentRelativeExpr {
   property: 'width' | 'height';
   resolve(basisPx: number): number;
 }
 
-/** `percent% + px` — see this file's own top doc comment for the full reasoning. */
+/** `percent% + px` (see the top of this file). */
 interface LinearValue {
   percent: number;
   px: number;
@@ -62,13 +62,12 @@ export function parsePercentRelativeCalc(token: string): PercentRelativeCalc | n
   if (inner === null) return null;
 
   const result = evaluateCalc(inner, LINEAR_OPS);
-  // No percentage at all — already handled correctly and more cheaply by
-  // reduceConstantMath directly (see nativeBridge.ts's rnStyleValue).
+  // No percentage at all: `reduceConstantMath` already handles that (resolveStyle.ts).
   if (result === null || result.percent === 0) return null;
   return { property, percentCoefficient: result.percent, constantPx: result.px };
 }
 
-/** `basisPx` is the element's own measured size for `calc.property` (its layout width/height once `100%` has been resolved by RN's own layout engine — see jsxRuntimeCore.ts's own usage). */
+/** `basisPx` is what 100% came to: the size measured with `onLayout` (reactiveElement.ts). */
 export function resolvePercentRelativeCalc(basisPx: number, calc: PercentRelativeCalc): number {
   return (basisPx * calc.percentCoefficient) / 100 + calc.constantPx;
 }
@@ -85,21 +84,15 @@ function parsePercentRelativeMinMaxClamp(token: string): PercentRelativeExpr | n
   const property = m[1] === 'w' ? 'width' : 'height';
   const spaced = m[2]!.replace(/_/g, ' ');
 
-  let kind: 'min' | 'max' | 'clamp';
-  let inner: string | null;
-  if ((inner = stripCall(spaced, 'min')) !== null) kind = 'min';
-  else if ((inner = stripCall(spaced, 'max')) !== null) kind = 'max';
-  else if ((inner = stripCall(spaced, 'clamp')) !== null) kind = 'clamp';
-  else return null;
-
-  const args = splitTopLevelCommas(inner);
-  if (kind === 'clamp' && args.length !== 3) return null;
-  if (kind !== 'clamp' && args.length < 1) return null;
+  const kind = (['min', 'max', 'clamp'] as const).find((name) => stripCall(spaced, name) !== null);
+  if (!kind) return null;
+  const args = splitTopLevelCommas(stripCall(spaced, kind)!);
+  if (kind === 'clamp' ? args.length !== 3 : args.length < 1) return null;
 
   const operands = args.map((arg) => evaluateCalc(arg, LINEAR_OPS));
-  if (operands.some((o) => o === null)) return null;
+  if (operands.some((operand) => operand === null)) return null;
   const resolved = operands as LinearValue[];
-  if (!resolved.some((o) => o.percent !== 0)) return null; // no percentage at all — defer to reduceConstantMath instead
+  if (resolved.every((operand) => operand.percent === 0)) return null;
 
   return {
     property,
@@ -113,9 +106,30 @@ function parsePercentRelativeMinMaxClamp(token: string): PercentRelativeExpr | n
   };
 }
 
-/** The entry point for jsxRuntimeCore.ts: tries `calc()`, then `min()`, `max()` and `clamp()`. */
+/** One class: tries `calc()`, then `min()`, `max()` and `clamp()`. */
 export function parsePercentRelativeExpr(token: string): PercentRelativeExpr | null {
   const calc = parsePercentRelativeCalc(token);
   if (calc) return { property: calc.property, resolve: (basisPx) => resolvePercentRelativeCalc(basisPx, calc) };
   return parsePercentRelativeMinMaxClamp(token);
 }
+
+// What parsePercentRelativeExpr accepts: `w-[...]` or `h-[...]` with a calc, min, max or clamp that
+// has a `%`. `.*` rather than `[^)]*`, so nested parentheses (`w-[calc((100%/2)-10px)]`) match.
+const PERCENT_SIZE_HINT_RE = /[wh]-\[(calc|min|max|clamp)\(.*%.*\)\]/;
+
+/** A quick check before parsing every class. Too many matches only cost a parse; too few would drop the feature. */
+export const mayUsePercentSize = (classes: string) => PERCENT_SIZE_HINT_RE.test(classes);
+
+/** The percentage sizes among the classes: usually none, at most one for each property that counts. */
+export const percentSizesIn = (classes: string): PercentRelativeExpr[] =>
+  classes.split(/\s+/).flatMap((token) => parsePercentRelativeExpr(token) ?? []);
+
+/**
+ * The classes `percentSizesIn` doesn't read. resolveStyle() must never see the others: it would drop
+ * them with a warning, not knowing they are handled another way.
+ */
+export const withoutPercentSizes = (classes: string): string =>
+  classes
+    .split(/\s+/)
+    .filter((token) => token && parsePercentRelativeExpr(token) === null)
+    .join(' ');

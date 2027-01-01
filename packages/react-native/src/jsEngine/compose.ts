@@ -36,19 +36,30 @@ function withImportant(cls: string, important: boolean): string {
   return important && !cls.endsWith('!') && !base.startsWith('!') ? cls + '!' : cls;
 }
 
-function expandInto(prefix: string, value: string, important: boolean, compose: Record<string, string>, path: string[], out: string[]): void {
-  for (const cls of expandVariantGroups(value).split(/\s+/).filter(Boolean)) {
+/** The classes a compose name stands for, or undefined when `name` isn't one. */
+function composed(name: string, compose: Record<string, string>): string | undefined {
+  return Object.prototype.hasOwnProperty.call(compose, name) ? compose[name] : undefined;
+}
+
+interface Around {
+  prefix: string;
+  important: boolean;
+  /** the names being expanded, so that one naming itself stops */
+  path: string[];
+}
+
+/** `value`'s classes, with the compose names in it expanded too. */
+function expand(value: string, compose: Record<string, string>, { prefix, important, path }: Around): string[] {
+  const classes = expandVariantGroups(value).split(/\s+/).filter(Boolean);
+  return classes.flatMap((cls) => {
     const [variants, base] = splitVariants(cls);
     const [name, bang] = stripImportant(base);
-    const inner = Object.prototype.hasOwnProperty.call(compose, name) ? compose[name] : undefined;
-    if (inner !== undefined && path.length < MAX_DEPTH && !path.includes(name)) {
-      path.push(name);
-      expandInto(prefix + variants, inner, important || bang, compose, path, out);
-      path.pop();
-    } else {
-      out.push(withImportant(prefix + cls, important));
+    const inner = composed(name, compose);
+    if (inner === undefined || path.length >= MAX_DEPTH || path.includes(name)) {
+      return [withImportant(prefix + cls, important)];
     }
-  }
+    return expand(inner, compose, { prefix: prefix + variants, important: important || bang, path: [...path, name] });
+  });
 }
 
 /** The classes a compose token stands for, or null when it isn't one. */
@@ -56,13 +67,14 @@ export function expandComposeToken(token: string, compose: Record<string, string
   if (!compose) return null;
   const [variants, base] = splitVariants(token);
   const [name, important] = stripImportant(base);
-  if (!Object.prototype.hasOwnProperty.call(compose, name)) return null;
-  const out: string[] = [];
-  expandInto(variants, compose[name]!, important, compose, [name], out);
-  return out;
+  const value = composed(name, compose);
+  return value === undefined ? null : expand(value, compose, { prefix: variants, important, path: [name] });
 }
 
-/** `classString` (groups already expanded) with every compose token's classes first, then the rest. Unchanged without one. */
+/**
+ * `classString` (groups already expanded) with every compose token's classes first, then the rest.
+ * Unchanged without one.
+ */
 export function expandComposeClasses(classString: string, compose: Record<string, string> | undefined): string {
   if (!compose || Object.keys(compose).length === 0) return classString;
   const composed: string[] = [];

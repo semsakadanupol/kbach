@@ -304,7 +304,6 @@ fn split_respecting_brackets(token: &str) -> Vec<&str> {
 pub fn parse_class(token: &str) -> ParsedClass {
     let mut parts: Vec<&str> = split_respecting_brackets(token);
     let mut base = parts.pop().unwrap_or(token);
-    let modifiers = parts.into_iter().map(String::from).collect();
 
     // `!p-4`, and Tailwind v4's `p-4!` (important at the end).
     let important = base.starts_with('!') || (base.len() > 1 && base.ends_with('!'));
@@ -321,119 +320,9 @@ pub fn parse_class(token: &str) -> ParsedClass {
         base = &base[1..];
     }
 
-    // `placeholder-<color>` is `placeholder:text-<color>`: the same `::placeholder`, with the
-    // selector still built from `original`.
-    if let Some(color) = base.strip_prefix("placeholder-") {
-        if !color.is_empty() && !important && !negative {
-            let mut p = parse_class(&format!("text-{color}"));
-            let mut mods: Vec<String> = modifiers;
-            mods.push("placeholder".to_string());
-            p.modifiers = mods;
-            p.original = token.to_string();
-            return p;
-        }
-    }
-
-    // Arbitrary properties (`[mask-type:luminance]`), checked before `VALUE_PREFIXES` since no
-    // prefix starts with `[`.
-    if base.len() >= 2 && base.starts_with('[') && base.ends_with(']') {
-        let raw = &base[1..base.len() - 1];
-        if let Some((property, value)) = raw.split_once(':') {
-            if is_css_property_name(property) && !value.is_empty() && is_safe_arbitrary_value(raw) {
-                let value = normalize_math_whitespace(&expand_theme_functions(&value.replace('_', " ")));
-                return ParsedClass {
-                    modifiers,
-                    utility: ARBITRARY_PROPERTY_SENTINEL.to_string(),
-                    value: Some(format!("{property}:{value}")),
-                    is_arbitrary: true,
-                    important,
-                    negative,
-                    original: token.to_string(),
-                    type_hint: None,
-                    modifier: None,
-                };
-            }
-        }
-    }
-
-    for prefix in VALUE_PREFIXES {
-        let Some(value) = base.strip_prefix(prefix) else { continue };
-        if value.is_empty() {
-            continue;
-        }
-        // Tailwind v4's CSS-variable shorthand: `p-(--gap)` is `p-[var(--gap)]`,
-        // `text-(length:--size)` is `text-[length:var(--size)]`.
-        let shorthand = paren_var_shorthand(value);
-        let value = shorthand.as_deref().unwrap_or(value);
-        // A modifier after an arbitrary value: an opacity on a color (`bg-[#c7a25d]/40`, `/[0.37]`,
-        // `/(--o)`) or a line height on a size (`text-[14px]/[20px]`). Split off here; what it
-        // means is decided below, once the value's type is known.
-        let (value, tail) = split_bracket_modifier(value);
-
-        if value.len() >= 2 && value.starts_with('[') && value.ends_with(']') {
-            let raw = &value[1..value.len() - 1];
-            if !is_safe_arbitrary_value(raw) {
-                // Unsafe arbitrary value — treat as unresolvable, same as an
-                // unknown class, rather than passing it through to CSS output.
-                continue;
-            }
-            // Underscores become spaces (`shadow-[0_4px_6px_rgba(0,0,0,.5)]`,
-            // `grid-cols-[1fr_2fr]`): a real space would split the class in two. There's no escape
-            // for a literal underscore.
-            let raw = raw.replace('_', " ");
-            // `--spacing(4)` and `--alpha(red / 50%)` (Tailwind v4's CSS functions) become plain
-            // CSS first, so the math below sees real lengths.
-            let raw = expand_theme_functions(&raw);
-            // Then fix the spacing around + and -, so `calc(100%-10px)`, `calc(100% - 10px)` and
-            // `calc(100%_-_10px)` all give the same valid CSS. See `normalize_math_whitespace`.
-            let raw = normalize_math_whitespace(&raw);
-            let (mut type_hint, mut raw) = split_type_hint(raw);
-            let mut modifier = None;
-            if let Some(tail) = tail {
-                let is_color = type_hint.as_deref() == Some("color") || (type_hint.is_none() && looks_like_color(&raw));
-                match parse_alpha(tail).filter(|_| is_color) {
-                    Some(alpha) => {
-                        raw = color_with_opacity(&raw, &alpha);
-                        type_hint = Some("color".to_string());
-                    }
-                    // `text-[14px]/[20px]`: the size's line-height.
-                    None if *prefix == "text-" => modifier = Some(tail.to_string()),
-                    // Only a color takes an opacity; `w-[10px]/50` resolves to nothing.
-                    None => continue,
-                }
-            }
-            return ParsedClass {
-                modifiers,
-                utility: prefix[..prefix.len() - 1].to_string(),
-                value: Some(raw),
-                is_arbitrary: true,
-                important,
-                negative,
-                original: token.to_string(),
-                type_hint,
-                modifier,
-            };
-        }
-
-        let value = match tail {
-            Some(tail) => format!("{value}/{tail}"),
-            None => value.to_string(),
-        };
-        return ParsedClass {
-            modifiers,
-            utility: prefix[..prefix.len() - 1].to_string(),
-            value: Some(value),
-            is_arbitrary: false,
-            important,
-            negative,
-            original: token.to_string(),
-            type_hint: None,
-            modifier: None,
-        };
-    }
-
-    ParsedClass {
-        modifiers,
+    // The class with no value (`flex`). The forms below fill in the rest.
+    let mut plain = ParsedClass {
+        modifiers: parts.into_iter().map(String::from).collect(),
         utility: base.to_string(),
         value: None,
         is_arbitrary: false,
@@ -442,6 +331,121 @@ pub fn parse_class(token: &str) -> ParsedClass {
         original: token.to_string(),
         type_hint: None,
         modifier: None,
+    };
+
+    // `placeholder-<color>` is `placeholder:text-<color>`: the same `::placeholder`, with the
+    // selector still built from `original`.
+    if let Some(color) = base.strip_prefix("placeholder-") {
+        if !color.is_empty() && !important && !negative {
+            plain.modifiers.push("placeholder".to_string());
+            return ParsedClass {
+                modifiers: plain.modifiers,
+                original: plain.original,
+                ..parse_class(&format!("text-{color}"))
+            };
+        }
+    }
+
+    // Checked before `VALUE_PREFIXES` since no prefix starts with `[`.
+    if let Some(property_and_value) = in_brackets(base).and_then(parse_arbitrary_property) {
+        return ParsedClass {
+            utility: ARBITRARY_PROPERTY_SENTINEL.to_string(),
+            value: Some(property_and_value),
+            is_arbitrary: true,
+            ..plain
+        };
+    }
+
+    for prefix in VALUE_PREFIXES {
+        let Some(written) = base.strip_prefix(prefix).filter(|rest| !rest.is_empty()) else { continue };
+        // Tailwind v4's CSS-variable shorthand: `p-(--gap)` is `p-[var(--gap)]`,
+        // `text-(length:--size)` is `text-[length:var(--size)]`.
+        let shorthand = paren_var_shorthand(written);
+        // A modifier after an arbitrary value: an opacity on a color (`bg-[#c7a25d]/40`, `/[0.37]`,
+        // `/(--o)`) or a line height on a size (`text-[14px]/[20px]`).
+        let (value, tail) = split_bracket_modifier(shorthand.as_deref().unwrap_or(written));
+        let utility = prefix[..prefix.len() - 1].to_string();
+
+        if let Some(raw) = in_brackets(value) {
+            // Not usable here: a shorter prefix further on might still match.
+            let Some(arbitrary) = parse_arbitrary_value(prefix, raw, tail) else { continue };
+            return ParsedClass {
+                utility,
+                value: Some(arbitrary.value),
+                type_hint: arbitrary.type_hint,
+                modifier: arbitrary.modifier,
+                is_arbitrary: true,
+                ..plain
+            };
+        }
+
+        let value = match tail {
+            Some(tail) => format!("{value}/{tail}"),
+            None => value.to_string(),
+        };
+        return ParsedClass { utility, value: Some(value), ..plain };
+    }
+
+    plain
+}
+
+/// `[x]` gives `x`.
+fn in_brackets(text: &str) -> Option<&str> {
+    text.strip_prefix('[')?.strip_suffix(']')
+}
+
+/// Arbitrary properties: the inside of `[mask-type:luminance]`, its value made ready for CSS.
+fn parse_arbitrary_property(raw: &str) -> Option<String> {
+    let (property, value) = raw.split_once(':')?;
+    if !is_css_property_name(property) || value.is_empty() || !is_safe_arbitrary_value(raw) {
+        return None;
+    }
+    Some(format!("{property}:{}", readable_value(value)))
+}
+
+/// An arbitrary value's text as CSS.
+///
+/// Underscores become spaces (`shadow-[0_4px_6px_rgba(0,0,0,.5)]`, `grid-cols-[1fr_2fr]`): a real
+/// space would split the class in two. There's no escape for a literal underscore.
+///
+/// `--spacing(4)` and `--alpha(red / 50%)` (Tailwind v4's CSS functions) become plain CSS next, so
+/// the math after that sees real lengths. Last, the spacing around + and -, so `calc(100%-10px)`,
+/// `calc(100% - 10px)` and `calc(100%_-_10px)` all give the same valid CSS.
+fn readable_value(raw: &str) -> String {
+    normalize_math_whitespace(&expand_theme_functions(&raw.replace('_', " ")))
+}
+
+struct ArbitraryValue {
+    value: String,
+    type_hint: Option<String>,
+    modifier: Option<String>,
+}
+
+/// The inside of a utility's brackets, with `tail`, the modifier after them. `None` for a value
+/// that isn't safe to put in CSS, or a modifier the value can't take.
+fn parse_arbitrary_value(prefix: &str, raw: &str, tail: Option<&str>) -> Option<ArbitraryValue> {
+    if !is_safe_arbitrary_value(raw) {
+        return None;
+    }
+    let (type_hint, value) = split_type_hint(readable_value(raw));
+    let Some(tail) = tail else {
+        return Some(ArbitraryValue { value, type_hint, modifier: None });
+    };
+
+    let is_color = match type_hint.as_deref() {
+        Some(hint) => hint == "color",
+        None => looks_like_color(&value),
+    };
+    match parse_alpha(tail).filter(|_| is_color) {
+        Some(alpha) => Some(ArbitraryValue {
+            value: color_with_opacity(&value, &alpha),
+            type_hint: Some("color".to_string()),
+            modifier: None,
+        }),
+        // `text-[14px]/[20px]`: the size's line-height.
+        None if prefix == "text-" => Some(ArbitraryValue { value, type_hint, modifier: Some(tail.to_string()) }),
+        // Only a color takes an opacity; `w-[10px]/50` resolves to nothing.
+        None => None,
     }
 }
 

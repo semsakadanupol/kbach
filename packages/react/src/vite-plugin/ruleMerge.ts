@@ -34,23 +34,35 @@ export function parseRule(rule: string): Parsed | null {
   return { wrappers, selector: r[1]!.trim(), declarations: r[2]!.trim().replace(/;\s*$/, '') };
 }
 
-const wrap = (wrappers: string[], body: string): string => wrappers.reduceRight((inner, w) => `${w} { ${inner} }`, body);
-const sameWrappers = (a: string[], b: string[]) => a.length === b.length && a.every((w, i) => w === b[i]);
+/** `body` inside its at-rules, the first one outermost. */
+function wrap(wrappers: string[], body: string): string {
+  return wrappers.reduceRight((inner, wrapper) => `${wrapper} { ${inner} }`, body);
+}
 
-export function mergeAdjacentRules(rules: string[]): string[] {
-  // pass 1: same wrappers + same selector, side by side -> one rule
+function sameWrappers(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((wrapper, i) => wrapper === b[i]);
+}
+
+/** Pass 1. A rule that couldn't be parsed stays as its text. */
+function mergeSameSelector(rules: string[]): (Parsed | string)[] {
   const merged: (Parsed | string)[] = [];
   for (const rule of rules) {
-    const p = parseRule(rule);
+    const parsed = parseRule(rule);
     const last = merged[merged.length - 1];
-    if (p && last && typeof last !== 'string' && last.selector === p.selector && sameWrappers(last.wrappers, p.wrappers)) {
-      last.declarations = last.declarations && p.declarations ? `${last.declarations}; ${p.declarations}` : last.declarations || p.declarations;
-    } else {
-      merged.push(p ?? rule);
-    }
+    const sameAsLast =
+      parsed &&
+      last &&
+      typeof last !== 'string' &&
+      last.selector === parsed.selector &&
+      sameWrappers(last.wrappers, parsed.wrappers);
+    if (sameAsLast) last.declarations = [last.declarations, parsed.declarations].filter(Boolean).join('; ');
+    else merged.push(parsed ?? rule);
   }
+  return merged;
+}
 
-  // pass 2: side by side inside the same wrappers -> one wrapper
+/** Pass 2. */
+function shareWrappers(merged: (Parsed | string)[]): string[] {
   const out: string[] = [];
   let run: Parsed[] = [];
   const flush = () => {
@@ -75,4 +87,8 @@ export function mergeAdjacentRules(rules: string[]): string[] {
   }
   flush();
   return out;
+}
+
+export function mergeAdjacentRules(rules: string[]): string[] {
+  return shareWrappers(mergeSameSelector(rules));
 }

@@ -1,7 +1,9 @@
 import { createElement, useEffect, useId, useInsertionEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { effectOf, ensureMotionCss, motionData, motionVars, roleAttrs, type IconAnimation, type IconTrigger, type MotionOptions } from './motion';
+import { effectOf, type IconAnimation, type IconTrigger, type MotionOptions } from './motion';
+import { ensureMotionCss, motionData, motionVars, roleAttrs } from './motionCss';
 import { MorphPlayer } from './morphDom';
-import { ICON_STROKE, iconParts, iconPlan, reactName, type IconNode, type IconVariant } from './plan';
+import { ICON_STROKE, iconParts, type IconNode, type IconVariant } from './drawing';
+import { iconPlan, reactName } from './plan';
 
 /** What both web `<Icon>`s (react.tsx, native.web.tsx) can ask for beyond the svg's own props. */
 export type DomIconOptions = MotionOptions & {

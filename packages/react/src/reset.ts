@@ -10,8 +10,7 @@ interface ResetRule {
 // A list, so buildResetCSS() can keep only the rules a project's tags need. BASE_RESET is all of
 // them, for when there's no scan (kb(), `<KbachReset/>`).
 const RESET_RULES: ResetRule[] = [
-  // border-style: solid means border-N utilities show a visible border without an extra border-solid class.
-  // border-width: 0 keeps all elements borderless by default.
+  // No borders by default, but solid ones once a `border-*` class gives them a width.
   { css: '*, *::before, *::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: currentColor; }' },
   { css: 'body { margin: 0; padding: 0; }' },
   { css: 'h1, h2, h3, h4, h5, h6 { margin: 0; font-size: inherit; font-weight: inherit; }', tags: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] },
@@ -21,10 +20,10 @@ const RESET_RULES: ResetRule[] = [
   // Only a literal `<svg>` in source brings this in: an icon component never shows the text "svg".
   // The same goes for every tag here: tags are found by reading the source text.
   { css: 'img, video, svg { display: block; max-width: 100%; }', tags: ['img', 'video', 'svg'] },
-  // `appearance: none` leaves checkbox, radio, range and select alone: it would hide their check mark, track and
-  // arrow, with nothing in their place. :where() makes the :not() exclusions add no specificity.
-  // Without it, the rule outweighs one class, and its `color: inherit` beat a `text-*` color on an
-  // input.
+  // `appearance: none` leaves checkbox, radio, range and select alone: it would hide their check
+  // mark, track and arrow, with nothing in their place. :where() makes the :not() exclusions add no
+  // specificity: without it the rule outweighs one class, and its `color: inherit` would beat a
+  // `text-*` color on an input.
   {
     css: "input:where(:not([type='checkbox']):not([type='radio']):not([type='range'])), textarea { appearance: none; -webkit-appearance: none; background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; line-height: inherit; }",
     tags: ['input', 'textarea'],
@@ -43,8 +42,8 @@ const RESET_RULES: ResetRule[] = [
   { css: "button, [role='button'] { cursor: pointer; }", tags: ['button'] },
   { css: ':disabled { cursor: default; }', tags: ['button', 'input', 'select', 'textarea'] },
   { css: 'textarea { resize: vertical; }', tags: ['textarea'] },
-  // Firefox renders placeholders at ~54% opacity by default; every other browser uses 1 —
-  // normalize to 1 so placeholder color is consistent and fully controlled by the placeholder: modifier.
+  // Firefox dims placeholders to about 54%. At 1, as in every other browser, the color is the one
+  // the `placeholder:` variant sets.
   { css: '::placeholder { opacity: 1; }', tags: ['input', 'textarea'] },
   { css: "input[type='number']::-webkit-inner-spin-button, input[type='number']::-webkit-outer-spin-button { margin: 0; }", tags: ['input'] },
   { css: "input[type='search']::-webkit-search-decoration, input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; }", tags: ['input'] },
@@ -52,7 +51,7 @@ const RESET_RULES: ResetRule[] = [
   { css: 'table { border-collapse: collapse; border-spacing: 0; }', tags: ['table'] },
 ];
 
-/** Every reset rule, unconditionally — the runtime injector (kb.ts) and <KbachReset/> use this as-is, since neither has source-scan information to prune against. */
+/** The whole reset. */
 export const BASE_RESET = RESET_RULES.map((r) => r.css).join('\n');
 
 /**

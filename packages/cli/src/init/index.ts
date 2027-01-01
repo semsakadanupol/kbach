@@ -20,7 +20,14 @@ export interface InitCliFlags {
   cwd: string;
 }
 
-const FLOWS: Record<Framework, { web: boolean; plan: (root: string) => string[]; run: (opts: Flow, answers: Answers) => Promise<void> }> = {
+interface FrameworkFlow {
+  web: boolean;
+  /** What `init` will do in this folder, a line each. */
+  plan: (root: string) => string[];
+  run: (opts: Flow, answers: Answers) => Promise<void>;
+}
+
+const FLOWS: Record<Framework, FrameworkFlow> = {
   vite: { web: true, plan: vitePlan, run: runViteInit },
   next: { web: true, plan: nextPlan, run: runNextInit },
   expo: { web: false, plan: expoPlan, run: runExpoInit },
@@ -52,7 +59,8 @@ async function pickTarget(root: string, start: string): Promise<Target | null> {
 
   if (candidates.length > 1) {
     if (!isInteractive()) {
-      p.log.error(`${where} has ${candidates.map((c) => FRAMEWORK_LABEL[c.framework]).join(' and ')}. Run init in a terminal to pick one.`);
+      const names = candidates.map((c) => FRAMEWORK_LABEL[c.framework]).join(' and ');
+      p.log.error(`${where} has ${names}. Run init in a terminal to pick one.`);
       return null;
     }
     const framework = await choose(
@@ -70,7 +78,9 @@ async function pickTarget(root: string, start: string): Promise<Target | null> {
   const apps = findApps(root);
   if (apps.length) {
     if (!isInteractive()) {
-      p.log.error(`${where === 'this folder' ? 'This folder' : where} is a monorepo. Pick the app to set up:\n${apps.map((a) => `  npx kbach-cli init ${a.path}`).join('\n')}`);
+      const subject = where === 'this folder' ? 'This folder' : where;
+      const commands = apps.map((a) => `  npx kbach-cli init ${a.path}`).join('\n');
+      p.log.error(`${subject} is a monorepo. Pick the app to set up:\n${commands}`);
       return null;
     }
     const app = await choose(
@@ -109,7 +119,8 @@ export async function runInit(flags: InitCliFlags): Promise<void> {
 
   const pm = flags.pm ?? detectPackageManager(target.root);
   const where = rel(flags.cwd, target.root);
-  p.log.step(`${FRAMEWORK_LABEL[target.framework]}${where === '.' ? '' : ` in ${where}`} ${gray(`${target.reason} · ${pm}`)}`);
+  const inFolder = where === '.' ? '' : ` in ${where}`;
+  p.log.step(`${FRAMEWORK_LABEL[target.framework]}${inFolder} ${gray(`${target.reason} · ${pm}`)}`);
 
   const flow = FLOWS[target.framework];
   p.note(flow.plan(target.root).map((line) => `· ${line}`).join('\n'), flags.dryRun ? 'Kbach would' : 'Kbach will');

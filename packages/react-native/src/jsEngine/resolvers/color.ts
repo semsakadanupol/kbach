@@ -18,11 +18,18 @@ function lookupHex(theme: ThemeConfig, key: string): string | null {
 // The prefixes a mode-aware color name works with. Same list as resolvers/color.rs.
 const MODE_AWARE_COLOR_PREFIXES = ['bg-', 'text-', 'border-'] as const;
 
+interface ModeAwareColor {
+  prefix: string;
+  opacity: Alpha | null;
+  light: string;
+  dark: string;
+}
+
 /**
  * Like `find_mode_aware_color` in resolvers/color.rs. Splits a `/N` opacity off the name first, so
  * `bg-surface/50` finds `surface`.
  */
-function findModeAwareColor(base: string, theme: ThemeConfig): { prefix: string; opacity: Alpha | null; light: string; dark: string } | null {
+function findModeAwareColor(base: string, theme: ThemeConfig): ModeAwareColor | null {
   const important = base.startsWith('!') ? '!' : '';
   const rest = important ? base.slice(1) : base;
   for (const prefix of MODE_AWARE_COLOR_PREFIXES) {
@@ -63,7 +70,7 @@ export function substituteModeAwareColorToken(token: string, theme: ThemeConfig,
 
 /**
  * Whether the class string uses a mode-aware color through a plain `bg-`, `text-` or `border-`
- * class, with no variants anywhere. jsxRuntimeCore.ts uses it for every engine, to know that an
+ * class, with no variants anywhere. reactiveElement.ts uses it for every engine, to know that an
  * element needs to update when the theme changes even without a `dark:` class.
  */
 export function classStringUsesModeAwareColor(classString: string, theme: ThemeConfig): boolean {

@@ -3,7 +3,7 @@ import { decl, resolveNegatableSize, type Declaration } from '../shared';
 import type { ParsedClass } from '../parser';
 import type { ThemeConfig } from '../../theme';
 
-/** Prefixes `value` with "-" when `negative` is set — `z`/`order` are unitless raw passthroughs (never spacing-scale-looked-up), so negating them is just string prefixing. */
+/** `-value` when `negative`. For `z` and `order`, whose values are plain numbers, not spacing. */
 function negateRaw(value: string, negative: boolean): string {
   return negative ? `-${value}` : value;
 }

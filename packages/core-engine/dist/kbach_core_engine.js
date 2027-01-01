@@ -64,6 +64,7 @@ export function generate_css(class_string, theme_json) {
 }
 
 /**
+ * `generate_css` with `[data-kb~="..."]` selectors (see `Selectors::Attribute`).
  * @param {string} class_string
  * @param {string} theme_json
  * @returns {string}

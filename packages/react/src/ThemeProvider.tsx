@@ -30,7 +30,8 @@ export function ThemeProvider({ children, defaultMode = 'system' }: ThemeProvide
       // server.
       console.warn(
         '%c[Kbach]%c Multiple <ThemeProvider> instances are mounted at once.\n' +
-          'Dark mode is one global store — useTheme() reads it everywhere, not scoped per provider — so their defaultMode seeds will fight over the same state.\n' +
+          'Dark mode is one global store — useTheme() reads it everywhere, not scoped per provider — ' +
+          'so their defaultMode seeds will fight over the same state.\n' +
           'Mount exactly one <ThemeProvider>, as high in the tree as convenient.',
         'background:#7c3aed;color:#fff;font-weight:600;padding:1px 6px;border-radius:3px',
         'font-weight:400',

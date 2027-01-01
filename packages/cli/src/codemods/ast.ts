@@ -25,7 +25,8 @@ export function patchSource(source: string, fileName: string, edit: (ast: any) =
   }
   const result = edit(ast);
   if (typeof result === 'string') return { ok: false, reason: result };
-  return { ok: true, changed: result, code: result ? recast.print(ast, { quote: 'single' }).code : source };
+  const code = result ? recast.print(ast, { quote: 'single' }).code : source;
+  return { ok: true, changed: result, code };
 }
 
 /** For `doctor`: a file that `patch` wouldn't change is already set up. */
@@ -33,9 +34,19 @@ export function isWired(patched: PatchResult): { ok: true; wired: boolean } | { 
   return patched.ok ? { ok: true, wired: !patched.changed } : patched;
 }
 
+/** Whether `node` is the identifier `name`. */
+export function isNamed(node: any, name: string): boolean {
+  return n.Identifier.check(node) && node.name === name;
+}
+
 /** Whether `node` is `module.exports`. */
 export function isModuleExports(node: any): boolean {
-  return n.MemberExpression.check(node) && n.Identifier.check(node.object) && node.object.name === 'module' && n.Identifier.check(node.property) && node.property.name === 'exports';
+  return n.MemberExpression.check(node) && isNamed(node.object, 'module') && isNamed(node.property, 'exports');
+}
+
+/** Whether `node` is a call to `name`. */
+export function isCallTo(node: any, name: string): boolean {
+  return n.CallExpression.check(node) && isNamed(node.callee, name);
 }
 
 /** Whether `node` is the string `value`. */
@@ -49,5 +60,5 @@ export function isProperty(node: any): boolean {
 
 /** The `plugins` property of a config object, if it has one. */
 export function pluginsProperty(object: any): any {
-  return object.properties.find((p: any) => isProperty(p) && n.Identifier.check(p.key) && p.key.name === 'plugins');
+  return object.properties.find((p: any) => isProperty(p) && isNamed(p.key, 'plugins'));
 }

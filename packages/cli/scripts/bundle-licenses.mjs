@@ -24,11 +24,13 @@ const libraries = [...dirs].map((dir) => {
   const text = files.map((f) => readFileSync(join(dir, f), 'utf-8').replace(/\r\n/g, '\n').trim()).join('\n\n');
   return { title: `${pkg.name} ${pkg.version} (${pkg.license})`, text };
 });
-if (!libraries.length || !existsSync(join(root, 'dist', 'cli.js'))) throw new Error('No bundled libraries found: did tsup write its metafile?');
+if (!libraries.length || !existsSync(join(root, 'dist', 'cli.js'))) {
+  throw new Error('No bundled libraries found: did tsup write its metafile?');
+}
 libraries.sort((a, b) => (a.title < b.title ? -1 : 1));
+
+const intro = 'kbach-cli is MIT-licensed. dist/cli.js also contains these libraries, under their own licenses.\n';
 const line = '-'.repeat(78);
-writeFileSync(
-  join(root, 'dist', 'THIRD_PARTY_LICENSES.txt'),
-  'kbach-cli is MIT-licensed. dist/cli.js also contains these libraries, under their own licenses.\n' + libraries.map((l) => `\n${line}\n${l.title}\n${line}\n\n${l.text}\n`).join(''),
-);
+const sections = libraries.map(({ title, text }) => `\n${line}\n${title}\n${line}\n\n${text}\n`);
+writeFileSync(join(root, 'dist', 'THIRD_PARTY_LICENSES.txt'), intro + sections.join(''));
 console.log(`dist/THIRD_PARTY_LICENSES.txt: ${libraries.map((l) => l.title).join(', ')}`);

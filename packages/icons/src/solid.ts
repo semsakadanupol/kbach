@@ -2,7 +2,7 @@ import type { IconName } from './paths';
 
 /**
  * Solid is made from the outline: geometry.ts's `solidJobs` gives each part a job from its shape
- * and what it touches, and plan.ts draws the jobs. This list is only for what geometry can't tell
+ * and what it touches, and solidPlan.ts draws the jobs. This list is only for what geometry can't tell
  * (which part is in front, a page from a lens). One letter a part, as SOLID_JOBS explains; `.`
  * keeps the automatic one. Read by `npm run meta` and the tests; nothing that ships imports it.
  */

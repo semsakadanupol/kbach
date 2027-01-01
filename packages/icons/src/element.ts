@@ -1,6 +1,8 @@
-import { ICON_ANIMATIONS, effectOf, ensureMotionCss, motionData, motionVars, roleAttrs, type IconAnimation } from './motion';
+import { ICON_ANIMATIONS, effectOf, type IconAnimation } from './motion';
+import { ensureMotionCss, motionData, motionVars, roleAttrs } from './motionCss';
 import { MorphPlayer } from './morphDom';
-import { ICON_VARIANTS, iconParts, iconPlan, type IconNode, type IconVariant } from './plan';
+import { ICON_VARIANTS, iconParts, type IconNode, type IconVariant } from './drawing';
+import { iconPlan } from './plan';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

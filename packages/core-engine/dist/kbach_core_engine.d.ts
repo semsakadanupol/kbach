@@ -17,6 +17,9 @@ export function expand_groups(class_string: string): string;
 
 export function generate_css(class_string: string, theme_json: string): string;
 
+/**
+ * `generate_css` with `[data-kb~="..."]` selectors (see `Selectors::Attribute`).
+ */
 export function generate_css_attr(class_string: string, theme_json: string): string;
 
 /**

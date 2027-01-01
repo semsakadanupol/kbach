@@ -1,4 +1,4 @@
-/** An SVG element: plan.ts's IconNode, and the brands' nodes. */
+/** An SVG element: drawing.ts's IconNode, and the brands' nodes. */
 type SvgNode = { tag: string; attrs: Record<string, string | number>; children?: SvgNode[] };
 
 const escape = (v: string | number) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');

@@ -15,7 +15,10 @@ import { isLineComment, regexEnd, stringEnd } from './lexer';
 /** A token a class could be: no quotes, braces, semicolons, angle brackets or question marks. */
 const CLASS_TOKEN = /^[^\s'"`{};<>?\\]+$/;
 
-/** `text` with its groups expanded, its outer whitespace and line count kept; `text` itself when there's nothing to do or it isn't class-like. */
+/**
+ * `text` with its groups expanded, keeping its outer whitespace and line count. Returned as it is when
+ * there's nothing to expand or it isn't class-like.
+ */
 export function expandInText(text: string, expand: (classes: string) => string): string {
   if (!text.includes(':(') || text.includes('\\')) return text;
   const lead = /^\s*/.exec(text)![0];

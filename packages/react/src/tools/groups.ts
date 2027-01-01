@@ -15,9 +15,10 @@ export interface ClassAt {
 }
 
 export function classesWithOffsets(str: string, base = 0): ClassAt[] {
-  const out: ClassAt[] = [];
-  for (const [from, to] of splitTopLevel(str, 0, str.length)) walk(str, from, to, '', false, base, out);
-  return out;
+  const found = splitTopLevel(str, 0, str.length).flatMap(([from, to]) =>
+    classesIn(str, from, to, { prefix: '', important: false }),
+  );
+  return found.map(({ cls, start, end }) => ({ cls, start: start + base, end: end + base }));
 }
 
 /** Whitespace-separated pieces of `s[from..to)` outside every `(…)` and `[…]`. */
@@ -42,48 +43,60 @@ function splitTopLevel(s: string, from: number, to: number): [number, number][] 
   return parts;
 }
 
-function walk(s: string, from: number, to: number, prefix: string, important: boolean, base: number, out: ClassAt[]): void {
-  const leaf = () => {
-    // (a piece that only held together through an unclosed `(`, or a bare `:(`: split on spaces,
-    // as the engine and the browser do, so each word is the class it really becomes)
-    const re = /\S+/g;
-    const text = s.slice(from, to);
-    for (let m = re.exec(text); m; m = re.exec(text)) {
-      const word = m[0];
-      const bare = word.split(':').pop() ?? word;
-      const bang = important && !word.endsWith('!') && !bare.startsWith('!') ? '!' : '';
-      out.push({ cls: prefix + word + bang, start: base + from + m.index, end: base + from + m.index + word.length });
-    }
-  };
-  // a group's `(`: right after a variant's `:` (a variant before it), outside brackets
-  let open = -1;
+/** Where a group's `(` is: right after a variant's `:`, outside brackets. -1 without one. */
+function groupOpen(s: string, from: number, to: number): number {
   let brackets = 0;
   for (let i = from; i < to; i++) {
-    const ch = s[i];
-    if (ch === '[') brackets++;
-    else if (ch === ']') brackets--;
-    else if (ch === '(' && brackets === 0 && i - from > 1 && s[i - 1] === ':') {
-      open = i;
-      break;
-    }
+    if (s[i] === '[') brackets++;
+    else if (s[i] === ']') brackets--;
+    else if (s[i] === '(' && brackets === 0 && i - from > 1 && s[i - 1] === ':') return i;
   }
-  if (open < 0) return leaf();
-  let close = -1;
+  return -1;
+}
+
+/** The `)` that closes the `(` at `open`, or -1 when the brackets don't balance. */
+function groupClose(s: string, open: number, to: number): number {
   let depth = 0;
   for (let i = open; i < to; i++) {
     const ch = s[i];
     if (ch === '(' || ch === '[') depth++;
-    else if (ch === ')' || ch === ']') {
-      depth--;
-      if (depth === 0) {
-        if (ch === ')') close = i;
-        break;
-      }
-    }
+    else if (ch === ')' || ch === ']') depth--;
+    if (depth === 0) return ch === ')' ? i : -1;
   }
-  if (close < 0) return leaf(); // unbalanced: as written, so it shows as an unknown class
+  return -1;
+}
+
+/** What the groups around a class give it. */
+interface Around {
+  prefix: string;
+  important: boolean;
+}
+
+/**
+ * The words of a piece that isn't a group. Usually one; several when only an unclosed `(` or a bare
+ * `:(` held it together. Then each is the class it really becomes, as in the engine and the browser.
+ */
+function plainClasses(piece: string, start: number, { prefix, important }: Around): ClassAt[] {
+  return [...piece.matchAll(/\S+/g)].map((match) => {
+    const word = match[0];
+    const base = word.split(':').pop() ?? word;
+    const alreadyImportant = word.endsWith('!') || base.startsWith('!');
+    const at = start + match.index;
+    return { cls: prefix + word + (important && !alreadyImportant ? '!' : ''), start: at, end: at + word.length };
+  });
+}
+
+/** The classes in `s[from..to)`, one piece of a class string: a plain class, or a group. */
+function classesIn(s: string, from: number, to: number, around: Around): ClassAt[] {
+  const plain = () => plainClasses(s.slice(from, to), from, around);
+
+  const open = groupOpen(s, from, to);
+  if (open < 0) return plain();
+  const close = groupClose(s, open, to);
+  if (close < 0) return plain(); // unbalanced: as written, so it shows as an unknown class
   const rest = s.slice(close + 1, to);
-  if (rest !== '' && rest !== '!') return leaf(); // something glued after it: not a group
-  const inner = prefix + s.slice(from, open);
-  for (const [a, b] of splitTopLevel(s, open + 1, close)) walk(s, a, b, inner, important || rest === '!', base, out);
+  if (rest !== '' && rest !== '!') return plain(); // something glued after it: not a group
+
+  const inside = { prefix: around.prefix + s.slice(from, open), important: around.important || rest === '!' };
+  return splitTopLevel(s, open + 1, close).flatMap(([a, b]) => classesIn(s, a, b, inside));
 }

@@ -48,15 +48,15 @@ function makeHeading(level: 1 | 2 | 3 | 4 | 5 | 6) {
   return Heading;
 }
 
-/** A real `<h1>` on Expo Web — `<Text accessibilityRole="header">` + the web-only level hint, nothing else changed. */
+/** `<Text>` as a heading, and a real `<h1>` on Expo Web. */
 export const H1 = makeHeading(1);
-/** A real `<h2>` on Expo Web — see `H1`'s own doc comment. */
+/** `<Text>` as a heading, and a real `<h2>` on Expo Web. */
 export const H2 = makeHeading(2);
-/** A real `<h3>` on Expo Web — see `H1`'s own doc comment. */
+/** `<Text>` as a heading, and a real `<h3>` on Expo Web. */
 export const H3 = makeHeading(3);
-/** A real `<h4>` on Expo Web — see `H1`'s own doc comment. */
+/** `<Text>` as a heading, and a real `<h4>` on Expo Web. */
 export const H4 = makeHeading(4);
-/** A real `<h5>` on Expo Web — see `H1`'s own doc comment. */
+/** `<Text>` as a heading, and a real `<h5>` on Expo Web. */
 export const H5 = makeHeading(5);
-/** A real `<h6>` on Expo Web — see `H1`'s own doc comment. */
+/** `<Text>` as a heading, and a real `<h6>` on Expo Web. */
 export const H6 = makeHeading(6);

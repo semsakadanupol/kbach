@@ -56,7 +56,7 @@ describe('the clock of a moving icon', () => {
     const seen: number[] = [];
     for (const t of [1000, 1040, 1075, 1149, 1175, 1250]) {
       await step(t);
-      seen.push(clock.u);
+      seen.push(clock.time);
     }
     expect(seen).toEqual([0, 0, 0.25, 0.99, 0.25, 1]);
     expect(frames).toEqual([]);
@@ -64,9 +64,9 @@ describe('the clock of a moving icon', () => {
 
   it('shows the end at once for a duration of 0', async () => {
     const clock = newClock();
-    play(clock, { duration: 0, rounds: -1 });
+    play(clock, { duration: 0, rounds: Infinity });
     await step(5);
-    expect(clock.u).toBe(1);
+    expect(clock.time).toBe(1);
   });
 
   it('goes in straight lines between frames', () => {

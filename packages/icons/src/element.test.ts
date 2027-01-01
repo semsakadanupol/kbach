@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeAll } from 'vitest';
 import { defineIconElement, ICON_ELEMENT_CSS } from './element';
-import { ICON_MOTION_CSS } from './motion';
+import { ICON_MOTION_CSS } from './motionCss';
 import { ICON_PATHS } from './paths';
 
 beforeAll(() => defineIconElement(window));

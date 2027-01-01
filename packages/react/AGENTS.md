@@ -153,6 +153,10 @@ alarms.
 
 | File in `src/` | Job |
 | :-- | :-- |
+| `kb.ts` | `kb()`: a class string in, its className out, its rules on the page |
+| `liveSheet.ts` | The `<style>` that `kb()` writes to, in cascade order, and the reset before it |
+| `staticSheet.ts` | The classes the page's `kbach.css` already has, which `kb()` leaves alone |
+| `staticCss/engine.ts` | Scans a project and writes `kbach.css`, for the Vite and PostCSS plugins |
 | `vite-plugin/scan.ts` | Finds classes. Not a JavaScript parser |
 | `vite-plugin/lexer.ts` | Says where strings, regexes and comments end. Scanning and group rewriting both rely on it |
 | `vite-plugin/groups.ts` | Rewrites variant groups. Only in strings, never in code |

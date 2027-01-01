@@ -82,5 +82,6 @@ function expandToken(token: string, prefix: string, important: boolean, out: str
   // something glued after the group (`hover:(a)b`): not a group, as written
   if (rest !== '' && rest !== '!') return pushClass(prefix, token, important, out);
   const innerPrefix = prefix + token.slice(0, open);
-  for (const part of splitTopLevel(token.slice(open + 1, close))) expandToken(part, innerPrefix, rest === '!' || important, out);
+  const innerImportant = important || rest === '!';
+  for (const part of splitTopLevel(token.slice(open + 1, close))) expandToken(part, innerPrefix, innerImportant, out);
 }

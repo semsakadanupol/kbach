@@ -1,5 +1,5 @@
 import { Morph, type Look } from './morph';
-import type { IconNode } from './plan';
+import type { IconNode } from './drawing';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

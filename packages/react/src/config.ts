@@ -40,11 +40,14 @@ export interface KbachConfig {
     colors?: { [colorName: string]: ColorEntry | string | Record<string, string> | undefined; dark?: Record<string, string> };
     spacing?: Record<string, number>;
     screens?: Record<string, number>;
-    /** Named font stacks, e.g. `{ display: '"Cal Sans", sans-serif' }` — adds to (or overrides one of) `defaultTheme.fontFamily`'s three names. */
+    /**
+     * Named font stacks: `{ display: '"Cal Sans", sans-serif' }`. Added to the three built-in names;
+     * the same name replaces one.
+     */
     fontFamily?: Record<string, string>;
-    /** `{ center: true, padding: '2rem' }` — see `ContainerConfig`'s own doc comment. */
+    /** `{ center: true, padding: '2rem' }`: see `ContainerConfig`. */
     container?: ContainerConfig;
-    /** The same as the top-level `compose`, read from here too (a name in both: the top-level one wins). */
+    /** The same as the top-level `compose`, which wins when a name is in both. */
     compose?: Record<string, string | string[]>;
     /**
      * Your own `@keyframes`, by name: an object of steps (Tailwind's shape: `{ '0%, 100%': {
@@ -62,7 +65,7 @@ export interface KbachConfig {
   };
 }
 
-/** `compose`'s values as the class strings the engine reads (an array joined), empty or non-string ones left out. */
+/** `compose` as the class strings the engine reads: arrays joined, empty and non-string values left out. */
 function composeMap(compose: Record<string, string | string[]>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(compose)) {
@@ -72,7 +75,7 @@ function composeMap(compose: Record<string, string | string[]>): Record<string, 
   return out;
 }
 
-/** One `@keyframes` block as an object: each step (`'50%'`, `'from'`, `'0%, 100%'`) -> its declarations. */
+/** One `@keyframes` block: each step (`'50%'`, `'from'`, `'0%, 100%'`) -> its declarations. */
 export type KeyframesSteps = Record<string, Record<string, string | number>>;
 
 /** `animationTimingFunction` -> `animation-timing-function`; `--custom` properties as written. */
@@ -83,30 +86,32 @@ function cssProperty(name: string): string {
 /** A keyframes entry as the CSS text inside `@keyframes name { ... }`, which is what the engine reads. */
 function keyframesBody(steps: KeyframesSteps | string): string {
   if (typeof steps === 'string') return steps.trim();
-  return Object.entries(steps)
-    .map(([step, decls]) => step + ' { ' + Object.entries(decls).map(([p, v]) => cssProperty(p) + ': ' + v).join('; ') + ' }')
-    .join(' ');
+  const blocks = Object.entries(steps).map(([step, declarations]) => {
+    const body = Object.entries(declarations).map(([property, value]) => `${cssProperty(property)}: ${value}`);
+    return `${step} { ${body.join('; ')} }`;
+  });
+  return blocks.join(' ');
 }
 
-/** `opacityText` is always a plain 0–100 percentage ("30" -> 30%) — no bracket/fraction shape to disambiguate the way a class-name slash suffix has, since this is a config VALUE, not parsed source text. */
+/** `hex` with an opacity, which a config always writes as a plain percentage: `30` is 30%. */
 function applyOpacityToHex(hex: string, opacityText: string): string {
   const rgb = parseHexRgb(hex);
   if (!rgb) return hex;
-  const a = Number(opacityText) / 100;
-  const clamped = Number.isFinite(a) ? Math.min(1, Math.max(0, a)) : 1;
-  return `rgba(${rgb.join(',')},${clamped})`;
+  const opacity = Number(opacityText) / 100;
+  const alpha = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 1;
+  return `rgba(${rgb.join(',')},${alpha})`;
 }
 
-/** Resolves a single `extend.colors` entry — see `KbachConfig.extend.colors`'s own doc comment for the alias/opacity rules. */
+/** One `extend.colors` entry as a color. The rules are on `KbachConfig.extend.colors`. */
 function resolveColorEntry(
   value: ColorEntry | string,
   lookup: (name: string) => ColorEntry | undefined,
 ): ColorEntry {
   if (typeof value !== 'string') {
     // Each side of a `{ light, dark }` pair is a color or a reference, resolved like any entry.
-    const side = (v: string, mode: 'light' | 'dark'): string => {
-      const r = resolveColorEntry(v, lookup);
-      return typeof r === 'string' ? r : r[mode];
+    const side = (reference: string, mode: 'light' | 'dark'): string => {
+      const color = resolveColorEntry(reference, lookup);
+      return typeof color === 'string' ? color : color[mode];
     };
     return { light: side(value.light, 'light'), dark: side(value.dark, 'dark') };
   }
@@ -115,11 +120,30 @@ function resolveColorEntry(
   const name = slash === -1 ? value : value.slice(0, slash);
   const opacity = slash === -1 ? undefined : value.slice(slash + 1);
   const base = lookup(name);
-  if (base === undefined) return value; // not a known color name — a literal CSS value (hex, "red", "rgb(...)", ...)
+  if (base === undefined) return value; // not a color's name: CSS as it is (hex, `red`, `rgb(…)`)
   if (opacity === undefined) return base;
   return typeof base === 'string'
     ? applyOpacityToHex(base, opacity)
     : { light: applyOpacityToHex(base.light, opacity), dark: applyOpacityToHex(base.dark, opacity) };
+}
+
+/** An entry that is an object but not a `{ light, dark }` pair: a mistake, unless it's `dark` itself. */
+function isStrayObject(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && !('light' in value) && !('dark' in value);
+}
+
+/** The `dark` group, each entry resolved against the palette and the entries before it. */
+function resolveDarkGroup(dark: Record<string, string>, palette: Record<string, ColorEntry>): Record<string, string> {
+  const resolved: Record<string, string> = {};
+  const lookup = (name: string): string | undefined => {
+    const found = resolved[name] ?? palette[name];
+    return typeof found === 'string' ? found : undefined;
+  };
+  for (const [name, value] of Object.entries(dark)) {
+    const color = resolveColorEntry(value, lookup);
+    resolved[name] = typeof color === 'string' ? color : color.dark;
+  }
+  return resolved;
 }
 
 /**
@@ -131,37 +155,25 @@ function resolveColors(
   extend: { [colorName: string]: ColorEntry | string | Record<string, string> | undefined; dark?: Record<string, string> },
   existing: Record<string, ColorEntry>,
 ): Record<string, ColorEntry> {
-  const { dark: darkExtend, ...lightExtend } = extend;
+  const { dark, ...entries } = extend;
 
   const resolved: Record<string, ColorEntry> = {};
   const lookup = (name: string) => resolved[name] ?? existing[name];
   // In the order written, so a reference works when it comes after the color it names.
-  for (const [name, value] of Object.entries(lightExtend)) {
-    if (typeof value === 'object' && value !== null && !('light' in value) && !('dark' in value)) continue; // a stray non-ColorEntry object under a name other than "dark" — ignore rather than crash
+  for (const [name, value] of Object.entries(entries)) {
+    if (isStrayObject(value)) continue;
     resolved[name] = resolveColorEntry(value as ColorEntry | string, lookup);
   }
 
-  if (darkExtend) {
-    const resolvedDark: Record<string, string> = {};
-    const lookupDark = (name: string): string | undefined => {
-      const found = resolvedDark[name] ?? existing[name];
-      return typeof found === 'string' ? found : undefined;
-    };
-    for (const [name, value] of Object.entries(darkExtend)) {
-      const entry = resolveColorEntry(value, lookupDark);
-      resolvedDark[name] = typeof entry === 'string' ? entry : entry.dark; // dark-block values are always plain strings going in; typeof-string going out unless a bad reference resolved to something else
-    }
-    for (const [name, darkValue] of Object.entries(resolvedDark)) {
-      const lightEntry = resolved[name];
-      if (lightEntry === undefined || typeof lightEntry !== 'string') continue; // no matching plain light value — skip (also skips a name already written as its own {light,dark} pair)
-      resolved[name] = { light: lightEntry, dark: darkValue };
-    }
+  for (const [name, darkColor] of Object.entries(resolveDarkGroup(dark ?? {}, existing))) {
+    const lightColor = resolved[name];
+    if (typeof lightColor === 'string') resolved[name] = { light: lightColor, dark: darkColor };
   }
 
   return resolved;
 }
 
-/** Merges a `KbachConfig` into `defaultTheme` — a pure function, no side effects. */
+/** The theme a `KbachConfig` makes, on top of `defaultTheme`. Changes nothing else. */
 export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
   let theme: ThemeConfig = { ...defaultTheme, ...config.theme };
 
@@ -181,7 +193,8 @@ export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
     theme = { ...theme, container: { ...theme.container, ...config.extend.container } };
   }
   if (config.extend?.keyframes) {
-    const bodies = Object.fromEntries(Object.entries(config.extend.keyframes).map(([name, steps]) => [name, keyframesBody(steps)]));
+    const entries = Object.entries(config.extend.keyframes);
+    const bodies = Object.fromEntries(entries.map(([name, steps]) => [name, keyframesBody(steps)]));
     theme = { ...theme, keyframes: { ...theme.keyframes, ...bodies } };
   }
   if (config.extend?.animation) {
@@ -190,7 +203,8 @@ export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
   // top level or under `extend` (where everything else goes, so that's where people put it):
   // both are read, the top-level one winning a name both have
   if (config.compose || config.extend?.compose) {
-    theme = { ...theme, compose: { ...theme.compose, ...composeMap({ ...config.extend?.compose, ...config.compose }) } };
+    const compose = composeMap({ ...config.extend?.compose, ...config.compose });
+    theme = { ...theme, compose: { ...theme.compose, ...compose } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

@@ -1,4 +1,4 @@
-import { b, isModuleExports, isProperty, isString, isWired, n, patchSource, pluginsProperty, visit, type PatchResult } from './ast';
+import { b, isModuleExports, isNamed, isProperty, isString, isWired, n, patchSource, pluginsProperty, visit, type PatchResult } from './ast';
 
 const PLUGIN_ENTRY = 'kbach-react/postcss';
 
@@ -8,22 +8,9 @@ const PLUGIN_ENTRY = 'kbach-react/postcss';
  */
 function findExportedConfigObject(ast: any): any {
   let target: any = null;
-
-  function resolveVariable(name: string): any {
-    let found: any = null;
-    visit(ast, {
-      visitVariableDeclarator(path: any) {
-        if (n.Identifier.check(path.node.id) && path.node.id.name === name && n.ObjectExpression.check(path.node.init)) {
-          found = path.node.init;
-        }
-        this.traverse(path);
-      },
-    });
-    return found;
-  }
   function use(value: any): void {
     if (n.ObjectExpression.check(value)) target = value;
-    else if (n.Identifier.check(value)) target = resolveVariable(value.name);
+    else if (n.Identifier.check(value)) target = objectInVariable(ast, value.name);
   }
 
   visit(ast, {
@@ -37,6 +24,19 @@ function findExportedConfigObject(ast: any): any {
     },
   });
   return target;
+}
+
+/** The object a variable is declared with, or null. */
+function objectInVariable(ast: any, name: string): any {
+  let found: any = null;
+  visit(ast, {
+    visitVariableDeclarator(path: any) {
+      const { id, init } = path.node;
+      if (isNamed(id, name) && n.ObjectExpression.check(init)) found = init;
+      this.traverse(path);
+    },
+  });
+  return found;
 }
 
 /**

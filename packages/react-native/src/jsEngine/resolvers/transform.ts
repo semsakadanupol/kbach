@@ -41,7 +41,9 @@ export function resolveNative(parsed: ParsedClass, theme: ThemeConfig): Declarat
     // Both axes at once (`translate-4`, `-skew-3`); mirrors transform.rs.
     case 'translate': {
       // `translate-none`: no translation, like transform.rs.
-      if (!parsed.isArbitrary && parsed.value === 'none') return [decl('transform-op-translate-x', '0'), decl('transform-op-translate-y', '0')];
+      if (!parsed.isArbitrary && parsed.value === 'none') {
+        return [decl('transform-op-translate-x', '0'), decl('transform-op-translate-y', '0')];
+      }
       const v = resolveNegatableSize(theme, parsed);
       return v === null ? null : [decl('transform-op-translate-x', v), decl('transform-op-translate-y', v)];
     }
@@ -64,7 +66,9 @@ export function resolveNative(parsed: ParsedClass, theme: ThemeConfig): Declarat
     }
     case 'scale': {
       // `scale-none`: the identity value, like transform.rs.
-      if (!parsed.isArbitrary && parsed.value === 'none') return [decl('transform-op-scale-x', '1'), decl('transform-op-scale-y', '1')];
+      if (!parsed.isArbitrary && parsed.value === 'none') {
+        return [decl('transform-op-scale-x', '1'), decl('transform-op-scale-y', '1')];
+      }
       const n = scaleFactor(parsed);
       return n === null ? null : [decl('transform-op-scale-x', `${n}`), decl('transform-op-scale-y', `${n}`)];
     }

@@ -1,6 +1,47 @@
-import { b, isWired, n, patchSource, pluginsProperty, visit, type PatchResult } from './ast';
+import { b, isCallTo, isWired, n, patchSource, pluginsProperty, visit, type PatchResult } from './ast';
 
-const isCallTo = (node: any, name: string): boolean => n.CallExpression.check(node) && n.Identifier.check(node.callee) && node.callee.name === name;
+const PACKAGE = 'kbach-react/vite';
+
+/** What a vite.config already has. */
+interface Found {
+  defineConfig: boolean;
+  /** the `plugins` array, when it's written as one */
+  plugins: any;
+  /** what the file calls `kbach`, when it imports it */
+  importedAs: string | null;
+}
+
+function look(ast: any): Found {
+  const found: Found = { defineConfig: false, plugins: null, importedAs: null };
+  visit(ast, {
+    visitCallExpression(path: any) {
+      if (isCallTo(path.node, 'defineConfig')) {
+        found.defineConfig = true;
+        const config = path.node.arguments[0];
+        const plugins = n.ObjectExpression.check(config) ? pluginsProperty(config)?.value : null;
+        if (n.ArrayExpression.check(plugins)) found.plugins = plugins;
+      }
+      this.traverse(path);
+    },
+    visitImportDeclaration(path: any) {
+      if (path.node.source.value === PACKAGE) {
+        const names = path.node.specifiers ?? [];
+        const kbach = names.find((s: any) => n.ImportSpecifier.check(s) && s.imported.name === 'kbach');
+        found.importedAs = kbach?.local.name ?? found.importedAs ?? 'kbach';
+      }
+      this.traverse(path);
+    },
+  });
+  return found;
+}
+
+/** Adds the import after the file's last one. */
+function addImport(ast: any): void {
+  const { body } = ast.program;
+  const lastImport = body.findLastIndex((node: any) => n.ImportDeclaration.check(node));
+  const kbach = b.importSpecifier(b.identifier('kbach'));
+  body.splice(lastImport + 1, 0, b.importDeclaration([kbach], b.stringLiteral(PACKAGE)));
+}
 
 /**
  * Adds `kbach()` to `vite.config`, before `react()`. Running it again changes nothing.
@@ -9,43 +50,20 @@ const isCallTo = (node: any, name: string): boolean => n.CallExpression.check(no
  */
 export function patchViteConfig(source: string): PatchResult {
   return patchSource(source, 'vite.config', (ast) => {
-    let plugins: any = null;
-    let defineConfigFound = false;
-    let localName = 'kbach';
-    let hasImport = false;
-    visit(ast, {
-      visitCallExpression(path: any) {
-        if (isCallTo(path.node, 'defineConfig')) {
-          defineConfigFound = true;
-          const config = path.node.arguments[0];
-          const value = n.ObjectExpression.check(config) ? pluginsProperty(config)?.value : null;
-          if (n.ArrayExpression.check(value)) plugins = value;
-        }
-        this.traverse(path);
-      },
-      visitImportDeclaration(path: any) {
-        if (path.node.source.value === 'kbach-react/vite') {
-          hasImport = true;
-          const spec = (path.node.specifiers ?? []).find((s: any) => n.ImportSpecifier.check(s) && s.imported.name === 'kbach');
-          if (spec) localName = spec.local.name;
-        }
-        this.traverse(path);
-      },
-    });
-    if (!defineConfigFound) return 'no defineConfig(...) call found';
+    const { defineConfig, plugins, importedAs } = look(ast);
+    if (!defineConfig) return 'no defineConfig(...) call found';
     if (!plugins) return "defineConfig(...)'s argument isn't a plain object with a \"plugins\" array";
 
-    const hasPlugin = plugins.elements.some((el: any) => isCallTo(el, localName));
-    if (!hasImport) {
-      const body = ast.program.body;
-      const lastImport = body.findLastIndex((node: any) => n.ImportDeclaration.check(node));
-      body.splice(lastImport + 1, 0, b.importDeclaration([b.importSpecifier(b.identifier('kbach'))], b.stringLiteral('kbach-react/vite')));
-    }
+    const name = importedAs ?? 'kbach';
+    const hasPlugin = plugins.elements.some((el: any) => isCallTo(el, name));
+    if (importedAs && hasPlugin) return false;
+
+    if (!importedAs) addImport(ast);
     if (!hasPlugin) {
       const react = plugins.elements.findIndex((el: any) => isCallTo(el, 'react'));
-      plugins.elements.splice(Math.max(react, 0), 0, b.callExpression(b.identifier(localName), []));
+      plugins.elements.splice(Math.max(react, 0), 0, b.callExpression(b.identifier(name), []));
     }
-    return !hasImport || !hasPlugin;
+    return true;
   });
 }
 

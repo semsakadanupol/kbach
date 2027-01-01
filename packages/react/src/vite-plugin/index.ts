@@ -95,9 +95,10 @@ function writeFileEnsuringDir(path: string, content: string): void {
 
 function isEsmRequireFailure(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
-  // `ERR_REQUIRE_ESM` from older Node, or the ReferenceError newer Node throws when it runs a
-  // CommonJS `.js` as ESM: either way, the file's syntax doesn't match its package.json "type".
-  return (err as NodeJS.ErrnoException).code === 'ERR_REQUIRE_ESM' || /is not defined in ES module scope/.test(err.message);
+  // Either way, the file's syntax doesn't match its package.json "type": older Node has a code for
+  // it, newer Node throws a ReferenceError when it runs a CommonJS `.js` as ESM.
+  if ((err as NodeJS.ErrnoException).code === 'ERR_REQUIRE_ESM') return true;
+  return /is not defined in ES module scope/.test(err.message);
 }
 
 // Both loaders read the file fresh: Node caches modules by path, and the dev server runs for hours.
@@ -105,7 +106,8 @@ async function importConfigModule(path: string): Promise<KbachConfig | undefined
   // The `?t=` query only busts Node's ESM cache. The comments keep a bundler
   // that takes this file in from turning the import into one of its own.
   const url = pathToFileURL(path).href + '?t=' + Date.now();
-  const mod = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ url)) as { default?: KbachConfig };
+  const loaded = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ url);
+  const mod = loaded as { default?: KbachConfig };
   return (mod.default ?? mod) as KbachConfig;
 }
 
@@ -175,7 +177,10 @@ function isEsmProject(root: string): boolean {
 /**
  * The theme to use: an explicit theme or config wins over kbach.config.js. Shared by both plugins.
  */
-export async function resolveEffectiveTheme(root: string, options: { theme?: ThemeConfig; config?: KbachConfig }): Promise<ThemeConfig> {
+export async function resolveEffectiveTheme(
+  root: string,
+  options: { theme?: ThemeConfig; config?: KbachConfig },
+): Promise<ThemeConfig> {
   if (options.theme) return options.theme;
   if (options.config) return resolveKbachConfig(options.config);
   const discovered = await loadConfigFile(root);
@@ -253,7 +258,8 @@ export function kbach(options: KbachPluginOptions = {}): Plugin {
     // the CSS follows the system. Read per request, so a changed darkMode is followed.
     transformIndexHtml() {
       if (options.themeScript === false || theme.darkMode === 'media') return;
-      return [{ tag: 'script', children: themeScript({ darkMode: theme.darkMode, defaultMode: options.themeScript?.defaultMode }), injectTo: 'head-prepend' }];
+      const script = themeScript({ darkMode: theme.darkMode, defaultMode: options.themeScript?.defaultMode });
+      return [{ tag: 'script', children: script, injectTo: 'head-prepend' }];
     },
 
     buildStart() {

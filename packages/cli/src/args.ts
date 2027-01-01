@@ -69,6 +69,12 @@ const didYouMean = (word: string, options: readonly string[]) => {
   return guess ? ` Did you mean ${guess}?` : '';
 };
 
+/** `--pm=pnpm` as `['--pm', 'pnpm']`. An option without `=` has no value here: it's the next word. */
+function splitInlineValue(arg: string): [name: string, value: string | undefined] {
+  const equals = arg.startsWith('--') ? arg.indexOf('=') : -1;
+  return equals === -1 ? [arg, undefined] : [arg.slice(0, equals), arg.slice(equals + 1)];
+}
+
 export function parseArgs(argv: string[]): ParsedArgs {
   const out: ParsedArgs = {
     command: null,
@@ -90,8 +96,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
       out[BOOLEAN_FLAGS[arg]!] = true;
       continue;
     }
-    // --pm pnpm, or --pm=pnpm
-    const [name, inline] = arg.startsWith('--') && arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined];
+    const [name, inline] = splitInlineValue(arg);
     if (VALUE_FLAGS.includes(name)) {
       const value = inline ?? argv[++i];
       if (!value || value.startsWith('-')) {
@@ -99,11 +104,14 @@ export function parseArgs(argv: string[]): ParsedArgs {
         if (value?.startsWith('-')) i--;
         continue;
       }
-      if (name === '--pm') {
-        if (PACKAGE_MANAGERS.includes(value as PackageManager)) out.pm = value as PackageManager;
-        else out.errors.push(`--pm ${value} isn't a package manager Kbach knows: use ${PACKAGE_MANAGERS.join(', ')}.${didYouMean(value, PACKAGE_MANAGERS)}`);
-      } else {
+      if (name === '--cwd') {
         out.cwd = value;
+      } else if (PACKAGE_MANAGERS.includes(value as PackageManager)) {
+        out.pm = value as PackageManager;
+      } else {
+        const known = PACKAGE_MANAGERS.join(', ');
+        const hint = didYouMean(value, PACKAGE_MANAGERS);
+        out.errors.push(`--pm ${value} isn't a package manager Kbach knows: use ${known}.${hint}`);
       }
       continue;
     }
@@ -132,8 +140,12 @@ export function parseArgs(argv: string[]): ParsedArgs {
 
   // `init apps/web` is `init --cwd apps/web`
   if (rest.length > 0 && out.command && out.command !== 'help') {
-    if (out.cwd !== null || rest.length > 1) out.errors.push(`${out.command} takes one folder; got ${[out.cwd, ...rest].filter(Boolean).join(', ')}.`);
-    else out.cwd = rest[0]!;
+    if (out.cwd !== null || rest.length > 1) {
+      const folders = [out.cwd, ...rest].filter(Boolean).join(', ');
+      out.errors.push(`${out.command} takes one folder; got ${folders}.`);
+    } else {
+      out.cwd = rest[0]!;
+    }
   }
 
   return out;

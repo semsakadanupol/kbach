@@ -14,7 +14,7 @@ export interface KbachStaticCssEngineOptions {
   theme: ThemeConfig;
   /** Directories to scan for class strings, relative to `root`. */
   includeDirs: string[];
-  /** Always-included class names — see KbachPluginOptions.safelist's own doc comment (vite-plugin/index.ts). */
+  /** Classes to include whether or not they're found (`KbachPluginOptions.safelist`). */
   safelist: string[];
 }
 
@@ -29,7 +29,7 @@ export interface KbachStaticCssEngine {
   processSafelist(): void;
   /** Assembles the current kbach.css body from every file's (still-active) tokens. */
   generateCSS(): string;
-  /** Populates the project-stylesheet index `processFile`'s unknown-class check reads — call once, before the first `processFile`/`initialScan`. */
+  /** Reads the classes the project's own stylesheets have, for the unknown-class check. Call it once, before any scan. */
   scanProjectCssSelectorsOnce(): void;
 }
 
@@ -38,6 +38,13 @@ export interface KbachStaticCssEngine {
 function normPath(p: string): string {
   const fwd = p.replace(/\\/g, '/');
   return process.platform === 'win32' ? fwd.toLowerCase() : fwd;
+}
+
+/** What all the files together contribute. */
+function unionOf(byFile: Map<string, Set<string>>): Set<string> {
+  const all = new Set<string>();
+  for (const names of byFile.values()) for (const name of names) all.add(name);
+  return all;
 }
 
 // The safelist sits under a key no file path can have, so it counts like a file that's never
@@ -77,7 +84,8 @@ export function createKbachStaticCssEngine(options: KbachStaticCssEngineOptions)
       const rules = resolveToken(tok);
       // only a class written where a class is certain (className=, clsx(…)): see extractClassCandidates
       if (process.env.NODE_ENV !== 'production' && checked.has(tok)) {
-        warnIfUnknownClass(tok, filePath, code, rules.length > 0, projectCssClasses, warnedTokens, (t) => suggestClassForToken(t, themeJson));
+        const suggest = (token: string) => suggestClassForToken(token, themeJson);
+        warnIfUnknownClass(tok, filePath, code, rules.length > 0, projectCssClasses, warnedTokens, suggest);
       }
     }
     fileTokens.set(normPath(filePath), tokens);
@@ -96,20 +104,8 @@ export function createKbachStaticCssEngine(options: KbachStaticCssEngineOptions)
     fileTokens.set(SAFELIST_KEY, tokens);
   }
 
-  function activeTokens(): Set<string> {
-    const active = new Set<string>();
-    for (const tokens of fileTokens.values()) for (const t of tokens) active.add(t);
-    return active;
-  }
-
-  function activeTags(): Set<string> {
-    const active = new Set<string>();
-    for (const tags of fileTags.values()) for (const t of tags) active.add(t);
-    return active;
-  }
-
   function generateCSS(): string {
-    const active = activeTokens();
+    const active = unionOf(fileTokens);
     const view = new Map<string, RuleEntry[]>();
     for (const tok of active) {
       const rules = tokenRules.get(tok);
@@ -119,7 +115,7 @@ export function createKbachStaticCssEngine(options: KbachStaticCssEngineOptions)
     for (const tok of tokenRules.keys()) {
       if (!active.has(tok)) tokenRules.delete(tok);
     }
-    return formatKbachCSS(view, theme, activeTags());
+    return formatKbachCSS(view, theme, unionOf(fileTags));
   }
 
   function initialScan(): void {
@@ -135,7 +131,7 @@ export function createKbachStaticCssEngine(options: KbachStaticCssEngineOptions)
   return { processFile, removeFile, initialScan, processSafelist, generateCSS, scanProjectCssSelectorsOnce };
 }
 
-/** Re-exported so callers (postcss-plugin, vite-plugin) don't need their own `fs` import just to read a file before handing it to `processFile`. */
+/** A source file's text, for `processFile`. */
 export function readSourceFile(path: string): string {
   return readFileSync(path, 'utf-8');
 }

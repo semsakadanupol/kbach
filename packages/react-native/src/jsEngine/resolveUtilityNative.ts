@@ -33,7 +33,8 @@ function resolveTypographyNative(parsed: ParsedClass, theme: ThemeConfig): Decla
         if (typography.arbitraryFontIsWeight(parsed, parsed.value)) {
           // React Native takes the nine hundreds only (and no variables)
           const n = Number(parsed.value);
-          return /^\d+$/.test(parsed.value) && n % 100 === 0 && n >= 100 && n <= 900 ? [decl('font-weight', parsed.value)] : null;
+          const isHundred = /^\d+$/.test(parsed.value) && n % 100 === 0 && n >= 100 && n <= 900;
+          return isHundred ? [decl('font-weight', parsed.value)] : null;
         }
         return [decl('font-family', firstFontName(parsed.value))];
       }
@@ -63,7 +64,10 @@ function resolveTypographyNative(parsed: ParsedClass, theme: ThemeConfig): Decla
   }
 }
 
-/** Numeric (`leading-6`) and arbitrary (`leading-[24px]`, `tracking-[0.5px]`) line-height/letter-spacing only — named keywords are excluded (cross-token, relative-unit values with no RN equivalent). */
+/**
+ * `leading-6`, `leading-[24px]` and `tracking-[0.5px]`. Named ones (`leading-tight`) are left out:
+ * they are relative to the font size, which another class sets, and React Native has no such unit.
+ */
 function resolveLeadingTrackingNative(parsed: ParsedClass): Declaration[] | null {
   const value = parsed.value;
   if (value === null) return null;
@@ -129,18 +133,20 @@ function resolveColorNative(parsed: ParsedClass, theme: ThemeConfig): Declaratio
   }
 }
 
-/** RN's `opacity` style is a plain 0-1 number — trivially representable, unlike most of `effects::resolve`'s other web-only arms, so this is a dedicated native entry point rather than a forward to the (excluded) `effects` module wholesale. */
+/** The one utility of effects.rs, besides shadows, that React Native has. */
 function resolveOpacityNative(parsed: ParsedClass): Declaration[] | null {
   if (parsed.utility !== 'opacity') return null;
   const v = resolvePercent(parsed);
   return v === null ? null : [decl('opacity', v)];
 }
 
+const OBJECT_FITS = new Set(['contain', 'cover', 'fill', 'none', 'scale-down']);
+
 /** `object-cover` and the other four: how an `<Image>` fills its box. The positions are web only. */
 function resolveObjectFitNative(parsed: ParsedClass): Declaration[] | null {
-  if (parsed.value !== null) return null;
-  const fit = parsed.utility.startsWith('object-') ? parsed.utility.slice(7) : null;
-  return fit === 'contain' || fit === 'cover' || fit === 'fill' || fit === 'none' || fit === 'scale-down' ? [decl('object-fit', fit)] : null;
+  if (parsed.value !== null || !parsed.utility.startsWith('object-')) return null;
+  const fit = parsed.utility.slice('object-'.length);
+  return OBJECT_FITS.has(fit) ? [decl('object-fit', fit)] : null;
 }
 
 /**
@@ -153,9 +159,9 @@ function resolveContainerNative(parsed: ParsedClass, theme: ThemeConfig): Declar
   const config = theme.container ?? {};
   const out = [decl('width', '100%')];
   if (config.center) out.push(decl('margin-left', 'auto'), decl('margin-right', 'auto'));
-  const padding: unknown = config.padding;
-  const pad = typeof padding === 'string' ? padding : typeof padding === 'object' && padding !== null ? (padding as Record<string, unknown>).DEFAULT : undefined;
-  if (typeof pad === 'string') out.push(decl('padding-left', pad), decl('padding-right', pad));
+  const perScreen = typeof config.padding === 'object' && config.padding !== null;
+  const padding: unknown = perScreen ? (config.padding as unknown as Record<string, unknown>).DEFAULT : config.padding;
+  if (typeof padding === 'string') out.push(decl('padding-left', padding), decl('padding-right', padding));
   return out;
 }
 

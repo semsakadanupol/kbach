@@ -8,9 +8,13 @@
 export { ICON_PATHS, iconNames, iconGroups } from './paths';
 export type { IconName } from './paths';
 export { ICON_KINDS } from './meta.generated';
-export { ICON_STROKE, ICON_VARIANTS, SOLID_STROKE, iconParts, iconPlan } from './plan';
+export { ICON_STROKE, ICON_VARIANTS, iconParts } from './drawing';
+export { iconPlan } from './plan';
+export { SOLID_STROKE } from './solidPlan';
 export { iconSvg } from './svg';
 export type { IconSvgOptions } from './svg';
-export type { IconVariant, IconNode, IconRole, PlanOptions } from './plan';
-export { ICON_ANIMATIONS, ICON_TRIGGERS, ANIMATION_DEFAULTS, ICON_MOTION_CSS, iconMotionCss } from './motion';
+export type { IconVariant, IconNode, IconRole } from './drawing';
+export type { PlanOptions } from './plan';
+export { ICON_ANIMATIONS, ICON_TRIGGERS, ANIMATION_DEFAULTS } from './motion';
+export { ICON_MOTION_CSS, iconMotionCss } from './motionCss';
 export type { IconAnimation, IconTrigger, MotionOptions } from './motion';

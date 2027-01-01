@@ -494,7 +494,7 @@ describe('jsx-runtime (react-native)', () => {
     });
   });
 
-  // hover:, focus: and disabled: are handled before resolveStyle (see jsxRuntimeCore.ts). These
+  // hover:, focus: and disabled: are handled before resolveStyle (see stateVariants.ts). These
   // tests check the class string resolveStyle got: the variant removed when the state holds, the
   // class dropped when it doesn't.
   describe('hover:/focus:/disabled: state modifiers', () => {

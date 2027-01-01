@@ -42,6 +42,7 @@ export function expand_groups(class_string) {
 
 
 /**
+ * `generate_css` with `[data-kb~="..."]` selectors (see `Selectors::Attribute`).
  * @param {string} class_string
  * @param {string} theme_json
  * @returns {string}

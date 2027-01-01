@@ -2,9 +2,10 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { iconNames, iconParts, iconPlan, type IconNode, type IconVariant } from './index';
-import { iconMotionCss } from './motion';
+import { iconMotionCss } from './motionCss';
 import { ICON_MOTIONS } from './motions';
-import { ALL, ownFrames } from './own';
+import { ALL } from './moves';
+import { ownFrames } from './own';
 import { nodesText, svgFile } from './svgText';
 
 const SIZE = 72;

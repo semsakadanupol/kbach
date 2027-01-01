@@ -90,7 +90,9 @@ export function sizeLeadingNative(size: string, leading: string): string | null 
 export function arbitraryFontIsWeight(parsed: ParsedClass, value: string): boolean {
   const hint = parsed.typeHint ?? null;
   if (hint !== null) return hint === 'number' || hint === 'integer';
-  return (value.trim() !== '' && Number.isFinite(Number(value))) || (value.startsWith('var(') && value.endsWith(')') && !value.includes(','));
+  const isNumber = value.trim() !== '' && Number.isFinite(Number(value));
+  const isBareVariable = value.startsWith('var(') && value.endsWith(')') && !value.includes(',');
+  return isNumber || isBareVariable;
 }
 
 export function textAlign(key: string): string | null {

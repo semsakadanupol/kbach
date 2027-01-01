@@ -4,10 +4,12 @@ import { bold, gray, green } from './style';
 
 const RUN = 'npx kbach-cli';
 
-const section = (title: string, rows: [string, string][]) => {
+/** A title, and under it rows in two columns. A row with an empty right side is just its left one. */
+function section(title: string, rows: [string, string][]): string {
   const width = Math.max(...rows.map(([left]) => left.length)) + 3;
-  return [bold(title), ...rows.map(([left, right]) => (right ? `  ${green(left.padEnd(width))}${right}` : `  ${green(left)}`))].join('\n');
-};
+  const lines = rows.map(([left, right]) => (right ? `  ${green(left.padEnd(width))}${right}` : `  ${green(left)}`));
+  return [bold(title), ...lines].join('\n');
+}
 
 const OPTIONS: [string, string][] = [
   ['--cwd <folder>', 'Work in another folder. A folder after the command does the same'],

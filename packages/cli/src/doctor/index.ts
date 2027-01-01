@@ -1,5 +1,12 @@
 import * as p from '@clack/prompts';
-import { detectCandidates, isReactNativeWithoutExpo, FRAMEWORK_LABEL, FRAMEWORK_PACKAGE, WITHOUT_EXPO_HINT, type Framework } from '../detect';
+import {
+  detectCandidates,
+  isReactNativeWithoutExpo,
+  FRAMEWORK_LABEL,
+  FRAMEWORK_PACKAGE,
+  WITHOUT_EXPO_HINT,
+  type Framework,
+} from '../detect';
 import { detectPackageManager, type PackageManager } from '../pm';
 import { findApps } from '../monorepo';
 import { checkPackageInstalled } from './checks/packageInstalled';
@@ -42,6 +49,15 @@ export function runChecks(root: string, framework: Framework | null, pm: Package
 /** The checks `init` can fix: the package and the config wiring. */
 const FIXED_BY_INIT = /installed$|plugin|marker|imported/;
 
+/** Everything `doctor` found out about a folder. */
+interface Report {
+  flags: DoctorFlags;
+  framework: Framework | null;
+  pm: PackageManager;
+  results: DoctorCheckResult[];
+  failed: DoctorCheckResult[];
+}
+
 /** Exit code 0 when every check passes, 1 otherwise. */
 export async function runDoctor(flags: DoctorFlags): Promise<number> {
   const started = Date.now();
@@ -49,46 +65,61 @@ export async function runDoctor(flags: DoctorFlags): Promise<number> {
   const pm = detectPackageManager(flags.cwd);
   const results = framework ? runChecks(flags.cwd, framework, pm) : [];
   const failed = results.filter((r) => r.status === 'fail');
+  const report: Report = { flags, framework, pm, results, failed };
 
   if (flags.json) {
-    const apps = framework ? [] : findApps(flags.cwd).map((a) => ({ path: a.path, framework: a.framework }));
-    const hint = !framework && isReactNativeWithoutExpo(flags.cwd) ? { hint: WITHOUT_EXPO_HINT } : {};
-    console.log(JSON.stringify({ ok: !!framework && failed.length === 0, framework, packageManager: pm, checks: results, ...(apps.length ? { apps } : {}), ...hint }, null, 2));
-    return framework && failed.length === 0 ? 0 : 1;
+    printJson(report);
+  } else {
+    p.intro(`${kbachTag()} doctor ${gray(VERSION)}`);
+    if (framework) printChecks(report, framework, started);
+    else sayNothingToCheck(flags.cwd);
   }
+  return framework && failed.length === 0 ? 0 : 1;
+}
 
-  p.intro(`${kbachTag()} doctor ${gray(VERSION)}`);
+function printJson({ flags, framework, pm, results, failed }: Report): void {
+  const apps = framework ? [] : findApps(flags.cwd).map((a) => ({ path: a.path, framework: a.framework }));
+  const withoutExpo = !framework && isReactNativeWithoutExpo(flags.cwd);
+  const output = {
+    ok: !!framework && failed.length === 0,
+    framework,
+    packageManager: pm,
+    checks: results,
+    ...(apps.length ? { apps } : {}),
+    ...(withoutExpo ? { hint: WITHOUT_EXPO_HINT } : {}),
+  };
+  console.log(JSON.stringify(output, null, 2));
+}
 
-  if (!framework) {
-    const apps = findApps(flags.cwd);
-    if (isReactNativeWithoutExpo(flags.cwd)) {
-      p.log.warn(WITHOUT_EXPO_HINT);
-    } else if (apps.length) {
-      p.log.warn('This is a monorepo root. Check an app:');
-      const width = Math.max(...apps.map((a) => a.path.length)) + 3;
-      p.log.message(apps.map((a) => `npx kbach-cli doctor ${a.path.padEnd(width)}${gray(FRAMEWORK_LABEL[a.framework])}`).join('\n'));
-    } else {
-      p.log.warn('No Vite, Next.js or Expo found in package.json, so there is nothing to check.');
-    }
-    p.outro(red('Nothing checked.'));
-    return 1;
+/** No framework here: names the apps of a monorepo, or says why there's nothing to check. */
+function sayNothingToCheck(cwd: string): void {
+  const apps = findApps(cwd);
+  if (isReactNativeWithoutExpo(cwd)) {
+    p.log.warn(WITHOUT_EXPO_HINT);
+  } else if (apps.length) {
+    p.log.warn('This is a monorepo root. Check an app:');
+    const width = Math.max(...apps.map((a) => a.path.length)) + 3;
+    const commands = apps.map((a) => `npx kbach-cli doctor ${a.path.padEnd(width)}${gray(FRAMEWORK_LABEL[a.framework])}`);
+    p.log.message(commands.join('\n'));
+  } else {
+    p.log.warn('No Vite, Next.js or Expo found in package.json, so there is nothing to check.');
   }
+  p.outro(red('Nothing checked.'));
+}
 
+function printChecks({ flags, pm, results, failed }: Report, framework: Framework, started: number): void {
   p.log.step(`${FRAMEWORK_LABEL[framework]} ${gray(`· ${pm}`)}`);
 
-  for (const r of results) {
-    if (r.status === 'pass') {
-      p.log.success(`${r.label}${r.detail ? gray(`  ${r.detail}`) : ''}`);
-    } else {
-      p.log.error(`${r.label}${r.fix ? `\n${gray(`→ ${r.fix}`)}` : ''}`);
-    }
+  for (const { status, label, detail, fix } of results) {
+    if (status === 'pass') p.log.success(label + (detail ? gray(`  ${detail}`) : ''));
+    else p.log.error(label + (fix ? `\n${gray(`→ ${fix}`)}` : ''));
   }
 
   if (failed.some((r) => FIXED_BY_INIT.test(r.label))) {
     p.log.info(`Most of this is fixed by: npx kbach-cli init${flags.folder ? ` ${flags.folder}` : ''}`);
   }
 
-  const time = gray(`${results.length} checks in ${elapsed(started)}`);
-  p.outro(failed.length === 0 ? `${green('All good.')} ${time}` : `${red(`${failed.length} problem${failed.length === 1 ? '' : 's'}.`)} ${time}`);
-  return failed.length === 0 ? 0 : 1;
+  const problems = `${failed.length} problem${failed.length === 1 ? '' : 's'}.`;
+  const verdict = failed.length === 0 ? green('All good.') : red(problems);
+  p.outro(`${verdict} ${gray(`${results.length} checks in ${elapsed(started)}`)}`);
 }

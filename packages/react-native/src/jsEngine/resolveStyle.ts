@@ -15,19 +15,26 @@ import { expandComposeClasses } from './compose';
 import { resolveUtilityNative } from './resolveUtilityNative';
 import { reduceConstantMath } from './calc';
 import { substituteModeAwareColorToken } from './resolvers/color';
+import type { Declaration } from './shared';
 import type { ThemeConfig } from '../theme';
 import type { StyleObject } from '../nativeBridge';
 
 const RESPONSIVE_BREAKPOINTS = new Set(['sm', 'md', 'lg', 'xl', '2xl']);
 
 /**
- * What jsxRuntimeCore.ts puts in place of a state variant that holds (`hover:`, `focus:`,
+ * What stateVariants.ts puts in place of a state variant that holds (`hover:`, `focus:`,
  * `disabled:`, `aria-*`, `data-*`). Same as `STATE_HOLD_MARKER` in resolve_style.rs. Each one
  * counts toward specificity, so a held `hover:bg-x` beats a plain `bg-y`, like `dark:` does.
  */
 const STATE_HOLD_MARKER = '_kbon';
 
-function nativeModifierState(modifier: string, theme: ThemeConfig, colorScheme: string, pressed: boolean, width: number): boolean | null {
+function nativeModifierState(
+  modifier: string,
+  theme: ThemeConfig,
+  colorScheme: string,
+  pressed: boolean,
+  width: number,
+): boolean | null {
   if (modifier === STATE_HOLD_MARKER) return true;
   if (modifier === 'dark') return colorScheme === 'dark';
   if (modifier === 'active') return pressed;
@@ -49,7 +56,8 @@ function nativeModifierState(modifier: string, theme: ThemeConfig, colorScheme: 
   }
   // Breakpoints from the theme that aren't in the list above (`extend.screens: { '3xl': 1920 }`
   // gives `3xl:` and `max-3xl:`). Own properties only, so "constructor" is never a breakpoint.
-  const screen = (name: string) => (Object.prototype.hasOwnProperty.call(theme.screens, name) ? theme.screens[name] : undefined);
+  const screen = (name: string) =>
+    Object.prototype.hasOwnProperty.call(theme.screens, name) ? theme.screens[name] : undefined;
   const custom = screen(modifier);
   if (typeof custom === 'number') return width >= custom;
   if (modifier.startsWith('max-')) {
@@ -114,16 +122,25 @@ const TRANSFORM_OP_KEYS: ReadonlyMap<string, string> = new Map([
   ['transform-op-scale-y', 'scaleY'],
 ]);
 
-/** Fixed emission order for the assembled `transform` array, independent of source class order — same as TRANSFORM_OP_ORDER in resolve_style.rs. */
-const TRANSFORM_OP_ORDER: readonly string[] =
-  ['translateX', 'translateY', 'rotate', 'rotateX', 'rotateY', 'rotateZ', 'skewX', 'skewY', 'scaleX', 'scaleY'];
+/** The order of the `transform` array, whatever the order of the classes. Same as in resolve_style.rs. */
+const TRANSFORM_OP_ORDER: readonly string[] = [
+  'translateX', 'translateY', 'rotate', 'rotateX', 'rotateY', 'rotateZ', 'skewX', 'skewY', 'scaleX', 'scaleY',
+];
 
-/** A bare percentage string ("50%", "-33.3%") — see resolve_style.rs's `is_plain_percentage` for why this must be "nothing but a percentage", not just "contains one" (a calc() string can contain a % and still be invalid). */
+/** Nothing but a percentage ("50%", "-33.3%"): a calc() can contain one and still be invalid. */
 function isPlainPercentage(value: string): boolean {
   if (!value.endsWith('%')) return false;
   let digits = value.slice(0, -1);
   if (digits.startsWith('-')) digits = digits.slice(1);
   return digits.length > 0 && /^[0-9.]+$/.test(digits);
+}
+
+/** Shortens the value for the warning so it stays readable. Same as resolve_style.rs. */
+function sanitizeForWarning(value: string): string {
+  const MAX_CHARS = 60;
+  const escaped = value.replace(/"/g, "'").replace(/[\n\r]/g, ' ');
+  if (escaped.length <= MAX_CHARS) return escaped;
+  return `${escaped.slice(0, MAX_CHARS)}…`;
 }
 
 /**
@@ -132,14 +149,6 @@ function isPlainPercentage(value: string): boolean {
  * `calc()`/`clamp()`/`min()`/`max()` (see `./calc.ts`). For anything else (a `var(...)`, a calc
  * with a percentage) it returns `null` and a warning, and the caller drops the declaration.
  */
-// Shortens the value for the warning so it stays readable. Same as resolve_style.rs.
-function sanitizeForWarning(value: string): string {
-  const MAX_CHARS = 60;
-  const escaped = value.replace(/"/g, "'").replace(/[\n\r]/g, ' ');
-  if (escaped.length <= MAX_CHARS) return escaped;
-  return `${escaped.slice(0, MAX_CHARS)}…`;
-}
-
 function rnStyleValue(property: string, value: string): { value: string | number | null; warning: string | null } {
   // A non-hex color's opacity is a `color-mix()` on web; React Native can't
   // parse it, so native keeps the plain color. Mirrors resolve_style.rs.
@@ -148,21 +157,10 @@ function rnStyleValue(property: string, value: string): { value: string | number
     const space = inner.lastIndexOf(' ');
     if (space !== -1) return rnStyleValue(property, inner.slice(0, space));
   }
-  // `aspect-ratio` -> a plain number (RN's New-Architecture prop parser
-  // won't apply a CSS ratio string like "3 / 4"). Mirrors resolve_style.rs.
+  // React Native doesn't apply a ratio written as text ("3 / 4").
   if (property === 'aspect-ratio') {
     if (value.trim() === 'auto') return { value: null, warning: null };
-    const parts = value.split('/').map((s) => s.trim());
-    let n: number | null = null;
-    if (parts.length === 1) {
-      const a = Number(parts[0]);
-      n = Number.isFinite(a) ? a : null;
-    } else if (parts.length === 2) {
-      const a = Number(parts[0]);
-      const b = Number(parts[1]);
-      n = Number.isFinite(a) && Number.isFinite(b) && b !== 0 ? a / b : null;
-    }
-    return { value: n, warning: null };
+    return { value: ratioOf(value), warning: null };
   }
 
   if (!NUMERIC_LENGTH_PROPS.has(property)) {
@@ -174,17 +172,7 @@ function rnStyleValue(property: string, value: string): { value: string | number
     return { value: 'auto', warning: null };
   }
 
-  let px: number | null = null;
-  if (value.endsWith('px')) {
-    const n = Number(value.slice(0, -2));
-    px = Number.isFinite(n) ? n : null;
-  } else if (value.endsWith('rem')) {
-    const n = Number(value.slice(0, -3));
-    px = Number.isFinite(n) ? n * 16 : null;
-  } else {
-    const n = Number(value);
-    px = value.trim() !== '' && Number.isFinite(n) ? n : null;
-  }
+  const px = lengthInPx(value);
   if (px !== null) return { value: px, warning: null };
 
   if (isPlainPercentage(value)) {
@@ -208,6 +196,29 @@ function rnStyleValue(property: string, value: string): { value: string | number
   return { value: null, warning };
 }
 
+/** "3 / 4" -> 0.75, and "1.5" -> 1.5. */
+function ratioOf(value: string): number | null {
+  const [width, height = 1, ...more] = value.split('/').map((side) => Number(side.trim()));
+  const isRatio = more.length === 0 && Number.isFinite(width) && Number.isFinite(height) && height !== 0;
+  return isRatio ? width! / height : null;
+}
+
+/** "12px" -> 12, "1rem" -> 16, "12" -> 12. */
+function lengthInPx(value: string): number | null {
+  let amount = value;
+  let size = 1;
+  if (value.endsWith('px')) {
+    amount = value.slice(0, -2);
+  } else if (value.endsWith('rem')) {
+    amount = value.slice(0, -3);
+    size = 16;
+  } else if (value.trim() === '') {
+    return null;
+  }
+  const n = Number(amount);
+  return Number.isFinite(n) ? n * size : null;
+}
+
 /** `resolveStyleJs` plus the warnings it found (see `rnStyleValue`). */
 export function resolveStyleJsWithWarnings(
   classString: string,
@@ -216,107 +227,109 @@ export function resolveStyleJsWithWarnings(
   pressed: boolean,
   width: number,
 ): { style: StyleObject; warnings: string[] } {
-  // variant groups (`hover:(a b)`) into plain classes first: groups.ts (resolve_style.rs does the same)
-  // groups, then compose names into their classes, in front of the element's own (compose.ts)
-  classString = expandComposeClasses(expandVariantGroups(classString), theme.compose);
-  const style: StyleObject = {};
-  const warnings: string[] = [];
-  let shadowOffset: { width?: number; height?: number } | null = null;
-  // Collects transform parts into React Native's ordered `transform` array, built at the end in
-  // TRANSFORM_OP_ORDER. The same specificity rule as `style` applies per part. `transform-none`
-  // clears everything collected so far.
-  const transformOps = new Map<string, string | number>();
-  // The highest specificity seen for each key. A class only overwrites a key when it's at least as
-  // specific, so `dark:bg-black bg-white` and `bg-white dark:bg-black` both give black in dark
-  // mode. Same specificity: the last one wins.
-  const keySpecificity = new Map<string, number>();
-  const transformSpecificity = new Map<string, number>();
+  // Variant groups (`hover:(a b)`) into plain classes first, then compose names into their classes,
+  // in front of the element's own.
+  const classes = expandComposeClasses(expandVariantGroups(classString), theme.compose);
+  const style = new StyleBuilder();
 
-  for (const rawToken of classString.split(/\s+/).filter(Boolean)) {
+  for (const rawToken of classes.split(/\s+/).filter(Boolean)) {
     // A mode-aware color name (`bg-surface`) becomes the hex for `colorScheme`. Other classes pass
     // through.
-    const token = substituteModeAwareColorToken(rawToken, theme, colorScheme);
-    const parsed = parseClass(token);
-    const allModifiersHold = parsed.modifiers.every(
-      (m) => nativeModifierState(m, theme, colorScheme, pressed, width) === true,
+    const parsed = parseClass(substituteModeAwareColorToken(rawToken, theme, colorScheme));
+    const applies = parsed.modifiers.every(
+      (modifier) => nativeModifierState(modifier, theme, colorScheme, pressed, width) === true,
     );
-    if (!allModifiersHold) continue;
-
-    const decls = resolveUtilityNative(parsed, theme);
-    if (decls === null) continue;
+    if (!applies) continue;
 
     // Every variant here holds, so their count is the specificity.
-    const spec = parsed.modifiers.length;
-
-    for (const d of decls) {
-      if (d.property.startsWith('__')) {
-        // divide/space markers — no RN child-combinator equivalent, out of scope.
-        continue;
-      }
-      if (
-        d.property.startsWith('--') ||
-        d.value.includes('var(') ||
-        d.property === 'outline' ||
-        d.property === 'object-position' ||
-        d.property === 'container-type' ||
-        d.property === 'container-name'
-      ) {
-        // React Native can't read CSS variables or `var()`, and has no `outline` shorthand.
-        continue;
-      }
-      if (d.property === 'shadow-offset-x' || d.property === 'shadow-offset-y') {
-        // One nested `{width, height}` key — treat as a single unit for
-        // specificity, same as resolve_style.rs.
-        if (spec < (keySpecificity.get('shadowOffset') ?? 0)) continue;
-        const n = Number(d.value);
-        if (!Number.isFinite(n)) continue;
-        if (shadowOffset === null) shadowOffset = {};
-        shadowOffset[d.property === 'shadow-offset-x' ? 'width' : 'height'] = n;
-        keySpecificity.set('shadowOffset', spec);
-        continue;
-      }
-      if (d.property === 'transform-op-none') {
-        // Reset directive — clears every op regardless of what set it, and
-        // resets the ceiling; deliberately stays source-order-sensitive.
-        transformOps.clear();
-        transformSpecificity.clear();
-        continue;
-      }
-      const opKey = TRANSFORM_OP_KEYS.get(d.property);
-      if (opKey !== undefined) {
-        if (spec < (transformSpecificity.get(opKey) ?? 0)) continue;
-        const { value, warning } = rnStyleValue(d.property, d.value);
-        if (warning !== null) warnings.push(warning);
-        if (value !== null) {
-          transformOps.set(opKey, value);
-          transformSpecificity.set(opKey, spec);
-        }
-        continue;
-      }
-      const key = kebabToCamel(d.property);
-      if (spec < (keySpecificity.get(key) ?? 0)) continue;
-      const { value, warning } = rnStyleValue(d.property, d.value);
-      if (warning !== null) warnings.push(warning);
-      if (value !== null) {
-        style[key] = value;
-        keySpecificity.set(key, spec);
-      }
-    }
+    const specificity = parsed.modifiers.length;
+    for (const declaration of resolveUtilityNative(parsed, theme) ?? []) style.add(declaration, specificity);
   }
 
-  if (shadowOffset !== null) {
-    style.shadowOffset = { width: shadowOffset.width ?? 0, height: shadowOffset.height ?? 0 };
-  }
-
-  if (transformOps.size > 0) {
-    style.transform = TRANSFORM_OP_ORDER.filter((key) => transformOps.has(key)).map((key) => ({
-      [key]: transformOps.get(key)!,
-    }));
-  }
-
-  return { style, warnings };
+  return style.finish();
 }
 
-export function resolveStyleJs(classString: string, theme: ThemeConfig, colorScheme: string, pressed: boolean, width: number): StyleObject {
+/**
+ * Puts a React Native style together, one declaration at a time, as resolve_style.rs's
+ * `StyleBuilder` does.
+ *
+ * Every key keeps the highest specificity that set it, and a class only overwrites a key when it's
+ * at least as specific: `dark:bg-black bg-white` and `bg-white dark:bg-black` both give black in
+ * dark mode. Same specificity: the last one wins.
+ */
+class StyleBuilder {
+  private readonly style: StyleObject = {};
+  private readonly specificity = new Map<string, number>();
+  private readonly shadowOffset: { width?: number; height?: number } = {};
+  /** The parts of React Native's ordered `transform` array, which `finish` builds. */
+  private readonly transforms = new Map<string, string | number>();
+  private readonly transformSpecificity = new Map<string, number>();
+  private readonly warnings: string[] = [];
+
+  add(declaration: Declaration, specificity: number): void {
+    if (isWebOnly(declaration)) return;
+    const { property, value } = declaration;
+    if (property === 'shadow-offset-x') return this.addShadowOffset('width', value, specificity);
+    if (property === 'shadow-offset-y') return this.addShadowOffset('height', value, specificity);
+    if (property === 'transform-op-none') {
+      // Clears every part collected so far, whatever its specificity, and lets later ones start
+      // again. Order-dependent on purpose.
+      this.transforms.clear();
+      this.transformSpecificity.clear();
+      return;
+    }
+
+    const part = TRANSFORM_OP_KEYS.get(property);
+    const key = part ?? kebabToCamel(property);
+    const specificities = part ? this.transformSpecificity : this.specificity;
+    if (specificity < (specificities.get(key) ?? 0)) return;
+
+    const { value: nativeValue, warning } = rnStyleValue(property, value);
+    if (warning !== null) this.warnings.push(warning);
+    if (nativeValue === null) return;
+    if (part) this.transforms.set(part, nativeValue);
+    else this.style[key] = nativeValue;
+    specificities.set(key, specificity);
+  }
+
+  /** `shadowOffset` is `{ width, height }`, and counts as one key. */
+  private addShadowOffset(axis: 'width' | 'height', value: string, specificity: number): void {
+    const offset = Number(value);
+    if (specificity < (this.specificity.get('shadowOffset') ?? 0) || !Number.isFinite(offset)) return;
+    this.shadowOffset[axis] = offset;
+    this.specificity.set('shadowOffset', specificity);
+  }
+
+  finish(): { style: StyleObject; warnings: string[] } {
+    const { style, shadowOffset, transforms, warnings } = this;
+    if (this.specificity.has('shadowOffset')) {
+      style.shadowOffset = { width: shadowOffset.width ?? 0, height: shadowOffset.height ?? 0 };
+    }
+    if (transforms.size > 0) {
+      style.transform = TRANSFORM_OP_ORDER.filter((part) => transforms.has(part)).map((part) => ({
+        [part]: transforms.get(part)!,
+      }));
+    }
+    return { style, warnings };
+  }
+}
+
+/** Properties React Native doesn't have. */
+const WEB_ONLY_PROPERTIES = new Set(['outline', 'object-position', 'container-type', 'container-name']);
+
+/** Declarations that only mean something in a browser: see `is_web_only` in resolve_style.rs. */
+function isWebOnly({ property, value }: Declaration): boolean {
+  return (
+    property.startsWith('__') || property.startsWith('--') || value.includes('var(') || WEB_ONLY_PROPERTIES.has(property)
+  );
+}
+
+export function resolveStyleJs(
+  classString: string,
+  theme: ThemeConfig,
+  colorScheme: string,
+  pressed: boolean,
+  width: number,
+): StyleObject {
   return resolveStyleJsWithWarnings(classString, theme, colorScheme, pressed, width).style;
 }

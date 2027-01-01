@@ -2,15 +2,17 @@ import { createElement, type SVGProps } from 'react';
 import { DomIcon } from './dom';
 import type { IconName } from './paths';
 import type { IconAnimation, IconTrigger } from './motion';
-import type { IconVariant } from './plan';
+import type { IconVariant } from './drawing';
 
 export { ICON_PATHS, iconNames, iconGroups } from './paths';
-export { ICON_STROKE, ICON_VARIANTS, SOLID_STROKE } from './plan';
+export { ICON_STROKE, ICON_VARIANTS } from './drawing';
+export { SOLID_STROKE } from './solidPlan';
 export { iconSvg } from './svg';
 export type { IconSvgOptions } from './svg';
-export { ICON_ANIMATIONS, ICON_TRIGGERS, ICON_MOTION_CSS, iconMotionCss } from './motion';
+export { ICON_ANIMATIONS, ICON_TRIGGERS } from './motion';
+export { ICON_MOTION_CSS, iconMotionCss } from './motionCss';
 export type { IconName } from './paths';
-export type { IconVariant } from './plan';
+export type { IconVariant } from './drawing';
 export type { IconAnimation, IconTrigger } from './motion';
 
 export type IconProps = Omit<SVGProps<SVGSVGElement>, 'name' | 'children' | 'ref' | 'strokeWidth'> & {

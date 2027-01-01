@@ -42,7 +42,8 @@ export function withKbach<T extends object = {}>(nextConfig: T = {} as T): WithK
     webpack(config: WebpackConfig, context: unknown) {
       const next = userWebpack ? userWebpack(config, context) : config;
       next.module = next.module ?? {};
-      next.module.rules = [...(next.module.rules ?? []), { test: /\.(?:[cm]?[jt]sx?)$/, exclude: /node_modules/, enforce: 'pre', use: LOADER }];
+      const rule = { test: /\.(?:[cm]?[jt]sx?)$/, exclude: /node_modules/, enforce: 'pre', use: LOADER };
+      next.module.rules = [...(next.module.rules ?? []), rule];
       return next;
     },
   } as WithKbach<T>;

@@ -33,14 +33,18 @@ export class Changes {
 
   created(file: string, what?: string): void {
     this.kinds.push('created');
-    if (!this.dryRun) markWritten();
-    p.log.success(`${this.dryRun ? 'Would create' : 'Created'} ${rel(this.root, file)}${what ? gray(`  ${what}`) : ''}`);
+    this.sayWritten(this.dryRun ? 'Would create' : 'Created', file, what);
   }
 
   updated(file: string, what?: string): void {
     this.kinds.push('updated');
+    this.sayWritten(this.dryRun ? 'Would update' : 'Updated', file, what);
+  }
+
+  private sayWritten(verb: string, file: string, what?: string): void {
     if (!this.dryRun) markWritten();
-    p.log.success(`${this.dryRun ? 'Would update' : 'Updated'} ${rel(this.root, file)}${what ? gray(`  ${what}`) : ''}`);
+    const note = what ? gray(`  ${what}`) : '';
+    p.log.success(`${verb} ${rel(this.root, file)}${note}`);
   }
 
   kept(file: string, why = 'already set up'): void {
@@ -61,12 +65,16 @@ export class Changes {
 
   /** "2 files updated, 1 created", or that nothing needed changing. */
   summary(): string {
-    const count = (k: Kind) => this.kinds.filter((x) => x === k).length;
-    const parts: string[] = [];
+    const count = (kind: Kind) => this.kinds.filter((k) => k === kind).length;
     const files = (n: number) => `${n} file${n === 1 ? '' : 's'}`;
-    if (count('updated')) parts.push(`${files(count('updated'))} ${this.dryRun ? 'to update' : 'updated'}`);
-    if (count('created')) parts.push(`${parts.length ? count('created') : files(count('created'))} ${this.dryRun ? 'to create' : 'created'}`);
-    if (!parts.length) return 'Everything was already set up.';
+    const updated = count('updated');
+    const created = count('created');
+    if (!updated && !created) return 'Everything was already set up.';
+
+    const parts: string[] = [];
+    if (updated) parts.push(`${files(updated)} ${this.dryRun ? 'to update' : 'updated'}`);
+    // ("2 files updated, 1 created": the word "files" is said once)
+    if (created) parts.push(`${updated ? created : files(created)} ${this.dryRun ? 'to create' : 'created'}`);
     return parts.join(', ') + '.';
   }
 }

@@ -13,7 +13,8 @@ export interface ThemeStorageAdapter {
   setItem(key: string, value: string): Promise<void>;
 }
 
-const PERSIST_STORAGE_KEY = 'kbach-theme'; // same key kbach-react's web version uses, for parity — no actual collision risk, each platform has its own storage
+// The key kbach-react uses too.
+const PERSIST_STORAGE_KEY = 'kbach-theme';
 
 function isThemeMode(value: string | null): value is ThemeMode {
   return value === 'light' || value === 'dark' || value === 'system';
@@ -56,7 +57,8 @@ export function ThemeProvider({ children, defaultMode = 'system', persist = fals
       // Plain text: the on-device LogBox shows raw text only.
       console.warn(
         '[Kbach] Multiple <ThemeProvider> instances are mounted at once.\n' +
-          'Dark mode is one global store — useTheme() reads it everywhere, not scoped per provider — so their defaultMode/persist seeds will fight over the same state.\n' +
+          'Dark mode is one global store — useTheme() reads it everywhere, not scoped per provider — ' +
+          'so their defaultMode/persist seeds will fight over the same state.\n' +
           'Mount exactly one <ThemeProvider>, as high in the tree as convenient.',
       );
     }

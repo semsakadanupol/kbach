@@ -4,9 +4,10 @@ import { flattenStyle, type IconProps } from './nativeTypes';
 
 export type { IconName, IconProps } from './nativeTypes';
 export { ICON_PATHS, iconNames, iconGroups } from './paths';
-export { ICON_STROKE, ICON_VARIANTS, SOLID_STROKE } from './plan';
+export { ICON_STROKE, ICON_VARIANTS } from './drawing';
+export { SOLID_STROKE } from './solidPlan';
 export { ICON_ANIMATIONS, ICON_TRIGGERS } from './motion';
-export type { IconVariant } from './plan';
+export type { IconVariant } from './drawing';
 export type { IconAnimation, IconTrigger, MotionOptions } from './motion';
 
 /**

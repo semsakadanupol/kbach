@@ -7,7 +7,10 @@
  * kept instead, in the same order, and `<KbachStyles />` writes them into the HTML.
  */
 
-/** Rules in cascade order: sorted by `order` (stable), so which rule wins a tie depends on the registry, not on which class came first. */
+/**
+ * Rules sorted by `order` (stable), so which rule wins a tie depends on the utility, not on which
+ * class came first.
+ */
 class OrderedRules {
   readonly keys: string[] = [];
   readonly orderByKey = new Map<string, number>();

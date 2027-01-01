@@ -81,11 +81,15 @@ export async function installStep(opts: Flow, pkg: string): Promise<boolean> {
     s.stop(red(`Couldn't install ${pkg}`));
     // the last lines are where package managers say what went wrong
     p.log.error((err as Error).message.trim().split('\n').slice(-15).join('\n'));
-    p.log.info(`Nothing else was changed. Fix the error above, then run init again, or install it yourself: ${installCommand(opts.pm, pkg)}`);
+    p.log.info(
+      'Nothing else was changed. Fix the error above, then run init again, ' +
+        `or install it yourself: ${installCommand(opts.pm, pkg)}`,
+    );
     process.exitCode = 1;
     return false;
   }
-  s.stop(`Installed ${pkg} ${gray(`${installedVersion(opts.root, pkg) ?? ''} in ${elapsed(started)}`.trim())}`);
+  const installed = installedVersion(opts.root, pkg) ?? '';
+  s.stop(`Installed ${pkg} ${gray(`${installed} in ${elapsed(started)}`.trim())}`);
   return true;
 }
 
@@ -93,7 +97,13 @@ export async function installStep(opts: Flow, pkg: string): Promise<boolean> {
  * Applies a codemod to `file`. Already done: says so. Unsure: leaves the file alone and shows the
  * snippet to paste.
  */
-export function editStep(opts: Flow, file: string, patch: (source: string) => PatchResult | { changed: boolean; code: string }, what: string, snippet: string): void {
+export function editStep(
+  opts: Flow,
+  file: string,
+  patch: (source: string) => PatchResult | { changed: boolean; code: string },
+  what: string,
+  snippet: string,
+): void {
   const result = patch(readFileSync(file, 'utf-8'));
   if ('reason' in result) {
     opts.changes.manual(`Couldn't safely edit ${rel(opts.root, file)} (${result.reason}). Add this yourself:`, snippet);
@@ -142,7 +152,8 @@ export function finish(opts: Flow, next: string[]): void {
   p.log.info(changes.summary() + (opts.dryRun ? gray(' Dry run: nothing was written.') : ''));
   if (next.length) p.note(next.join('\n'), 'Next');
   if (changes.manualSteps) {
-    p.outro(`Almost done: ${changes.manualSteps === 1 ? 'one step' : `${changes.manualSteps} steps`} above to do by hand, then ${gray('npx kbach-cli doctor')} checks it.`);
+    const steps = changes.manualSteps === 1 ? 'one step' : `${changes.manualSteps} steps`;
+    p.outro(`Almost done: ${steps} above to do by hand, then ${gray('npx kbach-cli doctor')} checks it.`);
   } else {
     p.outro(opts.dryRun ? 'Run it again without --dry-run to make these changes.' : 'Kbach is ready.');
   }

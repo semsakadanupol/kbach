@@ -101,7 +101,7 @@ describe('resolveStyleJs', () => {
 
   it('the _kbon state-hold marker counts toward specificity like dark: does', () => {
     const t = theme();
-    // jsxRuntimeCore substitutes _kbon: for a satisfied hover:/focus:/aria-*.
+    // stateVariants.ts substitutes _kbon: for a satisfied hover:/focus:/aria-*.
     for (const order of ['_kbon:bg-blue-8 bg-blue-6', 'bg-blue-6 _kbon:bg-blue-8']) {
       expect(resolveStyleJs(order, t, 'light', false, W).backgroundColor).toBe('#1e40af');
     }

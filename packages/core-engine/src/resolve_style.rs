@@ -6,7 +6,7 @@
 //!   - `active:` when `pressed` (only Pressable knows; see jsx-runtime.tsx).
 //!   - `sm:` to `2xl:` when `width` is at least the breakpoint's `theme.screens` value (mobile first,
 //!     as on the web).
-//!   - the state variants jsxRuntimeCore.ts has already checked (see `STATE_HOLD_MARKER`).
+//!   - the state variants stateVariants.ts has already checked (see `STATE_HOLD_MARKER`).
 //!
 //! They combine: `dark:sm:bg-blue-8` applies only when both hold. Other variants (`group-*`,
 //! `has-[...]`, container queries …) parse but never apply on native.
@@ -19,12 +19,12 @@
 use crate::calc::reduce_constant_math;
 use crate::parser::{parse_class, ParsedClass};
 use crate::registry;
-use crate::resolvers::{resolve_utility, resolve_utility_native, substitute_mode_aware_color_token};
+use crate::resolvers::{resolve_utility, resolve_utility_native, substitute_mode_aware_color_token, Declaration};
 use crate::theme::ThemeConfig;
-use serde_json::{Map, Number, Value};
+use serde_json::{json, Map, Number, Value};
 use std::collections::HashMap;
 
-/// What `jsxRuntimeCore.ts` puts in place of each state variant that holds (`hover:`, `focus:`,
+/// What `stateVariants.ts` puts in place of each state variant that holds (`hover:`, `focus:`,
 /// `disabled:`, `aria-*`, `data-*`), so it still counts toward specificity, like `dark:`.
 /// `native_modifier_state` treats it as always true: the runtime drops the class when the state
 /// doesn't hold.
@@ -144,7 +144,7 @@ fn typo_warning(token: &str, _parsed: &ParsedClass, theme: &ThemeConfig) -> Stri
 /// Whether one variant holds, for the kinds native understands; `None` for any other, which counts
 /// as not holding. Reads `registry::resolve`, so the variant definitions live in one place.
 fn native_modifier_state(modifier: &str, theme: &ThemeConfig, color_scheme: &str, pressed: bool, width: f64) -> Option<bool> {
-    // `jsxRuntimeCore.ts`'s stand-in for an already-satisfied prop-based
+    // `stateVariants.ts`'s stand-in for an already-satisfied prop-based
     // state modifier — see `STATE_HOLD_MARKER`'s own doc comment.
     if modifier == STATE_HOLD_MARKER {
         return Some(true);
@@ -388,21 +388,8 @@ pub fn resolve_style_with_warnings(
 ) -> (Map<String, Value>, Vec<String>) {
     // Variant groups (`hover:(a b)`) into plain classes first (groups.rs); then compose names into
     // their classes, before the element's own so those win a tie, as on the web (compose.rs).
-    let expanded = crate::compose::expand_compose_classes(&crate::groups::expand_variant_groups(class_string), theme);
-    let class_string = expanded.as_str();
-    let mut style = Map::new();
-    let mut warnings = Vec::new();
-    // Collects `transform-op-*` markers into React Native's ordered `transform` array, built at the
-    // end in `TRANSFORM_OP_ORDER`. Each part follows the same specificity rule as `style`
-    // (`dark:rotate-*` beats `rotate-*` either way), then last-wins. `transform-none` clears
-    // everything collected so far: `"scale-150 transform-none"` has no transform, `"transform-none
-    // scale-150"` keeps the scale.
-    let mut transform_ops: Map<String, Value> = Map::new();
-    // The highest specificity seen for each key (a `style` key, `"shadowOffset"`, or a transform
-    // part). A class only overwrites a key when it's at least as specific (see
-    // `token_specificity`). A missing key counts as 0, so plain classes go last-wins.
-    let mut key_specificity: HashMap<String, usize> = HashMap::new();
-    let mut transform_specificity: HashMap<&str, usize> = HashMap::new();
+    let class_string = crate::compose::expand_compose_classes(&crate::groups::expand_variant_groups(class_string), theme);
+    let mut style = StyleBuilder::default();
 
     for raw_token in class_string.split_whitespace() {
         // A mode-aware color name (`bg-surface`, with `surface` a `{ light, dark }` color) becomes
@@ -411,118 +398,141 @@ pub fn resolve_style_with_warnings(
         let token = substitute_mode_aware_color_token(raw_token, theme, color_scheme);
         let parsed = parse_class(&token);
 
-        let all_modifiers_hold = parsed
+        let applies = parsed
             .modifiers
             .iter()
             .all(|m| native_modifier_state(m, theme, color_scheme, pressed, width) == Some(true));
-        if !all_modifiers_hold {
-            // A typo behind a variant that doesn't hold now (`dark:flexx-center` in light mode) is
-            // still a typo.
-            if !is_recognized_utility(&parsed, theme) {
-                warnings.push(typo_warning(&token, &parsed, theme));
-            }
-            continue;
-        }
+        let decls = if applies { resolve_utility_native(&parsed, theme) } else { None };
 
-        let spec = token_specificity(&parsed);
-
-        let Some(decls) = resolve_utility_native(&parsed, theme) else {
-            // Native couldn't resolve it: a typo, or a real utility native doesn't support
-            // (grid-cols-3). `is_recognized_utility` tells them apart with the web resolver, but
-            // only now, after the cheaper native one failed; a class native resolves is always
-            // real.
-            if !is_recognized_utility(&parsed, theme) {
-                warnings.push(typo_warning(&token, &parsed, theme));
-            }
-            continue;
-        };
-        for d in decls {
-            if d.property.starts_with("__") {
-                // divide/space markers — no RN child-combinator equivalent, out of scope.
-                continue;
-            }
-            if d.property.starts_with("--")
-                || d.value.contains("var(")
-                || matches!(d.property.as_str(), "outline" | "object-position" | "container-type" | "container-name")
-            {
-                // CSS custom properties (`--kb-outline-style`, `--kb-leading` …) and `var()` values
-                // only serve the web cascade; React Native has no variables (they gave keys like
-                // `KbRingWidth`). React Native also has no `outline` shorthand, `objectPosition` or
-                // `containerType`. An outline width alone still draws: React Native's outline style
-                // defaults to solid.
-                continue;
-            }
-            // React Native's `shadowOffset` is `{width, height}`. effects.rs gives two flat
-            // properties; they're put together here.
-            if d.property == "shadow-offset-x" || d.property == "shadow-offset-y" {
-                // `shadowOffset` counts as one key: a less specific class can't change either axis
-                // once a more specific one set it. Equal specificity still merges (one class's x
-                // with another's y).
-                if spec < *key_specificity.get("shadowOffset").unwrap_or(&0) {
-                    continue;
+        match decls {
+            Some(decls) => {
+                let specificity = token_specificity(&parsed);
+                for decl in &decls {
+                    style.add(decl, specificity);
                 }
-                let axis = if d.property == "shadow-offset-x" { "width" } else { "height" };
-                let n = d.value.parse::<f64>().ok().and_then(Number::from_f64);
-                if let Some(n) = n {
-                    let entry = style.entry("shadowOffset".to_string()).or_insert_with(|| Value::Object(Map::new()));
-                    if let Value::Object(obj) = entry {
-                        obj.insert(axis.to_string(), Value::Number(n));
-                    }
-                    key_specificity.insert("shadowOffset".to_string(), spec);
-                }
-                continue;
             }
-            if d.property == "transform-op-none" {
-                // A reset: clears every collected part whatever its specificity, and lets later
-                // parts start again. Order-dependent on purpose, like `all: unset`.
-                transform_ops.clear();
-                transform_specificity.clear();
-                continue;
+            // No style from it: a variant that doesn't hold now, a real utility native doesn't
+            // support (grid-cols-3), or a typo. A typo warns in either case
+            // (`dark:flexx-center` in light mode is still one). `is_recognized_utility` tells them
+            // apart with the web resolver, but only now, after the cheaper native one.
+            None if !is_recognized_utility(&parsed, theme) => {
+                style.warnings.push(typo_warning(&token, &parsed, theme));
             }
-            if let Some((_, op_key)) = TRANSFORM_OP_KEYS.iter().find(|(prop, _)| *prop == d.property) {
-                if spec < *transform_specificity.get(op_key).unwrap_or(&0) {
-                    continue;
-                }
-                let (value, warning) = rn_style_value(&d.property, &d.value);
-                if let Some(warning) = warning {
-                    warnings.push(warning);
-                }
-                if let Some(value) = value {
-                    transform_ops.insert(op_key.to_string(), value);
-                    transform_specificity.insert(op_key, spec);
-                }
-                continue;
-            }
-            let key = kebab_to_camel(&d.property);
-            if spec < *key_specificity.get(&key).unwrap_or(&0) {
-                continue;
-            }
-            let (value, warning) = rn_style_value(&d.property, &d.value);
-            if let Some(warning) = warning {
-                warnings.push(warning);
-            }
-            if let Some(value) = value {
-                key_specificity.insert(key.clone(), spec);
-                style.insert(key, value);
-            }
+            None => {}
         }
     }
 
-    if !transform_ops.is_empty() {
-        let ops: Vec<Value> = TRANSFORM_OP_ORDER
-            .iter()
-            .filter_map(|key| {
-                transform_ops.get(*key).map(|value| {
-                    let mut op = Map::new();
-                    op.insert((*key).to_string(), value.clone());
-                    Value::Object(op)
-                })
-            })
-            .collect();
-        style.insert("transform".to_string(), Value::Array(ops));
+    style.finish()
+}
+
+/// Puts a React Native style together, one declaration at a time.
+///
+/// Every key keeps the highest specificity that set it, and a class only overwrites a key when it's
+/// at least as specific (see `token_specificity`): `dark:bg-black bg-white` is black in dark mode
+/// either way round. A missing key counts as 0, so plain classes go last-wins.
+#[derive(Default)]
+struct StyleBuilder {
+    style: Map<String, Value>,
+    specificity: HashMap<String, usize>,
+    /// The parts of React Native's ordered `transform` array, which `finish` builds.
+    transforms: Map<String, Value>,
+    transform_specificity: HashMap<&'static str, usize>,
+    warnings: Vec<String>,
+}
+
+impl StyleBuilder {
+    fn add(&mut self, decl: &Declaration, specificity: usize) {
+        if is_web_only(decl) {
+            return;
+        }
+        match decl.property.as_str() {
+            "shadow-offset-x" => return self.add_shadow_offset("width", &decl.value, specificity),
+            "shadow-offset-y" => return self.add_shadow_offset("height", &decl.value, specificity),
+            // `transform-none` clears every part collected so far, whatever its specificity, and
+            // lets later ones start again: "scale-150 transform-none" has no transform,
+            // "transform-none scale-150" keeps the scale. Order-dependent on purpose, like
+            // `all: unset`.
+            "transform-op-none" => {
+                self.transforms.clear();
+                self.transform_specificity.clear();
+                return;
+            }
+            _ => {}
+        }
+
+        if let Some((_, part)) = TRANSFORM_OP_KEYS.iter().find(|(property, _)| *property == decl.property) {
+            if specificity < self.transform_specificity.get(part).copied().unwrap_or(0) {
+                return;
+            }
+            if let Some(value) = self.value_of(decl) {
+                self.transforms.insert(part.to_string(), value);
+                self.transform_specificity.insert(part, specificity);
+            }
+            return;
+        }
+
+        let key = kebab_to_camel(&decl.property);
+        if specificity < self.specificity_of(&key) {
+            return;
+        }
+        if let Some(value) = self.value_of(decl) {
+            self.specificity.insert(key.clone(), specificity);
+            self.style.insert(key, value);
+        }
     }
 
-    (style, warnings)
+    /// React Native's `shadowOffset` is `{width, height}`; effects.rs gives two flat properties.
+    ///
+    /// It counts as one key: a less specific class can't change either axis once a more specific
+    /// one set it. Equal specificity still merges (one class's x with another's y).
+    fn add_shadow_offset(&mut self, axis: &str, value: &str, specificity: usize) {
+        const KEY: &str = "shadowOffset";
+        if specificity < self.specificity_of(KEY) {
+            return;
+        }
+        let Some(offset) = value.parse::<f64>().ok().and_then(Number::from_f64) else { return };
+        let both = self.style.entry(KEY).or_insert_with(|| Value::Object(Map::new()));
+        if let Value::Object(both) = both {
+            both.insert(axis.to_string(), Value::Number(offset));
+        }
+        self.specificity.insert(KEY.to_string(), specificity);
+    }
+
+    fn specificity_of(&self, key: &str) -> usize {
+        self.specificity.get(key).copied().unwrap_or(0)
+    }
+
+    /// The declaration's value as React Native takes it. Keeps the warning when there's one.
+    fn value_of(&mut self, decl: &Declaration) -> Option<Value> {
+        let (value, warning) = rn_style_value(&decl.property, &decl.value);
+        self.warnings.extend(warning);
+        value
+    }
+
+    fn finish(mut self) -> (Map<String, Value>, Vec<String>) {
+        if !self.transforms.is_empty() {
+            let parts = TRANSFORM_OP_ORDER
+                .iter()
+                .filter_map(|part| Some(json!({ (*part): self.transforms.get(*part)? })))
+                .collect();
+            self.style.insert("transform".to_string(), Value::Array(parts));
+        }
+        (self.style, self.warnings)
+    }
+}
+
+/// Declarations that only mean something in a browser:
+///
+/// - divide's and space's markers (`__…`): React Native has no selector for children;
+/// - CSS custom properties (`--kb-outline-style`, `--kb-leading` …) and `var()` values: React
+///   Native has no variables (they gave keys like `KbRingWidth`);
+/// - properties it doesn't have. An outline width alone still draws: its outline style defaults to
+///   solid.
+fn is_web_only(decl: &Declaration) -> bool {
+    decl.property.starts_with("__")
+        || decl.property.starts_with("--")
+        || decl.value.contains("var(")
+        || matches!(decl.property.as_str(), "outline" | "object-position" | "container-type" | "container-name")
 }
 
 /// `resolve_style_with_warnings` without the warnings, for the tests.
@@ -655,7 +665,7 @@ mod tests {
 
     #[test]
     fn the_state_hold_marker_counts_toward_specificity() {
-        // `jsxRuntimeCore.ts` emits `_kbon:` for a satisfied hover:/focus:/
+        // `stateVariants.ts` emits `_kbon:` for a satisfied hover:/focus:/
         // aria-*/data-* — it must beat a plain class the same way `dark:` does.
         let mut t = theme();
         t.colors.insert("black".to_string(), ColorValue::Plain("#000000".to_string()));

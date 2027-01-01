@@ -13,6 +13,14 @@ function readVersion(pkgDir: string): string | null {
   }
 }
 
+function isFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A second copy of `packageName` nested in another package's node_modules: in a monorepo, Metro can
  * load both, and they don't share state. Only the first few levels are searched, which is where
@@ -32,16 +40,10 @@ function findNestedCopies(nodeModulesDir: string, packageName: string, depth = 0
     if (entry.startsWith('.') && !entry.startsWith('@')) continue;
     if (SKIP_DIRS.has(entry)) continue;
     const entryPath = join(nodeModulesDir, entry);
-    let st;
-    try {
-      st = statSync(entryPath);
-    } catch {
-      continue;
-    }
-    if (!st.isDirectory()) continue;
+    if (!isFolder(entryPath)) continue;
 
     if (entry.startsWith('@')) {
-      // Scoped dir — descend one level into it for its own packages, not itself.
+      // a scope (`@expo`): the packages are inside it
       found.push(...findNestedCopies(entryPath, packageName, depth));
       continue;
     }
@@ -58,7 +60,7 @@ function checkOne(root: string, packageName: string): DoctorCheckResult {
   const label = `no duplicate ${packageName} instances`;
   const topLevel = join(root, 'node_modules', ...packageName.split('/'));
   if (!existsSync(topLevel)) {
-    return { label, status: 'pass' }; // Nothing to compare against — not this check's concern.
+    return { label, status: 'pass' }; // not installed: another check says so
   }
   const topVersion = readVersion(topLevel);
 
@@ -71,7 +73,10 @@ function checkOne(root: string, packageName: string): DoctorCheckResult {
   return {
     label,
     status: 'fail',
-    fix: `Found ${nested.length} extra ${packageName} instance(s) nested under another package${versionNote} — add a metro.config.js resolver.resolveRequest override pointing '${packageName}' at ${topLevel} (see "Monorepos" in kbach-react-native's AGENTS.md).`,
+    fix:
+      `Found ${nested.length} extra ${packageName} instance(s) nested under another package${versionNote} — ` +
+      `add a metro.config.js resolver.resolveRequest override pointing '${packageName}' at ${topLevel} ` +
+      `(see "Monorepos" in kbach-react-native's AGENTS.md).`,
   };
 }
 

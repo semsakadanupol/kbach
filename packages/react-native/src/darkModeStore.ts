@@ -102,7 +102,10 @@ export function getGlobalThemeMode(): ThemeMode {
   return mode;
 }
 
-/** Explicit user choice: wins over any later `<ThemeProvider defaultMode>` seed (see `seedDefaultMode` below). Saved on Expo Web only; see this module's own doc comment. */
+/**
+ * The reader's own choice: it wins over a later `<ThemeProvider defaultMode>` (`seedDefaultMode`).
+ * Saved on Expo Web only.
+ */
 export function setGlobalThemeMode(nextMode: ThemeMode): void {
   mode = nextMode;
   isDark = resolveIsDark(nextMode);
@@ -145,7 +148,7 @@ export function _resetForTests(): void {
   listeners.clear();
 }
 
-/** Exported for tests only — removes the Appearance change subscription so a test's mock doesn't leak into the next one. */
+/** For tests: stops listening to Appearance, so one test's mock doesn't reach the next. */
 export function _unsubscribeForTests(): void {
   subscription.remove();
 }

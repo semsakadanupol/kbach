@@ -88,6 +88,16 @@ function splitClassTokens(str: string): string[] {
 // negative utility.
 const NOT_A_CLASS_NAME_RE = /[${}]|-$|^[^\p{L}\p{N}]+$/u;
 
+/** `(--gap)` / `(length:--size)` at the start of the text. */
+const VAR_SHORTHAND_RE = /^\((?:[a-z-]+:)?--[A-Za-z0-9_-]+\)/;
+
+/** The length of the CSS-variable shorthand at `i` (`p-(--gap)`, `bg-blue-6/(--o)`), or 0. */
+function varShorthandLength(token: string, i: number): number {
+  const before = token[i - 1];
+  if (token[i] !== '(' || (before !== '-' && before !== '/')) return 0;
+  return VAR_SHORTHAND_RE.exec(token.slice(i))?.[0].length ?? 0;
+}
+
 /**
  * Whether `token` has a parenthesis outside brackets. Real classes keep `calc()`, `rgb()`… inside
  * `[...]`, so such a token is prose the broad rules picked up (a heading reading `kb() —
@@ -100,18 +110,14 @@ function hasUnbracketedParen(token: string): boolean {
     if (ch === '[') bracketDepth++;
     else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
     else if ((ch === '(' || ch === ')') && bracketDepth === 0) {
-      // The one bare parenthesis Kbach has: the CSS-variable shorthand after a `-` or `/`
-      // (`p-(--gap)`, `text-(length:--size)`, `bg-blue-6/(--o)`). Skipped whole.
-      const shorthand = ch === '(' && i > 0 && (token[i - 1] === '-' || token[i - 1] === '/') ? VAR_SHORTHAND_RE.exec(token.slice(i)) : null;
-      if (shorthand === null) return true;
-      i += shorthand[0].length - 1;
+      // The CSS-variable shorthand is the one bare parenthesis Kbach has. Skipped whole.
+      const shorthand = varShorthandLength(token, i);
+      if (shorthand === 0) return true;
+      i += shorthand - 1;
     }
   }
   return false;
 }
-
-/** `(--gap)` / `(length:--size)` at the start of the text. */
-const VAR_SHORTHAND_RE = /^\((?:[a-z-]+:)?--[A-Za-z0-9_-]+\)/;
 
 function pushTokens(str: string, into: Set<string>): void {
   // variant groups (`hover:(a b)`) into plain classes first: each one is a candidate on its own,

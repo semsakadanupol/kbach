@@ -24,7 +24,7 @@ export interface ThemeConfig {
    */
   fontFamily?: Record<string, string>;
   darkMode: DarkModeStrategy;
-  /** Optional, matching `ContainerConfig`'s own `#[serde(default)]` on the Rust side — an omitted theme.container behaves exactly like `{}`. */
+  /** Left out, it's the same as `{}`. */
   container?: ContainerConfig;
   /**
    * Custom `@keyframes`: name -> the block's body as CSS text. `resolveKbachConfig` writes them
@@ -33,7 +33,7 @@ export interface ThemeConfig {
   keyframes?: Record<string, string>;
   /** Named animations for `animate-<name>`: name -> an `animation` value (`'wiggle 1s ease-in-out infinite'`). */
   animation?: Record<string, string>;
-  /** Named class bundles (`kbach.config.js`'s `compose`): name -> the classes it stands for (core-engine's compose.rs). */
+  /** Named class bundles (a config's `compose`): name -> the classes it stands for. */
   compose?: Record<string, string>;
 }
 

@@ -1,6 +1,6 @@
 import { defineIconElement } from './element';
 import { ICON_ANIMATIONS } from './motion';
-import { ICON_VARIANTS } from './plan';
+import { ICON_VARIANTS } from './drawing';
 import { iconNames } from './paths';
 
 /**

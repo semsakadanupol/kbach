@@ -34,100 +34,50 @@ function borderWidthPx(parsed: ParsedClass): string | null {
   return Number.isFinite(n) && n >= 0 && parsed.value.trim() !== '' ? `${n}px` : null;
 }
 
-function borderSideProperty(side: string): string | null {
-  switch (side) {
-    case 't': return 'border-top';
-    case 'r': return 'border-right';
-    case 'b': return 'border-bottom';
-    case 'l': return 'border-left';
-    default: return null;
-  }
-}
+const BORDER_STYLES = new Set(['solid', 'dashed', 'dotted', 'double', 'hidden', 'none']);
+
+/** The sides of `border-t`, `border-x` and the rest. */
+const SIDES: Record<string, string[]> = {
+  t: ['border-top'],
+  r: ['border-right'],
+  b: ['border-bottom'],
+  l: ['border-left'],
+  x: ['border-left', 'border-right'],
+  y: ['border-top', 'border-bottom'],
+};
 
 function borderValue(theme: ThemeConfig, parsed: ParsedClass): Declaration[] | null {
-  const value = parsed.value;
-  if (value === null) return null;
-
-  if (!parsed.isArbitrary) {
-    const side = borderSideProperty(value);
-    if (side !== null) {
-      return [decl(`${side}-width`, '1px'), decl(`${side}-style`, 'solid')];
+  if (!parsed.isArbitrary && parsed.value !== null) {
+    // `border-t`, `border-x`: 1px solid on those sides
+    const sides = Object.prototype.hasOwnProperty.call(SIDES, parsed.value) ? SIDES[parsed.value]! : [];
+    if (sides.length) {
+      const widths = sides.map((side) => decl(`${side}-width`, '1px'));
+      const styles = sides.map((side) => decl(`${side}-style`, 'solid'));
+      return [...widths, ...styles];
     }
-    // Bare `border-x` / `border-y`: 1px solid on both sides, like `border-t`.
-    const pair = value === 'x' ? ['border-left', 'border-right'] : value === 'y' ? ['border-top', 'border-bottom'] : null;
-    if (pair !== null) {
-      return [
-        decl(`${pair[0]}-width`, '1px'),
-        decl(`${pair[1]}-width`, '1px'),
-        decl(`${pair[0]}-style`, 'solid'),
-        decl(`${pair[1]}-style`, 'solid'),
-      ];
-    }
-    if (value === 'collapse') return [decl('border-collapse', 'collapse')];
-    if (value === 'separate') return [decl('border-collapse', 'separate')];
+    if (parsed.value === 'collapse') return [decl('border-collapse', 'collapse')];
+    if (parsed.value === 'separate') return [decl('border-collapse', 'separate')];
   }
-  if (parsed.isArbitrary) {
-    // An arbitrary border value is a width only when it looks like a length; otherwise it's a
-    // color.
-    if (isLength(parsed, value)) return [decl('border-width', value)];
-    const color = colorValue(theme, parsed);
-    return color === null ? null : [decl('border-color', color)];
-  }
-  if (Number.isFinite(Number(value)) && value.trim() !== '') {
-    const v = borderWidthPx(parsed);
-    return v === null ? null : [decl('border-width', v)];
-  }
-  if (value === 'solid' || value === 'dashed' || value === 'dotted' || value === 'double' || value === 'hidden' || value === 'none') {
-    return [decl('border-style', value)];
-  }
-
-  const color = colorValue(theme, parsed);
-  return color === null ? null : [decl('border-color', color)];
+  return borderOn(['border'], theme, parsed);
 }
 
-/** Per-side width/style/color — used by `border-t`/`border-r`/`border-b`/`border-l` (distinct from the bare literals above). */
-function borderSideValue(theme: ThemeConfig, parsed: ParsedClass, sideProperty: string): Declaration[] | null {
-  const value = parsed.value;
+/** A width, a style or a color, on each of `sides` (`border`, or `border-left` and `border-right`). */
+function borderOn(sides: string[], theme: ThemeConfig, parsed: ParsedClass): Declaration[] | null {
+  const { value } = parsed;
   if (value === null) return null;
+  const onEachSide = (what: 'width' | 'style' | 'color', setTo: string | null) =>
+    setTo === null ? null : sides.map((side) => decl(`${side}-${what}`, setTo));
+
   if (parsed.isArbitrary) {
     // A length is a width; anything else is a color.
-    if (isLength(parsed, value)) return [decl(`${sideProperty}-width`, value)];
-    const color = colorValue(theme, parsed);
-    return color === null ? null : [decl(`${sideProperty}-color`, color)];
+    return isLength(parsed, value) ? onEachSide('width', value) : onEachSide('color', colorValue(theme, parsed));
   }
-  if (Number.isFinite(Number(value)) && value.trim() !== '') {
-    const v = borderWidthPx(parsed);
-    return v === null ? null : [decl(`${sideProperty}-width`, v)];
-  }
-  if (value === 'solid' || value === 'dashed' || value === 'dotted' || value === 'double' || value === 'hidden' || value === 'none') {
-    return [decl(`${sideProperty}-style`, value)];
-  }
-  const color = colorValue(theme, parsed);
-  return color === null ? null : [decl(`${sideProperty}-color`, color)];
+  if (Number.isFinite(Number(value)) && value.trim() !== '') return onEachSide('width', borderWidthPx(parsed));
+  if (BORDER_STYLES.has(value)) return onEachSide('style', value);
+  return onEachSide('color', colorValue(theme, parsed));
 }
 
-/** Same shape as `borderSideValue`, for the two-sides-at-once `border-x`/`border-y` shorthands. */
-function borderAxisValue(theme: ThemeConfig, parsed: ParsedClass, sideA: string, sideB: string): Declaration[] | null {
-  const value = parsed.value;
-  if (value === null) return null;
-  if (parsed.isArbitrary) {
-    // A length is a width; anything else is a color.
-    if (isLength(parsed, value)) return [decl(`${sideA}-width`, value), decl(`${sideB}-width`, value)];
-    const color = colorValue(theme, parsed);
-    return color === null ? null : [decl(`${sideA}-color`, color), decl(`${sideB}-color`, color)];
-  }
-  if (Number.isFinite(Number(value)) && value.trim() !== '') {
-    const v = borderWidthPx(parsed);
-    return v === null ? null : [decl(`${sideA}-width`, v), decl(`${sideB}-width`, v)];
-  }
-  if (value === 'solid' || value === 'dashed' || value === 'dotted' || value === 'double' || value === 'hidden' || value === 'none') {
-    return [decl(`${sideA}-style`, value), decl(`${sideB}-style`, value)];
-  }
-  const color = colorValue(theme, parsed);
-  return color === null ? null : [decl(`${sideA}-color`, color), decl(`${sideB}-color`, color)];
-}
-
-/** Per-corner/side border-radius property names. */
+/** The corners each side or corner name rounds. */
 function radiusProperties(side: string): string[] | null {
   switch (side) {
     case 't': return ['border-top-left-radius', 'border-top-right-radius'];
@@ -200,17 +150,12 @@ export function resolve(parsed: ParsedClass, theme: ThemeConfig): Declaration[] 
       if (parsed.value === null) return [decl('border-width', '1px'), decl('border-style', 'solid')];
       return borderValue(theme, parsed);
     case 'border-t':
-      return borderSideValue(theme, parsed, 'border-top');
     case 'border-r':
-      return borderSideValue(theme, parsed, 'border-right');
     case 'border-b':
-      return borderSideValue(theme, parsed, 'border-bottom');
     case 'border-l':
-      return borderSideValue(theme, parsed, 'border-left');
     case 'border-x':
-      return borderAxisValue(theme, parsed, 'border-left', 'border-right');
     case 'border-y':
-      return borderAxisValue(theme, parsed, 'border-top', 'border-bottom');
+      return borderOn(SIDES[parsed.utility.slice('border-'.length)]!, theme, parsed);
     case 'rounded': {
       if (parsed.value === null) return [decl('border-radius', '0.25rem')];
       const value = parsed.value;

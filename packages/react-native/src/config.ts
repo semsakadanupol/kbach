@@ -74,9 +74,9 @@ function parseHexRgb(hex: string): [number, number, number] | null {
 function applyOpacityToHex(hex: string, opacityText: string): string {
   const rgb = parseHexRgb(hex);
   if (!rgb) return hex;
-  const a = Number(opacityText) / 100;
-  const clamped = Number.isFinite(a) ? Math.min(1, Math.max(0, a)) : 1;
-  return `rgba(${rgb.join(',')},${clamped})`;
+  const opacity = Number(opacityText) / 100;
+  const alpha = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 1;
+  return `rgba(${rgb.join(',')},${alpha})`;
 }
 
 function resolveColorEntry(value: string, lookup: (name: string) => string | undefined): string {
@@ -84,13 +84,15 @@ function resolveColorEntry(value: string, lookup: (name: string) => string | und
   const name = slash === -1 ? value : value.slice(0, slash);
   const opacity = slash === -1 ? undefined : value.slice(slash + 1);
   const base = lookup(name);
-  if (base === undefined) return value; // not a known color name — a literal CSS value
+  if (base === undefined) return value; // not a color's name: CSS as it is
   return opacity === undefined ? base : applyOpacityToHex(base, opacity);
 }
 
 /** A `{ light, dark }` pair of color values. */
 function isPair(value: unknown): value is { light: string; dark: string } {
-  return typeof value === 'object' && value !== null && typeof (value as { light?: unknown }).light === 'string' && typeof (value as { dark?: unknown }).dark === 'string';
+  if (typeof value !== 'object' || value === null) return false;
+  const { light, dark } = value as { light?: unknown; dark?: unknown };
+  return typeof light === 'string' && typeof dark === 'string';
 }
 
 /**
@@ -141,7 +143,7 @@ function resolveColors(
   return result;
 }
 
-/** Merges a `KbachConfig` into `defaultTheme` — a pure function, no side effects. */
+/** The theme a `KbachConfig` makes, on top of `defaultTheme`. Changes nothing else. */
 export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
   let theme: ThemeConfig = { ...defaultTheme, ...config.theme };
 
@@ -163,7 +165,8 @@ export function resolveKbachConfig(config: KbachConfig): ThemeConfig {
   // top level or under `extend` (where everything else goes, so that's where people put it):
   // both are read, the top-level one winning a name both have
   if (config.compose || config.extend?.compose) {
-    theme = { ...theme, compose: { ...theme.compose, ...composeMap({ ...config.extend?.compose, ...config.compose }) } };
+    const compose = composeMap({ ...config.extend?.compose, ...config.compose });
+    theme = { ...theme, compose: { ...theme.compose, ...compose } };
   }
   if (config.darkMode) {
     theme = { ...theme, darkMode: config.darkMode };

@@ -29,9 +29,9 @@ export interface ThemeConfig {
    */
   fontFamily?: Record<string, string>;
   darkMode: 'attribute' | 'class' | 'media';
-  /** Optional, matching `ContainerConfig`'s own `#[serde(default)]` on the Rust side. */
+  /** Left out, it's the same as `{}`. */
   container?: ContainerConfig;
-  /** Named class bundles (`kbach.config.js`'s `compose`): name -> the classes it stands for (core-engine's compose.rs, jsEngine/compose.ts). */
+  /** Named class bundles (a config's `compose`): name -> the classes it stands for. */
   compose?: Record<string, string>;
 }
 

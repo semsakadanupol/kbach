@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { ICON_STROKE, iconPlan, iconParts, SOLID_STROKE, SPARKLES, type IconNode } from './plan';
-import { ANIMATION_DEFAULTS, ICON_ANIMATIONS, ICON_MOTION_CSS, motionVars, roleAttrs } from './motion';
+import { ICON_STROKE, iconParts, type IconNode } from './drawing';
+import { iconPlan, SPARKLES } from './plan';
+import { SOLID_STROKE } from './solidPlan';
+import { ANIMATION_DEFAULTS, ICON_ANIMATIONS } from './motion';
+import { ICON_MOTION_CSS, motionVars, roleAttrs } from './motionCss';
 import { ICON_SOLID } from './meta.generated';
 import { ICON_PATHS } from './paths';
 import { SOLID_DETAILS } from './solidPaths';

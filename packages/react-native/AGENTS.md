@@ -69,17 +69,19 @@ Then one of two engines makes the style:
 | Android and iOS: Expo Go, development and release builds | JavaScript (`src/jsEngine/`) | Everything React Native can show: see [What works where](#what-works-where) |
 | Expo Web | Rust, as WASM | Everything, as real CSS |
 
-`react-native` is an **optional** peer dependency: your app brings its own. npm
-still refuses a version older than 0.81 (Expo SDK 54), the first with no known security
-holes in it or in what it installs. The range stops below 1000.0.0, a version React Native
-published by accident: without the limit, security scanners judge Kbach by it.
+Your app brings its own `react-native`: use 0.81 (Expo SDK 54) or newer, the first with no
+known security holes in it or in what it installs. npm doesn't check this. `package.json` names
+`react-native` in `peerDependenciesMeta` only, as an optional peer of any version: package
+managers still give Kbach the app's own copy, and security scanners don't list everything React
+Native installs as Kbach's. **Don't remove that entry:** in a pnpm workspace Kbach would then get
+another app's React Native.
 
 ## Variants
 
 | Variant | Works from |
 | :-- | :-- |
 | `dark:`, `not-dark:` | The current color scheme |
-| `sm:` to `2xl:`, `max-md:`, `not-md:`, your own screens | The window width. Every one follows a turned phone or an opened foldable by itself (`usesWidth` in `jsxRuntimeCore.ts` reads the names from the theme) |
+| `sm:` to `2xl:`, `max-md:`, `not-md:`, your own screens | The window width. Every one follows a turned phone or an opened foldable by itself (`reactiveElement.ts` reads the names from the theme) |
 | `min-[500px]:`, `max-[30rem]:` | The window width, in px or rem |
 | `active:` | Press state, on `Pressable` |
 | `hover:` | Mouse or trackpad only |
@@ -233,7 +235,11 @@ A new export needs a line on the docs' React Native API page (checked there).
 | File in `src/` | Job |
 | :-- | :-- |
 | `babel-plugin.js` | The two changes in [How it works](#how-it-works) |
-| `jsxRuntimeCore.ts` | Reads props, and decides what makes an element redraw |
+| `jsxRuntimeCore.ts` | Android and iOS: reads an element's props, and styles it or makes it a `ReactiveElement` |
+| `reactiveElement.ts` | Which classes make an element redraw, and the component that does |
+| `stateVariants.ts` | Settles `hover:`, `focus:`, `disabled:`… before the engine runs |
+| `elementStyle.ts` | The `style` for a class string: dynamic tokens, percent sizes, the element's own style |
+| `jsxRuntimeCoreWeb.ts` | The same for Expo Web, where classes become real CSS |
 | `nativeBridge.ts` | Runs the JavaScript engine, with a cache and the dev warnings |
 | `jsEngine/` | The JavaScript engine |
 

@@ -6,7 +6,7 @@
  * plugin no long-lived watcher the way Vite does, so state might not survive between rebuilds.
  */
 import postcss from 'postcss';
-import type { Plugin as PostcssPlugin, Root, ChildNode, Comment } from 'postcss';
+import type { Plugin as PostcssPlugin, Result, Root, ChildNode, Comment } from 'postcss';
 import { existsSync } from 'fs';
 import { resolve as resolvePath } from 'path';
 import { createKbachStaticCssEngine } from '../staticCss/engine';
@@ -21,7 +21,7 @@ export interface KbachPostcssPluginOptions {
    * under where PostCSS runs.
    */
   root?: string;
-  /** Same as `KbachPluginOptions.theme` (vite-plugin/index.ts) — see its own doc comment. */
+  /** Same as `KbachPluginOptions.theme` (vite-plugin/index.ts). */
   theme?: ThemeConfig;
   /** Same as `KbachPluginOptions.config`. */
   config?: KbachConfig;
@@ -38,21 +38,16 @@ function isKbachMarker(node: ChildNode | undefined, text: string): node is Comme
   return !!node && node.type === 'comment' && node.text === text;
 }
 
-/** Where the `kbach:start` / `kbach:end` markers sit among `root`'s top-level nodes (-1: not there). */
-function findMarkers(root: Root): { start: number; end: number } {
-  const nodes = root.nodes;
-  let start = -1;
-  let end = -1;
-  for (let i = 0; i < nodes.length; i++) {
-    if (start === -1 && isKbachMarker(nodes[i], KBACH_START_TEXT)) {
-      start = i;
-      continue;
-    }
-    if (start !== -1 && isKbachMarker(nodes[i], KBACH_END_TEXT)) {
-      end = i;
-      break;
-    }
-  }
+/** The markers' positions among the file's top-level nodes (-1: not there). */
+interface Markers {
+  start: number;
+  end: number;
+}
+
+function findMarkers(root: Root): Markers {
+  const start = root.nodes.findIndex((node) => isKbachMarker(node, KBACH_START_TEXT));
+  if (start === -1) return { start, end: -1 };
+  const end = root.nodes.findIndex((node, i) => i > start && isKbachMarker(node, KBACH_END_TEXT));
   return { start, end };
 }
 
@@ -60,16 +55,38 @@ function findMarkers(root: Root): { start: number; end: number } {
  * Replaces what's between `/* kbach:start *\/` and `/* kbach:end *\/` with `generatedCss`, the same
  * markers the Vite plugin uses.
  */
-function spliceGeneratedCss(root: Root, { start, end }: { start: number; end: number }, generatedCss: string): void {
+function spliceGeneratedCss(root: Root, { start, end }: Markers, generatedCss: string): void {
   const nodes = root.nodes;
   for (const stale of nodes.slice(start + 1, end)) stale.remove();
 
   const parsed = postcss.parse(generatedCss);
-  const newNodes: ChildNode[] = [...parsed.nodes]; // snapshot — reparenting below mutates parsed.nodes in place
   let after: ChildNode = nodes[start]!;
-  for (const node of newNodes) {
+  // (a copy of the list: moving a node out of `parsed` changes `parsed.nodes`)
+  for (const node of [...parsed.nodes]) {
     root.insertAfter(after, node);
     after = node;
+  }
+}
+
+function warnHalfMarkers(file: string | undefined): void {
+  const where = gray(`marker pair is in ${file ?? 'this file'} — nothing was generated.`);
+  const fix = gray("put both markers in the file, kbach:start first (the same convention as the Vite plugin's kbach.css).");
+  const markers = `${highlight('/* kbach:start */')}${gray(' / ')}${highlight('/* kbach:end */')}`;
+  // eslint-disable-next-line no-console
+  console.warn(`${kbachTag()} ${gray('Only half of the')} ${markers} ${where}\n  ${bold('fix:')} ${fix}`);
+}
+
+/** Tells the bundler which files this CSS depends on, so that saving one rebuilds it. */
+function watchSources(result: Result, projectRoot: string, includeDirs: string[]): void {
+  // every file in the scanned folders (`dir-dependency`: webpack and Turbopack follow it, as for
+  // Tailwind)
+  for (const dir of includeDirs) {
+    result.messages.push({ type: 'dir-dependency', plugin: 'kbach', dir: resolvePath(projectRoot, dir), glob: '**/*' });
+  }
+  // the config, which loadConfigFile reads fresh on each run, past Node's cache
+  for (const name of ['kbach.config.js', 'kbach.config.mjs', 'kbach.config.cjs']) {
+    const file = resolvePath(projectRoot, name);
+    if (existsSync(file)) result.messages.push({ type: 'dependency', plugin: 'kbach', file });
   }
 }
 
@@ -92,44 +109,23 @@ export default function kbachPostcss(options: KbachPostcssPluginOptions = {}): P
       const hasEnd = root.nodes.some((n) => isKbachMarker(n, KBACH_END_TEXT));
       if (!hasStart && !hasEnd) return;
       if (markers.end === -1) {
-        // eslint-disable-next-line no-console
-        console.warn(
-          `${kbachTag()} ${gray('Only half of the')} ${highlight('/* kbach:start */')}${gray(' / ')}${highlight('/* kbach:end */')} ${gray('marker pair is in ' + (result.opts.from ?? 'this file') + ' — nothing was generated.')}\n  ${bold('fix:')} ${gray("put both markers in the file, kbach:start first (the same convention as the Vite plugin's kbach.css).")}`,
-        );
+        warnHalfMarkers(result.opts.from);
         return;
       }
-      const projectRoot = options.root ?? process.cwd();
-      const theme = await resolveEffectiveTheme(projectRoot, options);
-      const includeDirs = options.include ?? DEFAULT_SCAN_DIRS;
-      const safelist = options.safelist ?? [];
 
+      const projectRoot = options.root ?? process.cwd();
+      const includeDirs = options.include ?? DEFAULT_SCAN_DIRS;
       const engine = createKbachStaticCssEngine({
         root: projectRoot,
-        theme,
+        theme: await resolveEffectiveTheme(projectRoot, options),
         includeDirs,
-        safelist,
+        safelist: options.safelist ?? [],
       });
       engine.scanProjectCssSelectorsOnce();
       engine.initialScan();
       engine.processSafelist();
 
-      // Tells the bundler this CSS depends on every file in the scanned folders, so editing a .tsx
-      // rebuilds it (`dir-dependency`, which webpack and Turbopack honor, as for Tailwind).
-      for (const dir of includeDirs) {
-        result.messages.push({
-          type: 'dir-dependency',
-          plugin: 'kbach',
-          dir: resolvePath(projectRoot, dir),
-          glob: '**/*',
-        });
-      }
-      // And on kbach.config.*, so saving it rebuilds the CSS with the new
-      // theme (loadConfigFile reads it fresh each run, past Node's cache).
-      for (const name of ['kbach.config.js', 'kbach.config.mjs', 'kbach.config.cjs']) {
-        const file = resolvePath(projectRoot, name);
-        if (existsSync(file)) result.messages.push({ type: 'dependency', plugin: 'kbach', file });
-      }
-
+      watchSources(result, projectRoot, includeDirs);
       spliceGeneratedCss(root, markers, engine.generateCSS());
     },
   };

@@ -109,7 +109,7 @@ export function getGlobalThemeMode(): ThemeMode {
   return mode;
 }
 
-/** Explicit user choice — persisted, and takes priority over any later `<ThemeProvider defaultMode>` seed (see `seedDefaultMode` below). */
+/** The reader's own choice: saved, and it wins over a later `<ThemeProvider defaultMode>` (`seedDefaultMode`). */
 export function setGlobalThemeMode(nextMode: ThemeMode): void {
   mode = nextMode;
   isDark = resolveIsDark(nextMode);

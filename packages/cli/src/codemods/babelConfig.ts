@@ -5,24 +5,26 @@ import { b, isModuleExports, isString, isWired, n, patchSource, pluginsProperty,
  * }` (arrow functions too), or the plain `module.exports = {…}`. Anything else is null.
  */
 function findExportedConfigObject(ast: any): any {
-  let target: any = null;
+  let config: any = null;
   visit(ast, {
     visitAssignmentExpression(path: any) {
       const { left, right } = path.node;
-      if (isModuleExports(left)) {
-        const isFunction = n.FunctionExpression.check(right) || n.ArrowFunctionExpression.check(right);
-        const value: any = isFunction ? right.body : right;
-        if (n.ObjectExpression.check(value)) {
-          target = value;
-        } else if (n.BlockStatement.check(value)) {
-          const returned: any = value.body.find((s: any) => n.ReturnStatement.check(s) && n.ObjectExpression.check(s.argument));
-          if (returned) target = returned.argument;
-        }
-      }
+      if (isModuleExports(left)) config = configObjectIn(right) ?? config;
       this.traverse(path);
     },
   });
-  return target;
+  return config;
+}
+
+/** The object `exported` is, or the one it returns. */
+function configObjectIn(exported: any): any {
+  const isFunction = n.FunctionExpression.check(exported) || n.ArrowFunctionExpression.check(exported);
+  const value: any = isFunction ? exported.body : exported;
+  if (n.ObjectExpression.check(value)) return value;
+  if (!n.BlockStatement.check(value)) return null;
+
+  const returnsObject = (s: any) => n.ReturnStatement.check(s) && n.ObjectExpression.check(s.argument);
+  return (value.body.find(returnsObject) as any)?.argument ?? null;
 }
 
 /**
@@ -36,7 +38,8 @@ export function patchBabelConfigPlugin(source: string, pluginEntry: string): Pat
 
     const plugins = pluginsProperty(config);
     if (!plugins) {
-      config.properties.push(b.objectProperty(b.identifier('plugins'), b.arrayExpression([b.stringLiteral(pluginEntry)])));
+      const onlyKbach = b.arrayExpression([b.stringLiteral(pluginEntry)]);
+      config.properties.push(b.objectProperty(b.identifier('plugins'), onlyKbach));
       return true;
     }
     if (!n.ArrayExpression.check(plugins.value)) return '"plugins" exists but is not a plain array';

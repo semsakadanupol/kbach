@@ -5,7 +5,10 @@
  */
 
 /** A word after which a `/` starts a regex, not a division. */
-const REGEX_AFTER_WORD = /(?:^|[^\w$.])(?:return|typeof|case|in|of|delete|void|throw|new|do|else|yield|await|instanceof|default)$/;
+const REGEX_AFTER_WORD =
+  /(?:^|[^\w$.])(?:return|typeof|case|in|of|delete|void|throw|new|do|else|yield|await|instanceof|default)$/;
+/** A character after which a `/` starts a regex. */
+const REGEX_AFTER_CHAR = /[=(,[:;!&|?{+\-*%~^]/;
 
 /** Index of the last character before `i` that isn't a space or a line break, or -1. */
 function lastCodeIndex(code: string, i: number): number {
@@ -14,18 +17,20 @@ function lastCodeIndex(code: string, i: number): number {
   return p;
 }
 
+/** Whether a `/` after the code character at `p` starts a regex. */
+function canStartRegex(code: string, p: number): boolean {
+  if (p < 0) return true;
+  if (code[p] === '>') return code[p - 1] === '='; // `=>`, not the end of a tag
+  return REGEX_AFTER_CHAR.test(code[p]!) || REGEX_AFTER_WORD.test(code.slice(Math.max(0, p - 11), p + 1));
+}
+
 /**
  * The index just after the regex literal starting at `i` (a `/`), without its flags, or -1 when
  * it's not one: a division, or `</p>`, `<br />`. Decided by what comes before it, and only for a
  * regex closed on its own line. After `)` or `}` it's a division, the common case.
  */
 export function regexEnd(code: string, i: number): number {
-  const p = lastCodeIndex(code, i);
-  if (p >= 0) {
-    const prev = code[p]!;
-    const starts = prev === '>' ? code[p - 1] === '=' : /[=(,[:;!&|?{+\-*%~^]/.test(prev) || REGEX_AFTER_WORD.test(code.slice(Math.max(0, p - 11), p + 1));
-    if (!starts) return -1;
-  }
+  if (!canStartRegex(code, lastCodeIndex(code, i))) return -1;
   let inSet = false;
   for (let j = i + 1; j < code.length && code[j] !== '\n'; j++) {
     const ch = code[j];

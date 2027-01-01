@@ -64,7 +64,7 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   `SOLID_STROKE`, 2.25, in solid. There's no `strokeWidth`
   prop or `stroke-width` attribute.
 - **Solid is worked out from the outline; single parts may be drawn again.** `solidJobs()` (`geometry.ts`,
-  run by `npm run meta`) gives each part a job from its shape and what it touches, and `plan.ts`
+  run by `npm run meta`) gives each part a job from its shape and what it touches, and `solidPlan.ts`
   draws the jobs with one mask:
 
   | Job | For | In solid |
@@ -95,9 +95,9 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
     shape its inner lines would cut into slices (a globe, a ball, a gem, a map): that icon is a
     bold outline, all `L`, with a middle that is a thing of its own filled (a wheel's hub, the
     knob of `toggle-off`, which also tells it from `toggle-on`). Devices stay filled, as a family.
-  - Where a gap runs straight out through an edge its mouth is rounded (`mouths()` in `plan.ts`;
+  - Where a gap runs straight out through an edge its mouth is rounded (`roundedMouth()` in `solidPlan.ts`;
     `through` has an absolute `L` there, a relative `l` where it leaves slantwise).
-  - A dot cut out is `SOLID_DOT`, bigger than it is drawn, or it closes up at 16px.
+  - A dot cut out is `DOT`, bigger than it is drawn, or it closes up at 16px.
 - **Where filling the outline can't look right, draw the part again** in `SOLID_PATHS`
   (`solidPaths.ts`): a page's fold with a gap beside it, a bus's windscreen, a truck's cab. Each
   part keeps its place and its meaning, so `animate="auto"` moves it as before, and the icon
@@ -120,11 +120,11 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   above the icon match, and Expo Router's server tree doesn't, so every mask became a
   hydration mismatch. Two icons alike share the hashed id until then, which is harmless:
   their masks are alike. `hydrate.test.tsx` covers it.
-- **On the web the animations are CSS**, `ICON_MOTION_CSS` in `motion.ts`, injected once
+- **On the web the animations are CSS**, `ICON_MOTION_CSS` in `motionCss.ts`, injected once
   (`<style id="kb-icon-motion">`). The svg carries `data-kb-animate` and `data-kb-trigger`, and
   the options as `--kb-icon-duration`, `--kb-icon-delay` and `--kb-icon-repeat`.
   `prefers-reduced-motion` stops every animation. The numbers are shared with the phone's
-  renderer: change one in `motion.ts` or `plan.ts`, not in a renderer.
+  renderer: change one in `motion.ts`, `moves.ts` or `water.ts`, not in a renderer.
 - **`draw`** gives each line `pathLength="1"` and a dash that starts further back the later its
   part comes (`drawFrom`), so all lines share one round and a loop has no seam. On a look with a
   fill (`drawsWater`) the outline is drawn first, then water rises (`waterPlan`): under its edge
@@ -142,7 +142,7 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   `overflow:visible`, and a phone draws a larger Svg over the same spot (`ROOM`), as an Svg
   there always cuts at its edge. `own.test.ts` keeps every icon within 2.5 of the box.
 - **`auto` is a motion for each icon.** `motions.ts` has one recipe an icon, made of the moves in
-  `own.ts` (`swing`, `slide`, `redraw`…), by the parts' places in the path. `ownFrames` turns it
+  `moves.ts` (`swing`, `slide`, `redraw`…), by the parts' places in the path. `ownFrames` (`own.ts`) turns it
   into frames of matrix, opacity and dash; the web writes them as keyframes, for the icons that
   play it only (`iconMotionCss`, `<style id="kb-own-<name>">`, about 4 KB each), and a phone
   gives them to `<Moving>`. **The web's keyframes are written as `rotate()`, `scale()` and so on,
@@ -212,7 +212,8 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
   in the others too. `id` (`<BrandIcon>`, `brandPlan`, `brandSvg`) gives a drawing ids of its
   own; `<kb-brand>` gives each element its own. On a phone, react-native-svg draws each
   element by its name (`linearGradient` → `LinearGradient`); one it lacks (filters, in an
-  older version) is left out.
+  older version) is left out. It reads a gradient offset of `.5` as 0, so `brandsNative.tsx`
+  writes `0.5`.
 - **Hidden from screen readers** unless titled: `title` on `<BrandIcon>`, `label` on
   `<kb-brand>`. `brandTitle(name)` gives the brand's own spelling ("YouTube").
 - **`<BrandIcon>` has no hooks,** so it renders on the server as it is (no `"use client"`).
@@ -249,19 +250,29 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `src/solid.ts` | `SOLID_OVERRIDES`: the hints for solid, where geometry can't tell a part's job. Only `npm run meta` and the tests read it |
 | `src/kindOverrides.ts` | The kinds `classify()` gets wrong, one string per icon. Build and test only |
 | `src/solidPaths.ts` | `SOLID_PATHS`: the parts drawn another way in solid. `SOLID_DETAILS`: the small cut in a plain body. Ships |
-| `src/geometry.ts` | Parses, samples and measures paths; `classify()` guesses each part's kind and `solidJobs()` its job. Only `parsePath` and `sample` ship (morph.ts, own.ts) |
+| `src/geometry.ts` | Parses, samples and measures paths; `classify()` guesses each part's kind and `solidJobs()` its job. Only `parsePath` and `sample` ship. **No imports:** `npm run meta` runs it in Node as it is |
 | `scripts/htmlData.mjs`, `scripts/html-data.mjs` | The last step of a build: `dist/html-data.json`, what an HTML editor suggests for `<kb-icon>` and `<kb-brand>` (VS Code's custom data). The VS Code extension and the docs' playground take it from there. A new attribute on an element must be added there: `src/htmlData.test.ts` compares them |
 | `scripts/meta.mts` | `npm run meta`: writes `src/meta.generated.ts` from the three above |
 | `src/meta.generated.ts` | `ICON_KINDS`, `ICON_SOLID` (each part's job in solid) and `ICON_LENGTHS`. Generated: don't edit it |
-| `src/plan.ts` | `iconPlan()`: the nodes for one icon in one look, plus the sparkle stars; `waterPlan()`: two looks with water between them |
+| `src/plan.ts` | `iconPlan()`: the nodes for one icon in one look, plus the sparkle stars |
+| `src/drawing.ts` | What every plan is made of: the node types, an icon's parts, the pens and `ICON_STROKE` |
+| `src/solidPlan.ts` | The solid look: its parts, and the mask with what's cut out |
+| `src/water.ts` | `waterPlan()`: two looks with water between them |
 | `src/svg.ts`, `src/svgText.ts` | `iconSvg()`: one icon as a whole `.svg` file's text (xmlns, size, `color`, masks named `kb-<name>-<look>-…`). Still, unless `animate` marks it as `<Icon>` would (same classes and data attributes, through `roleAttrs`); the page then needs the CSS (`ICON_MOTION_CSS`, `iconMotionCss`). `svgText.ts` turns nodes into markup and has no imports, so `brandSvg()` uses it without the icons |
-| `src/motion.ts` | The animation and trigger names, their defaults and shared timings, `ICON_MOTION_CSS` and `iconMotionCss()` |
+| `src/motion.ts` | The animation and trigger names, their defaults and shared timings |
+| `src/motionCss.ts` | The web's side of it: `ICON_MOTION_CSS`, `iconMotionCss()`, and the attributes and variables they read |
 | `src/motions.ts` | `ICON_MOTIONS`: how each icon moves with `animate="auto"`. **One recipe an icon** |
-| `src/own.ts` | The moves recipes are made of, and `ownFrames()` |
-| `src/morph.ts`, `src/morphDom.ts` | `Morph`: the frames from one icon or look to another; and the clock that plays them on a web page |
+| `src/moves.ts` | The moves recipes are made of |
+| `src/own.ts` | `ownFrames()`: a recipe as frames |
+| `src/morph.ts` | `Morph`: the frames from one icon or look to another |
+| `src/morphShapes.ts`, `src/morphMatch.ts`, `src/morphBend.ts`, `src/morphNodes.ts` | Its steps: an icon's shapes as points; which shape becomes which; the shapes part of the way; and those as nodes |
+| `src/morphDom.ts` | The clock that plays a morph on a web page |
 | `src/dom.tsx` | `DomIcon`: an `<svg>` from the plan, with the motion attributes. Used by React and Expo Web |
 | `src/react.tsx` | `<Icon>` for React DOM. A client component (hooks, `"use client"` banner) |
-| `src/native.tsx` | `<Icon>` for Android and iOS, with react-native-svg and `Animated` |
+| `src/native.tsx` | `<Icon>` for Android and iOS, with react-native-svg |
+| `src/nativeBoxMotion.tsx` | On a phone, the animations that move the whole icon (`Animated`), `ping` and `sparkle` |
+| `src/nativePartMotion.ts` | On a phone, how each part moves in `auto`, `draw` and `fill` |
+| `src/useMorph.ts` | `morph` on a phone |
 | `src/nativeParts.tsx` | The clock and `<Moving>`: how a phone moves an icon's parts, without `Animated` |
 | `src/native.web.tsx` | `<Icon>` for Expo Web: `DomIcon` carrying Kbach's `dataSet`, so its classes are real CSS. No react-native-svg |
 | `src/nativeTypes.ts` | The props both React Native versions take |
@@ -308,8 +319,9 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 
 `react`, `react-native` and `react-native-svg` are all **optional** peers: the
 HTML script needs none of them, React needs only `react`, and only phone builds
-need react-native-svg (`npx expo install react-native-svg`). `react-native` starts at
-0.81 and stops below 1000.0.0, a version published by accident, as in `kbach-react-native`.
+need react-native-svg (`npx expo install react-native-svg`). `react-native` (0.81 or
+newer) and `react-native-svg` (13 or newer) are in `peerDependenciesMeta` only, for the reason in
+`kbach-react-native`'s AGENTS.md.
 
 ## Adding an icon
 

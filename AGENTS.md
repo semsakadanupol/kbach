@@ -287,8 +287,10 @@ through `dist-node/`. A change to how a class looks on a phone goes in both.
 - **`core-engine#build` has `"cache": false` in `turbo.json`.** Keep it: turbo would
   restore only `dist/`, not `dist-node/`, and doesn't see the root `Cargo.lock`.
 - **Changed a Rust dependency?** Run `generate-rust-notices.mjs`, then
-  `generate-notices.mjs <package>/THIRD_PARTY_NOTICES.md` for each package. Edit only
-  the root `THIRD_PARTY_NOTICES.md`; the packages' copies are generated.
+  `generate-notices.mjs packages/vscode-extension/THIRD_PARTY_NOTICES.md`, and build the
+  packages. Edit only the root `THIRD_PARTY_NOTICES.md`; the copies are generated. The npm
+  packages get theirs as `dist/THIRD_PARTY_LICENSES.txt`, from their builds: **don't put the
+  `.md` at the top of an npm package**, Socket scored their license 80 with it.
   Build the engine first: the script searches the `.wasm` for `unicode-ident`'s data, and lists
   its Unicode license only if it finds some.
 - **Keep each package's `README.md` at 100 lines or more.** Socket's Quality score counts
@@ -314,10 +316,10 @@ should find 0.
 - **No install scripts, no `eval`, no minified code** in any package, and no runtime
   dependencies except `kbach-core-engine` in `kbach-react`.
 - **A peer dependency's range starts at a version without known holes,** since a scanner
-  judges the oldest one it allows: Vite 6.4.6, 7.3.8 and 8.1.7, PostCSS 8.5.18, React Native
-  0.81. When a hole is found in one, raise it, and the versions on the docs' Installation page.
-- **React Native's range also ends below 1000.0.0.** That version is on npm by accident, with old
-  dependencies that have known holes, and Socket judges the highest version a range allows.
+  judges the oldest one it allows: Vite 6.4.6, 7.3.8 and 8.1.7, PostCSS 8.5.18. When a hole is found in one, raise it, and the versions on the docs' Installation page.
+- **`react-native` and `react-native-svg` are in `peerDependenciesMeta` only,** never in
+  `peerDependencies`: there, Socket lists all they install as Kbach's alerts. **Keep the
+  `peerDependenciesMeta` entries:** they make pnpm give each app's own copy.
 - **Some reports are what the package is for:** the CLI starts your package manager and writes files,
   the plugins read your project, and the web engine fetches its `.wasm`.
 
@@ -333,6 +335,12 @@ playground and class tables use it) and the JavaScript one that phones run
 (`react-native/src/jsEngine/`). `parity.test.ts` there compares them. Add a case
 for every change that reaches native.
 
+- **Files** (`core-engine/src/`): `lib.rs` has the functions JavaScript calls, and only joins
+  the parts above. In `css.rs`, `VariantEffects` collects what a class's variants do to its rule
+  (selector, wrappers, order). In `resolve_style.rs`, `StyleBuilder` turns declarations into a
+  style object. Tests through the public functions are in `tests/`, a module's own in its file.
+- **The tables are laid out by hand,** one line an entry: don't run `cargo fmt`, which makes them
+  thousands of lines.
 - **Rule order** (`build_rule`): the highest variant tier, then the second and
   third as small tie-breaks, so `dark:active:` always beats `dark:hover:`.
 - **Older browsers** (`fallbacks` in `css.rs`): every declaration passes through

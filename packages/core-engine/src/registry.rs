@@ -55,7 +55,8 @@ const BASE: ModifierDef = ModifierDef {
 pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::new(|| {
     let mut m = HashMap::new();
 
-    // ── Interactive pseudo-classes (tier 10) ──────────────────────────────── Hover applies only
+    // ── Interactive pseudo-classes (tier 10) ───────
+    // Hover applies only
     // where the primary input can hover (Tailwind v4): on a touch screen `:hover` sticks after a
     // tap until the next one.
     m.insert("hover", ModifierDef { pseudo: Some(":hover"), media_query: Some(HOVER_MEDIA), order: 10.0, ..BASE });
@@ -100,7 +101,8 @@ pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::n
     m.insert("even", ModifierDef { pseudo: Some(":nth-child(even)"), order: 5.4, ..BASE });
     m.insert("empty", ModifierDef { pseudo: Some(":empty"), order: 5.45, ..BASE });
 
-    // ── Native element-state attributes (tier 6) ──────────────────────────── `open:` also matches
+    // ── Native element-state attributes (tier 6) ───────
+    // `open:` also matches
     // an open popover and anything `:open` (Tailwind v4); inside `:is()` a browser that doesn't
     // know `:open` skips just that part. `inert:` reaches the descendants of an inert element,
     // which are inert too.
@@ -119,7 +121,8 @@ pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::n
     m.insert("*", ModifierDef { descendant_selector: Some(" > *"), order: 19.0, ..BASE });
     m.insert("**", ModifierDef { descendant_selector: Some(" *"), order: 19.1, ..BASE });
 
-    // ── Static ARIA shortcuts (tier 17.1-17.9) ────────────────────────────── `aria-expanded:`
+    // ── Static ARIA shortcuts (tier 17.1-17.9) ───────
+    // `aria-expanded:`
     // means `&[aria-expanded="true"]`. The general `aria-[...]` form is in `resolve_dynamic`.
     m.insert("aria-checked", ModifierDef { pseudo: Some("[aria-checked=\"true\"]"), order: 17.1, ..BASE });
     m.insert("aria-disabled", ModifierDef { pseudo: Some("[aria-disabled=\"true\"]"), order: 17.2, ..BASE });
@@ -170,17 +173,16 @@ pub static MODIFIERS: LazyLock<HashMap<&'static str, ModifierDef>> = LazyLock::n
     m.insert("rtl", ModifierDef { pseudo: Some(":dir(rtl)"), order: 17.95, ..BASE });
     m.insert("ltr", ModifierDef { pseudo: Some(":dir(ltr)"), order: 17.96, ..BASE });
 
-    // ── Screen sizes (tier 40+, outermost; see css.rs) ────────────────────── The width comes from
-    // theme.screens when the CSS is built; these orders only put screen sizes after every other
-    // tier, in ascending order.
+    // ── Screen sizes (tier 40+, outermost; see css.rs) ─────────────────────
+    // The width comes from theme.screens when the CSS is built; these orders only put screen sizes
+    // after every other tier, in ascending order.
     m.insert("sm", ModifierDef { is_responsive: true, order: 40.0, ..BASE });
     m.insert("md", ModifierDef { is_responsive: true, order: 41.0, ..BASE });
     m.insert("lg", ModifierDef { is_responsive: true, order: 42.0, ..BASE });
     m.insert("xl", ModifierDef { is_responsive: true, order: 43.0, ..BASE });
     m.insert("2xl", ModifierDef { is_responsive: true, order: 44.0, ..BASE });
 
-    // ── starting-style (tier 46, real Tailwind v4's enter/exit-transition
-    // variant) ────────────────────────────────────────────────────────────
+    // ── starting-style (tier 46): Tailwind v4's variant for enter and exit transitions ───────
     m.insert("starting", ModifierDef { starting_style: true, order: 46.0, ..BASE });
 
     m

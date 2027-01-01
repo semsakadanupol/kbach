@@ -1,5 +1,7 @@
-import { effectOf, motionData, motionVars, roleAttrs, type IconAnimation, type IconTrigger, type MotionOptions } from './motion';
-import { ICON_STROKE, iconParts, iconPlan, type IconNode, type IconVariant } from './plan';
+import { effectOf, type IconAnimation, type IconTrigger, type MotionOptions } from './motion';
+import { motionData, motionVars, roleAttrs } from './motionCss';
+import { ICON_STROKE, iconParts, type IconNode, type IconVariant } from './drawing';
+import { iconPlan } from './plan';
 import { nodesText, svgFile } from './svgText';
 
 export type IconSvgOptions = MotionOptions & {

@@ -49,7 +49,10 @@ const VALUE_PREFIXES: readonly string[] = [
   'from-', 'via-', 'to-',
 ];
 
-/** Sentinel utility name for arbitrary properties (`[mask-type:luminance]`) — web-only in practice (RN has no arbitrary-CSS-property concept), kept here for parser parity. */
+/**
+ * The utility name of an arbitrary property (`[mask-type:luminance]`). React Native has no use for
+ * one; it's here so this parser gives the same as parser.rs.
+ */
 export const ARBITRARY_PROPERTY_SENTINEL = '[arbitrary-property]';
 
 export interface ParsedClass {
@@ -82,7 +85,7 @@ export interface ParsedClass {
   modifier?: string | null;
 }
 
-/** Rejects arbitrary values that could smuggle extra CSS declarations/selectors — a value containing `{`, `}`, or `;`. Only used within this file — not part of the jsEngine's public surface. */
+/** Refuses `{`, `}` and `;`, which could add CSS of their own. */
 function isSafeArbitraryValue(value: string): boolean {
   return !value.includes('{') && !value.includes('}') && !value.includes(';');
 }
@@ -195,7 +198,10 @@ function splitTypeHint(raw: string): [string | null, string] {
   return [null, raw];
 }
 
-/** `(--gap)` -> `[var(--gap)]`, `(length:--x)` -> `[length:var(--x)]`, `(--b)/50` -> `[var(--b)]/50` (parser.rs `paren_var_shorthand`). */
+/**
+ * `(--gap)` -> `[var(--gap)]`, `(length:--x)` -> `[length:var(--x)]`, `(--b)/50` -> `[var(--b)]/50`
+ * (parser.rs `paren_var_shorthand`).
+ */
 function parenVarShorthand(value: string): string | null {
   const m = /^\((?:([a-z-]+):)?--([A-Za-z0-9_-]+)\)(\/.*)?$/.exec(value);
   if (!m) return null;
@@ -296,9 +302,11 @@ function expandThemeFunctions(raw: string): string {
       if (slash === -1) {
         out += arg;
       } else {
+        const color = arg.slice(0, slash).trim();
         const alpha = arg.slice(slash + 1).trim();
-        const n = strictNumber(alpha);
-        out += `color-mix(in srgb, ${arg.slice(0, slash).trim()} ${n !== null ? `${trimNumber(n * 100)}%` : alpha}, transparent)`;
+        const fraction = strictNumber(alpha);
+        const amount = fraction === null ? alpha : `${trimNumber(fraction * 100)}%`;
+        out += `color-mix(in srgb, ${color} ${amount}, transparent)`;
       }
     }
     rest = rest.slice(close + 1);
@@ -306,11 +314,12 @@ function expandThemeFunctions(raw: string): string {
   return out + rest;
 }
 
-const COLOR_FUNCTIONS = ['rgb(', 'rgba(', 'hsl(', 'hsla(', 'hwb(', 'lab(', 'lch(', 'oklab(', 'oklch(', 'color(', 'color-mix(', 'var('];
+/** Also `var(`, which may hold a color. */
+const COLOR_FUNCTION = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|var)\(/;
 
 /** Hex, a color function, var(), or a bare word (parser.rs `looks_like_color`). */
 function looksLikeColor(value: string): boolean {
-  return value.startsWith('#') || COLOR_FUNCTIONS.some((f) => value.startsWith(f)) || /^[A-Za-z]+$/.test(value);
+  return value.startsWith('#') || COLOR_FUNCTION.test(value) || /^[A-Za-z]+$/.test(value);
 }
 
 /** rgba() for #rgb/#rrggbb with a known alpha, color-mix() otherwise (parser.rs `color_with_opacity`). */
@@ -321,11 +330,12 @@ export function colorWithOpacity(color: string, alpha: Alpha): string {
     const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
     return `rgba(${r},${g},${b},${trimNumber(alpha.fraction)})`;
   }
-  return `color-mix(in srgb, ${color} ${'fraction' in alpha ? `${trimNumber(alpha.fraction * 100)}%` : alpha.raw}, transparent)`;
+  const amount = 'fraction' in alpha ? `${trimNumber(alpha.fraction * 100)}%` : alpha.raw;
+  return `color-mix(in srgb, ${color} ${amount}, transparent)`;
 }
 
 /**
- * Splits on ':' except inside `[...]`. Exported so jsxRuntimeCore.ts splits variants the same way.
+ * Splits on ':' except inside `[...]`. Exported so stateVariants.ts splits variants the same way.
  */
 export function splitRespectingBrackets(token: string): string[] {
   const parts: string[] = [];
@@ -346,9 +356,8 @@ export function splitRespectingBrackets(token: string): string[] {
 }
 
 export function parseClass(token: string): ParsedClass {
-  const parts = splitRespectingBrackets(token);
-  let base = parts.pop() ?? token;
-  const modifiers = parts;
+  const modifiers = splitRespectingBrackets(token);
+  let base = modifiers.pop() ?? token;
 
   // `!p-4`, and Tailwind v4's `p-4!` (important at the end).
   const important = base.startsWith('!') || (base.length > 1 && base.endsWith('!'));
@@ -364,27 +373,21 @@ export function parseClass(token: string): ParsedClass {
     base = base.slice(1);
   }
 
-  // Arbitrary properties (`[prop:value]`), checked before the prefixes since no prefix starts with
-  // `[`.
-  if (base.length >= 2 && base.startsWith('[') && base.endsWith(']')) {
-    const raw = base.slice(1, -1);
-    const colonIdx = raw.indexOf(':');
-    if (colonIdx !== -1) {
-      const property = raw.slice(0, colonIdx);
-      const rawValue = raw.slice(colonIdx + 1);
-      if (property !== '' && rawValue !== '' && isSafeArbitraryValue(raw)) {
-        const value = normalizeMathWhitespace(expandThemeFunctions(rawValue.replace(/_/g, ' ')));
-        return {
-          modifiers,
-          utility: ARBITRARY_PROPERTY_SENTINEL,
-          value: `${property}:${value}`,
-          isArbitrary: true,
-          important,
-          negative,
-          original: token,
-        };
-      }
-    }
+  // The class with no value (`flex`). The forms below fill in the rest.
+  const plain: ParsedClass = {
+    modifiers,
+    utility: base,
+    value: null,
+    isArbitrary: false,
+    important,
+    negative,
+    original: token,
+  };
+
+  // Checked before the prefixes since no prefix starts with `[`.
+  const property = parseArbitraryProperty(inBrackets(base));
+  if (property !== null) {
+    return { ...plain, utility: ARBITRARY_PROPERTY_SENTINEL, value: property, isArbitrary: true };
   }
 
   for (const prefix of VALUE_PREFIXES) {
@@ -394,63 +397,56 @@ export function parseClass(token: string): ParsedClass {
     // `p-(--gap)` -> `p-[var(--gap)]`, and split off the modifier after an arbitrary value (an
     // opacity, `bg-[#c7a25d]/40`, or a line height, `text-[14px]/[20px]`).
     const [value, tail] = splitBracketModifier(parenVarShorthand(written) ?? written);
+    const utility = prefix.slice(0, -1);
 
-    if (value.length >= 2 && value.startsWith('[') && value.endsWith(']')) {
-      const raw = value.slice(1, -1);
-      if (!isSafeArbitraryValue(raw)) {
-        // Unsafe arbitrary value — treat as unresolvable, keep scanning
-        // (mirrors Rust's `continue` — a later, shorter prefix might still match).
-        continue;
-      }
-      const spaced = normalizeMathWhitespace(expandThemeFunctions(raw.replace(/_/g, ' ')));
-      let [typeHint, hinted] = splitTypeHint(spaced);
-      let modifier: string | null = null;
-      if (tail !== null) {
-        const isColor = typeHint === 'color' || (typeHint === null && looksLikeColor(hinted));
-        const alpha = isColor ? parseAlpha(tail) : null;
-        if (alpha !== null) {
-          hinted = colorWithOpacity(hinted, alpha);
-          typeHint = 'color';
-        } else if (prefix === 'text-') {
-          // `text-[14px]/[20px]`: the size's line height
-          modifier = tail;
-        } else {
-          // Only a color takes an opacity; `w-[10px]/50` resolves to nothing.
-          continue;
-        }
-      }
-      return {
-        modifiers,
-        utility: prefix.slice(0, -1),
-        value: hinted,
-        typeHint,
-        isArbitrary: true,
-        important,
-        negative,
-        original: token,
-        modifier,
-      };
-    }
-
-    return {
-      modifiers,
-      utility: prefix.slice(0, -1),
+    const raw = inBrackets(value);
+    if (raw === null) {
       // a named value keeps its own /opacity (`bg-blue-6/50`)
-      value: tail === null ? value : `${value}/${tail}`,
-      isArbitrary: false,
-      important,
-      negative,
-      original: token,
-    };
+      return { ...plain, utility, value: tail === null ? value : `${value}/${tail}` };
+    }
+    const arbitrary = parseArbitraryValue(prefix, raw, tail);
+    if (arbitrary !== null) return { ...plain, utility, ...arbitrary, isArbitrary: true };
+    // Not usable here: a shorter prefix further on might still match.
   }
 
-  return {
-    modifiers,
-    utility: base,
-    value: null,
-    isArbitrary: false,
-    important,
-    negative,
-    original: token,
-  };
+  return plain;
+}
+
+/** `[x]` gives `x`. */
+function inBrackets(text: string): string | null {
+  return text.length >= 2 && text.startsWith('[') && text.endsWith(']') ? text.slice(1, -1) : null;
+}
+
+/** An arbitrary value's text as CSS: see parser.rs's `readable_value`. */
+const readableValue = (raw: string) => normalizeMathWhitespace(expandThemeFunctions(raw.replace(/_/g, ' ')));
+
+/** The inside of `[prop:value]`, its value made ready for CSS. */
+function parseArbitraryProperty(raw: string | null): string | null {
+  const colon = raw?.indexOf(':') ?? -1;
+  if (raw === null || colon === -1 || !isSafeArbitraryValue(raw)) return null;
+  const property = raw.slice(0, colon);
+  const value = raw.slice(colon + 1);
+  return property && value ? `${property}:${readableValue(value)}` : null;
+}
+
+/**
+ * The inside of a utility's brackets, with `tail`, the modifier after them. `null` for an unsafe
+ * value, or a modifier the value can't take.
+ */
+function parseArbitraryValue(
+  prefix: string,
+  raw: string,
+  tail: string | null,
+): Pick<ParsedClass, 'value' | 'typeHint' | 'modifier'> | null {
+  if (!isSafeArbitraryValue(raw)) return null;
+  const [typeHint, value] = splitTypeHint(readableValue(raw));
+  if (tail === null) return { value, typeHint, modifier: null };
+
+  const isColor = typeHint === null ? looksLikeColor(value) : typeHint === 'color';
+  const alpha = isColor ? parseAlpha(tail) : null;
+  if (alpha !== null) return { value: colorWithOpacity(value, alpha), typeHint: 'color', modifier: null };
+  // `text-[14px]/[20px]`: the size's line height
+  if (prefix === 'text-') return { value, typeHint, modifier: tail };
+  // Only a color takes an opacity; `w-[10px]/50` resolves to nothing.
+  return null;
 }

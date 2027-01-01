@@ -23,7 +23,8 @@ and the engine are in the
 
 | File in `src/` | Job |
 | :-- | :-- |
-| `extension.ts` | Everything that talks to VS Code: providers, status bar, log, commands, settings |
+| `extension.ts` | Starts everything: registers the providers, the commands and the file watchers |
+| `editor/` | Everything else that talks to VS Code: [its files](#the-editor-folder) |
 | `detectFile.ts` | Does the extension work in this file, and why |
 | `engine.ts` | Loads the engine, resolves classes, keeps each project's theme |
 | `scanTokens.ts` | Finds classes in JS, TS and HTML |
@@ -35,6 +36,24 @@ and the engine are in the
 | `htmlConfig.ts` | The config of an HTML page |
 | `nativeUnsupported.ts` | Classes React Native can't show, and what the web-only warning toggle writes |
 | `userCss.ts` | Classes from the user's own stylesheets |
+
+The rest of `src/` doesn't import `vscode`, so it can be tested alone. `extension.test.ts` runs
+the whole extension in a stand-in for VS Code, `test/fakeVscode.ts`. When you use more of VS
+Code's API, add it there.
+
+### The `editor/` folder
+
+| File | Job |
+| :-- | :-- |
+| `completion.ts`, `hover.ts`, `colorPicker.ts` | One provider each |
+| `diagnostics.ts` | Finds the problems and shows them |
+| `codeActions.ts` | The lightbulb, and fix on save |
+| `webOnlyWarnings.ts` | The command that turns those warnings off and on |
+| `fileStatus.ts` | Does the extension work in this document: the settings, then `detectFile.ts` |
+| `theme.ts` | A document's theme, its colors, and configs that didn't load |
+| `stylesheets.ts` | The project's own CSS classes, kept current |
+| `projectFiles.ts` | What to forget when a config or a `package.json` changes |
+| `statusBar.ts`, `log.ts`, `documents.ts` | The status bar, the log, and small helpers |
 
 Hover and warnings ask the real engine, so they can't disagree with it. Completion is a
 list, and can miss a class.
@@ -53,7 +72,7 @@ list, and can miss a class.
    walk stops at a `.git` folder or the workspace folder.
 5. `kbach.detect: "always"`: on. Otherwise off.
 
-`kbach.enable` and `kbach.exclude` come first, in `extension.ts`. Every provider asks
+`kbach.enable` and `kbach.exclude` come first, in `editor/fileStatus.ts`. Every provider asks
 `isKbachDocument()` before it does anything.
 
 - **The nearest project decides, not the monorepo's root.** A Tailwind app inside a
@@ -97,7 +116,7 @@ after a change in the palette `npm run generate:colors` here.
 
 Each kind has a severity setting: `kbach.lint.unknownClass`, `.conflict` and
 `.nativeUnsupported` (`error`, `warning`, `info`, `hint`, `ignore`). `findProblems()`
-finds them all; `runDiagnostics()` applies the settings.
+finds them all; `checkDocument()` applies the settings.
 
 **Kbach: Toggle Web-Only Warnings** (`kbach.toggleNativeWarnings`), also the quick fix on a
 `native-unsupported` warning, switches `.nativeUnsupported` between `ignore` and on: an

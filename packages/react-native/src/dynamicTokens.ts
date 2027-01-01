@@ -4,7 +4,7 @@
  * `setDynamicToken` also writes the CSS property on the web, so one call updates both.
  *
  * One listener set for all tokens: any change re-renders every subscribed element, which then reads
- * the current values (see `substituteDynamicTokens` in jsxRuntimeCore.ts).
+ * the current values (see `fillDynamicTokens` in elementStyle.ts).
  */
 
 const tokens = new Map<string, string>();

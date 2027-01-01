@@ -21,6 +21,11 @@ declare global {
 declare const __KBACH_BROWSER_VERSION__: string;
 
 const script = document.currentScript as HTMLScriptElement | null;
-const wasmUrl = resolveWasmUrl(script?.src || undefined, script?.dataset.wasm, document.baseURI, __KBACH_BROWSER_VERSION__);
+const wasmUrl = resolveWasmUrl(
+  script?.src || undefined,
+  script?.dataset.wasm,
+  document.baseURI,
+  __KBACH_BROWSER_VERSION__,
+);
 
 window.Kbach = startKbachCdn({ document, wasmUrl, config: window.kbachConfig });

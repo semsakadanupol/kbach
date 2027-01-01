@@ -2,7 +2,7 @@
 //! every variant in the chain.
 
 use crate::parser::ParsedClass;
-use crate::registry;
+use crate::registry::{self, ResolvedModifier};
 use crate::resolvers::Declaration;
 use crate::theme::{DarkModeStrategy, ThemeConfig};
 use serde::Serialize;
@@ -86,72 +86,61 @@ fn escape_attr_value(value: &str) -> String {
 /// and says whether the child selector suffix is needed.
 fn declarations_to_css(decls: &[Declaration]) -> (String, bool) {
     let mut parts: Vec<String> = Vec::new();
-    let mut needs_child_combinator = false;
+    let mut between_children = false;
 
-    for d in decls {
-        match d.property.as_str() {
-            // The same calc() shape as Tailwind's CSS: the value is split between both sides with
-            // `var(--kb-*-reverse, 0)` and `calc(1 - ...)`, so a `divide-x-reverse` or
-            // `space-x-reverse` rule on the same element (which only sets the variable) flips the
-            // side. Both sides get an explicit solid style, because border-style defaults to none,
-            // which makes the width 0, and this engine has no reset. `d.value` is always a plain
-            // length here; "auto" or a percentage wouldn't work in calc().
-            "__divide-x-width" => {
-                parts.push("border-left-style: solid".to_string());
-                parts.push("border-right-style: solid".to_string());
-                parts.push(format!("border-right-width: calc({} * var(--kb-divide-x-reverse, 0))", d.value));
-                parts.push(format!("border-left-width: calc({} * calc(1 - var(--kb-divide-x-reverse, 0)))", d.value));
-                needs_child_combinator = true;
+    for Declaration { property, value } in decls {
+        match between_children_css(property, value) {
+            Some(css) => {
+                parts.extend(css);
+                between_children = true;
             }
-            "__divide-y-width" => {
-                parts.push("border-top-style: solid".to_string());
-                parts.push("border-bottom-style: solid".to_string());
-                parts.push(format!("border-bottom-width: calc({} * var(--kb-divide-y-reverse, 0))", d.value));
-                parts.push(format!("border-top-width: calc({} * calc(1 - var(--kb-divide-y-reverse, 0)))", d.value));
-                needs_child_combinator = true;
-            }
-            "__divide-x-reverse" => {
-                parts.push(format!("--kb-divide-x-reverse: {}", d.value));
-                needs_child_combinator = true;
-            }
-            "__divide-y-reverse" => {
-                parts.push(format!("--kb-divide-y-reverse: {}", d.value));
-                needs_child_combinator = true;
-            }
-            "__divide-color" => {
-                parts.push(format!("border-color: {}", d.value));
-                needs_child_combinator = true;
-            }
-            "__divide-style" => {
-                parts.push(format!("border-style: {}", d.value));
-                needs_child_combinator = true;
-            }
-            "__space-x" => {
-                parts.push(format!("margin-right: calc({} * var(--kb-space-x-reverse, 0))", d.value));
-                parts.push(format!("margin-left: calc({} * calc(1 - var(--kb-space-x-reverse, 0)))", d.value));
-                needs_child_combinator = true;
-            }
-            "__space-y" => {
-                parts.push(format!("margin-bottom: calc({} * var(--kb-space-y-reverse, 0))", d.value));
-                parts.push(format!("margin-top: calc({} * calc(1 - var(--kb-space-y-reverse, 0)))", d.value));
-                needs_child_combinator = true;
-            }
-            "__space-x-reverse" => {
-                parts.push(format!("--kb-space-x-reverse: {}", d.value));
-                needs_child_combinator = true;
-            }
-            "__space-y-reverse" => {
-                parts.push(format!("--kb-space-y-reverse: {}", d.value));
-                needs_child_combinator = true;
-            }
-            _ => {
-                parts.extend(fallbacks(&d.property, &d.value));
-                parts.push(format!("{}: {}", d.property, d.value));
+            None => {
+                parts.extend(fallbacks(property, value));
+                parts.push(format!("{property}: {value}"));
             }
         }
     }
 
-    (parts.join("; "), needs_child_combinator)
+    (parts.join("; "), between_children)
+}
+
+/// The CSS of divide's and space's markers (`__divide-x-width`), which go on the element's children
+/// but the first. `None` for any other property.
+///
+/// The same calc() shape as Tailwind's CSS: the value is split between both sides with
+/// `var(--kb-*-reverse, 0)` and `calc(1 - ...)`, so a `divide-x-reverse` or `space-x-reverse` rule
+/// on the same element (which only sets the variable) flips the side. A divider's two sides get an
+/// explicit solid style, because border-style defaults to none, which makes the width 0, and this
+/// engine has no reset. `value` is always a plain length here; "auto" or a percentage wouldn't work
+/// in calc().
+fn between_children_css(property: &str, value: &str) -> Option<Vec<String>> {
+    let borders = |axis: &str, start: &str, end: &str| {
+        vec![
+            format!("border-{start}-style: solid"),
+            format!("border-{end}-style: solid"),
+            format!("border-{end}-width: calc({value} * var(--kb-divide-{axis}-reverse, 0))"),
+            format!("border-{start}-width: calc({value} * calc(1 - var(--kb-divide-{axis}-reverse, 0)))"),
+        ]
+    };
+    let margins = |axis: &str, start: &str, end: &str| {
+        vec![
+            format!("margin-{end}: calc({value} * var(--kb-space-{axis}-reverse, 0))"),
+            format!("margin-{start}: calc({value} * calc(1 - var(--kb-space-{axis}-reverse, 0)))"),
+        ]
+    };
+    Some(match property {
+        "__divide-x-width" => borders("x", "left", "right"),
+        "__divide-y-width" => borders("y", "top", "bottom"),
+        "__space-x" => margins("x", "left", "right"),
+        "__space-y" => margins("y", "top", "bottom"),
+        "__divide-x-reverse" => vec![format!("--kb-divide-x-reverse: {value}")],
+        "__divide-y-reverse" => vec![format!("--kb-divide-y-reverse: {value}")],
+        "__space-x-reverse" => vec![format!("--kb-space-x-reverse: {value}")],
+        "__space-y-reverse" => vec![format!("--kb-space-y-reverse: {value}")],
+        "__divide-color" => vec![format!("border-color: {value}")],
+        "__divide-style" => vec![format!("border-style: {value}")],
+        _ => return None,
+    })
 }
 
 /// Declarations to write just BEFORE `property: value`, for browsers that don't read it: Kbach
@@ -309,153 +298,228 @@ pub fn build_rule_for_attribute(parsed: &ParsedClass, decls: &[Declaration], the
     build_rule_with_mode(parsed, decls, theme, SelectorMode::DataAttribute)
 }
 
-fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &ThemeConfig, mode: SelectorMode) -> Option<BuiltRule> {
-    let (mut decl_text, needs_child_combinator) = declarations_to_css(decls);
-    if decl_text.is_empty() {
-        return None;
+/// What a class's variants add up to: the text around its selector, and the conditions around the
+/// whole rule.
+#[derive(Default)]
+struct VariantEffects {
+    /// In front of the class: `.group:hover `.
+    ancestor: String,
+    /// On the element itself: `:hover`, `::before`.
+    pseudo: String,
+    pseudo_element: String,
+    /// From the element to its children (`*:`, `**:`).
+    descendant: String,
+    /// Variants written after `*:` or `**:` apply to the children, not the element with the class:
+    /// `*:data-[x]:flex` is `.c > *[data-x]`, as in Tailwind CSS.
+    child_pseudo: String,
+    child_pseudo_element: String,
+    /// `marker:` and `selection:` also style the element's descendants (Tailwind CSS):
+    /// `marker:text-blue-6` on a `<ul>` colors its items' markers.
+    reaches_descendants: bool,
+    /// `content-[...]` and `content-none` (typography.rs) only set `--kb-content`. There's no reset
+    /// to add `content: var(--kb-content)` to every `::before` and `::after`, so each `before:` or
+    /// `after:` rule adds `content: var(--kb-content, "")` itself. Being a custom property, it works
+    /// across separate rules on the same pseudo-element (`before:content-['Hi']` and
+    /// `before:block`), whatever their order.
+    needs_content: bool,
+    important: bool,
+
+    dark: bool,
+    starting_style: bool,
+    /// The conditions of `@container`, `@supports` and `@media`.
+    container_queries: Vec<String>,
+    supports_queries: Vec<String>,
+    media_queries: Vec<String>,
+    /// The widest breakpoint asked for.
+    min_width: Option<f64>,
+
+    /// Each variant's place in the cascade (registry.rs).
+    tiers: Vec<f64>,
+}
+
+impl VariantEffects {
+    /// `None` when a variant is unknown: the class gives no rule, so a typo like `hovr:bg-blue-6`
+    /// never applies.
+    fn of(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Self> {
+        let mut effects = Self::default();
+        for modifier in &parsed.modifiers {
+            match registry::resolve(modifier) {
+                Some(known) => effects.add_known(modifier, known, theme)?,
+                // not in the registry: from the theme (a custom breakpoint, `max-<bp>`, a named
+                // container query), or unknown
+                None => effects.add_from_theme(theme_modifier(modifier, theme)?, theme.dark_mode),
+            }
+        }
+        Some(effects)
     }
 
-    let mut pseudo_suffix = String::new();
-    let mut pseudo_element_suffix = String::new();
-    // `content-[...]` and `content-none` (typography.rs) only set `--kb-content`. There's no reset
-    // to add `content: var(--kb-content)` to every `::before` and `::after`, so each `before:` or
-    // `after:` rule adds `content: var(--kb-content, "")` itself. Being a custom property, it works
-    // across separate rules on the same pseudo-element (`before:content-['Hi']` and
-    // `before:block`), whatever their order.
-    let mut needs_content_var = false;
-    let mut ancestor_prefix = String::new();
-    let mut descendant_suffix = String::new();
-    // Variants written after `*:` or `**:` apply to the children, not the element with the class:
-    // `*:data-[x]:flex` is `.c > *[data-x]`, as in Tailwind CSS.
-    let mut child_pseudo_suffix = String::new();
-    let mut child_pseudo_element_suffix = String::new();
-    // `marker:`/`selection:` also style the element's descendants (Tailwind
-    // CSS): `marker:text-blue-6` on a `<ul>` colors its items' markers.
-    let mut reaches_descendants = false;
-    let mut media_wrappers: Vec<String> = Vec::new();
-    let mut container_wrappers: Vec<String> = Vec::new();
-    let mut supports_wrappers: Vec<String> = Vec::new();
-    let mut dark = false;
-    let mut needs_important = parsed.important;
-    let mut tiers: Vec<f64> = Vec::new();
-    let mut min_width: Option<f64> = None;
-    let mut needs_starting_style = false;
+    fn add_known(&mut self, name: &str, modifier: ResolvedModifier, theme: &ThemeConfig) -> Option<()> {
+        // (asked before this variant's own `*` is added)
+        let on_children = !self.descendant.is_empty();
 
-    for modifier in &parsed.modifiers {
-        // A variant the registry doesn't know is either from the theme (a custom breakpoint,
-        // `max-<bp>`, a named container query) or unknown. An unknown one gives no rule, so a typo
-        // like `hovr:bg-blue-6` never applies.
-        let Some(def) = registry::resolve(modifier) else {
-            match theme_modifier(modifier, theme)? {
-                ThemeModifier::MinWidth(width, tier) => {
-                    min_width = Some(min_width.map_or(width, |w: f64| w.max(width)));
-                    tiers.push(tier);
-                }
-                ThemeModifier::MaxWidth(width) => {
-                    media_wrappers.push(format!("(width < {width}px)"));
-                    tiers.push(45.0);
-                }
-                ThemeModifier::Container(condition) => {
-                    container_wrappers.push(condition);
-                    tiers.push(45.2);
-                }
-                ThemeModifier::Media(condition) => {
-                    media_wrappers.push(condition);
-                    tiers.push(45.0);
-                }
-                // `not-dark:` — the opposite of whatever `dark:` is under
-                // this theme's strategy.
-                ThemeModifier::NotDark => {
-                    match theme.dark_mode {
-                        DarkModeStrategy::Media => media_wrappers.push("not (prefers-color-scheme: dark)".to_string()),
-                        DarkModeStrategy::Class => pseudo_suffix.push_str(":not(.dark *)"),
-                        DarkModeStrategy::Attribute => pseudo_suffix.push_str(":not([data-theme=\"dark\"] *)"),
-                    }
-                    tiers.push(30.0);
-                }
-            }
-            continue;
-        };
-        let on_children = !descendant_suffix.is_empty();
-        if let Some(p) = def.pseudo {
-            if on_children { child_pseudo_suffix.push_str(&p) } else { pseudo_suffix.push_str(&p) }
+        if let Some(pseudo) = modifier.pseudo {
+            let target = if on_children { &mut self.child_pseudo } else { &mut self.pseudo };
+            target.push_str(&pseudo);
         }
-        if let Some(pe) = def.pseudo_element {
-            if pe == "::before" || pe == "::after" {
-                needs_content_var = true;
-            }
-            if pe == "::marker" || pe == "::selection" {
-                reaches_descendants = true;
-            }
-            if on_children { child_pseudo_element_suffix.push_str(&pe) } else { pseudo_element_suffix.push_str(&pe) }
+        if let Some(element) = modifier.pseudo_element {
+            self.needs_content |= element == "::before" || element == "::after";
+            self.reaches_descendants |= element == "::marker" || element == "::selection";
+            let target = if on_children { &mut self.child_pseudo_element } else { &mut self.pseudo_element };
+            target.push_str(&element);
         }
-        if let Some(a) = def.ancestor_selector {
-            ancestor_prefix.push_str(&a);
+        if let Some(ancestor) = modifier.ancestor_selector {
+            self.ancestor.push_str(&ancestor);
         }
-        if let Some(d) = def.descendant_selector {
-            descendant_suffix.push_str(&d);
+        if let Some(descendant) = modifier.descendant_selector {
+            self.descendant.push_str(&descendant);
         }
-        if let Some(mq) = def.media_query {
-            media_wrappers.push(mq);
-        }
-        if let Some(cq) = def.container_query {
-            container_wrappers.push(cq);
-        }
-        if let Some(sq) = def.supports_query {
-            supports_wrappers.push(sq);
-        }
-        dark |= def.dark;
-        if def.forces_important {
-            needs_important = true;
-        }
-        if def.starting_style {
-            needs_starting_style = true;
-        }
-        if def.is_responsive {
+
+        self.media_queries.extend(modifier.media_query);
+        self.container_queries.extend(modifier.container_query);
+        self.supports_queries.extend(modifier.supports_query);
+        self.dark |= modifier.dark;
+        self.important |= modifier.forces_important;
+        self.starting_style |= modifier.starting_style;
+        if modifier.is_responsive {
             // A built-in breakpoint (`sm`…`2xl`) the theme doesn't have (`theme.screens` replaced
             // them) is unknown: no rule, as on native.
-            let width = *theme.screens.get(modifier)?;
-            min_width = Some(min_width.map_or(width, |w: f64| w.max(width)));
+            self.at_least(*theme.screens.get(name)?);
         }
-        tiers.push(def.order);
+        self.tiers.push(modifier.order);
+        Some(())
     }
 
-    // A rule sorts by its highest variant tier; ties are broken by the next tiers, so
-    // `dark:active:` sorts after `dark:hover:` the same way `active:` sorts after `hover:`.
-    // Otherwise the order would depend on which class the page used first. The second tier is
-    // scaled to at most ~5e-4 and the third to ~5e-7, below the 0.001 gap between the closest
-    // registry tiers, so a tie-break never crosses into the next tier.
-    tiers.sort_by(|a, b| b.total_cmp(a));
-    let mut order = tiers.first().copied().unwrap_or(0.0)
-        + tiers.get(1).copied().unwrap_or(0.0) * 1e-5
-        + tiers.get(2).copied().unwrap_or(0.0) * 1e-8;
+    fn add_from_theme(&mut self, modifier: ThemeModifier, dark_mode: DarkModeStrategy) {
+        let tier = match modifier {
+            ThemeModifier::MinWidth(width, tier) => {
+                self.at_least(width);
+                tier
+            }
+            ThemeModifier::MaxWidth(width) => {
+                self.media_queries.push(format!("(width < {width}px)"));
+                45.0
+            }
+            ThemeModifier::Container(condition) => {
+                self.container_queries.push(condition);
+                45.2
+            }
+            ThemeModifier::Media(condition) => {
+                self.media_queries.push(condition);
+                45.0
+            }
+            // `not-dark:`, the opposite of whatever `dark:` is in this theme
+            ThemeModifier::NotDark => {
+                match dark_mode {
+                    DarkModeStrategy::Media => self.media_queries.push("not (prefers-color-scheme: dark)".to_string()),
+                    DarkModeStrategy::Class => self.pseudo.push_str(":not(.dark *)"),
+                    DarkModeStrategy::Attribute => self.pseudo.push_str(":not([data-theme=\"dark\"] *)"),
+                }
+                30.0
+            }
+        };
+        self.tiers.push(tier);
+    }
 
-    // Gradient stops: `from-*`, `via-*` and `to-*` (background.rs) all write `--kb-gradient-to` and
-    // `--kb-gradient-stops`, and Tailwind's technique needs `to-*` after `via-*` after `from-*`.
-    // Rules are added as classes are first seen on the page (see kb.ts's `findInsertionIndex`), so
-    // page order can't be trusted. A small fixed offset (0.1, 0.2) on top of the variant tier fixes
-    // the order; `hover:to-*` still sorts after `hover:via-*`. The offsets are smaller than the 1.0
-    // gap between tiers in `registry.rs`.
-    order += match parsed.utility.as_str() {
+    fn at_least(&mut self, width: f64) {
+        self.min_width = Some(self.min_width.map_or(width, |widest| widest.max(width)));
+    }
+
+    /// A rule sorts by its highest variant tier; ties are broken by the next tiers, so
+    /// `dark:active:` sorts after `dark:hover:` the same way `active:` sorts after `hover:`.
+    /// Otherwise the order would depend on which class the page used first. The second tier is
+    /// scaled to at most ~5e-4 and the third to ~5e-7, below the 0.001 gap between the closest
+    /// registry tiers, so a tie-break never crosses into the next tier.
+    fn order(&self) -> f64 {
+        let mut tiers = self.tiers.clone();
+        tiers.sort_by(|a, b| b.total_cmp(a));
+        let tier = |place: usize| tiers.get(place).copied().unwrap_or(0.0);
+        tier(0) + tier(1) * 1e-5 + tier(2) * 1e-8
+    }
+
+    /// The rule's selectors: the element (with its own conditions), then what it reaches, then the
+    /// conditions on those.
+    ///
+    /// Pseudo-class first, then pseudo-element: CSS needs the pseudo-element last
+    /// (`:hover::before`), so `before:hover:` and `hover:before:` give the same selector.
+    fn selectors(&self, class: &str, between_children: bool, mode: SelectorMode) -> Vec<String> {
+        let ancestor = match mode {
+            SelectorMode::Class => self.ancestor.clone(),
+            // On Expo Web the `group` and `peer` marker classes are in `data-kb` too, so the
+            // ancestor's `.group` and `.peer` must become attribute selectors, or `group-*` and
+            // `peer-*` never match.
+            SelectorMode::DataAttribute => group_and_peer_as_attributes(&self.ancestor),
+        };
+        // `*:` and `**:` win over divide and space's automatic " > * + *" when a class has both
+        // (`*:divide-x-2`); combined they would give ".foo > * + * > *". `*:` was written on
+        // purpose; the combinator is a side effect of the utility.
+        let children = if between_children && self.descendant.is_empty() { CHILD_COMBINATOR_SUFFIX } else { &self.descendant };
+
+        let element = format!("{ancestor}{class}{}", self.pseudo);
+        let reached = format!("{children}{}{}", self.child_pseudo, self.child_pseudo_element);
+        let mut selectors = vec![format!("{element}{}{reached}", self.pseudo_element)];
+        if self.reaches_descendants && reached.is_empty() {
+            selectors.push(format!("{element} *{}", self.pseudo_element));
+        }
+        selectors
+    }
+
+    /// The at-rules around `rule`, innermost first: `@starting-style`, then `@container`,
+    /// `@supports`, and `@media` outside. These conditions are independent, so any fixed order
+    /// gives the same result.
+    fn wrap(&self, mut rule: String) -> String {
+        if self.starting_style {
+            rule = format!("@starting-style {{ {rule} }}");
+        }
+        for condition in &self.container_queries {
+            rule = format!("@container {condition} {{ {rule} }}");
+        }
+        for condition in &self.supports_queries {
+            rule = format!("@supports {condition} {{ {rule} }}");
+        }
+        for condition in &self.media_queries {
+            rule = format!("@media {condition} {{ {rule} }}");
+        }
+        if let Some(width) = self.min_width {
+            rule = format!("@media (min-width: {width}px) {{ {rule} }}");
+        }
+        rule
+    }
+}
+
+/// Where a utility sorts among the others of its variant tier, when that matters.
+///
+/// `from-*`, `via-*` and `to-*` (background.rs) all write `--kb-gradient-to` and
+/// `--kb-gradient-stops`, and Tailwind's technique needs `to-*` after `via-*` after `from-*`. Rules
+/// are added as classes are first seen on the page (see kb.ts's `findInsertionIndex`), so page order
+/// can't be trusted. A small fixed offset on top of the variant tier fixes the order; `hover:to-*`
+/// still sorts after `hover:via-*`. The offsets are smaller than the 1.0 gap between tiers in
+/// `registry.rs`.
+fn utility_order_offset(parsed: &ParsedClass) -> f64 {
+    match parsed.utility.as_str() {
         "via" => 0.1,
         "to" => 0.2,
         // the base an anchored popup starts from, which every other class on it can change
-        u if u.starts_with("anchored") => -0.05,
+        utility if utility.starts_with("anchored") => -0.05,
         _ => crate::resolvers::animation_order_offset(parsed),
-    };
+    }
+}
+
+fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &ThemeConfig, mode: SelectorMode) -> Option<BuiltRule> {
+    let (mut declarations, between_children) = declarations_to_css(decls);
+    if declarations.is_empty() {
+        return None;
+    }
+    let effects = VariantEffects::of(parsed, theme)?;
 
     // (A `content-*` utility under `before:`/`after:` already declares
     // `content: var(--kb-content)` itself, with the variable set.)
-    if needs_content_var && !decl_text.contains("content: var(--kb-content)") {
-        decl_text = format!("{decl_text}; content: var(--kb-content, \"\")");
+    if effects.needs_content && !declarations.contains("content: var(--kb-content)") {
+        declarations.push_str("; content: var(--kb-content, \"\")");
+    }
+    if parsed.important || effects.important {
+        declarations = apply_important(&declarations);
     }
 
-    // Pseudo-class first, then pseudo-element: CSS needs the pseudo-element last
-    // (`:hover::before`), so `before:hover:` and `hover:before:` give the same selector. The
-    // `*:`/`**:` suffix wins over divide and space's automatic " > * + *" when a class has both
-    // (`*:divide-x-2`); combined they would give ".foo > * + * > *". `*:` was written on purpose;
-    // the combinator is a side effect of the utility.
-    let child_suffix = if needs_child_combinator && descendant_suffix.is_empty() { CHILD_COMBINATOR_SUFFIX } else { "" };
     let class = match mode {
         SelectorMode::Class => format!(".{}", escape_selector(&parsed.original)),
         // `[data-kb]` twice over: react-native-web's own rules are one class each (`flex-direction:
@@ -464,52 +528,15 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
         // every Kbach rule gets the same, so their order among themselves still decides.
         SelectorMode::DataAttribute => format!("[data-kb~=\"{}\"][data-kb]", escape_attr_value(&parsed.original)),
     };
-    // On Expo Web the `group` and `peer` marker classes are in `data-kb` too, so the ancestor's
-    // `.group` and `.peer` must become attribute selectors, or `group-*` and `peer-*` never match.
-    let ancestor_prefix = match mode {
-        SelectorMode::Class => ancestor_prefix,
-        SelectorMode::DataAttribute => group_and_peer_as_attributes(&ancestor_prefix),
-    };
-    // The element (with its own conditions), then what it reaches, then the
-    // conditions on those.
-    let element = format!("{ancestor_prefix}{class}{pseudo_suffix}");
-    let reached = format!("{child_suffix}{descendant_suffix}{child_pseudo_suffix}{child_pseudo_element_suffix}");
-    let mut selectors = vec![format!("{element}{pseudo_element_suffix}{reached}")];
-    if reaches_descendants && reached.is_empty() {
-        selectors.push(format!("{element} *{pseudo_element_suffix}"));
-    }
+    let selectors = effects.selectors(&class, between_children, mode);
 
-    let decl_text = if needs_important { apply_important(&decl_text) } else { decl_text };
-
-    let mut rule = if dark {
-        wrap_dark(theme.dark_mode, &selectors, &decl_text)
+    let rule = if effects.dark {
+        wrap_dark(theme.dark_mode, &selectors, &declarations)
     } else {
-        format!("{} {{ {decl_text} }}", selectors.join(", "))
+        format!("{} {{ {declarations} }}", selectors.join(", "))
     };
 
-    // Nested innermost first: `@starting-style`, then `@container`, `@supports`, and `@media`
-    // outside. These conditions are independent, so any fixed order gives the same result.
-    if needs_starting_style {
-        rule = format!("@starting-style {{ {rule} }}");
-    }
-
-    for cq in &container_wrappers {
-        rule = format!("@container {cq} {{ {rule} }}");
-    }
-
-    for sq in &supports_wrappers {
-        rule = format!("@supports {sq} {{ {rule} }}");
-    }
-
-    for mq in &media_wrappers {
-        rule = format!("@media {mq} {{ {rule} }}");
-    }
-
-    if let Some(width) = min_width {
-        rule = format!("@media (min-width: {width}px) {{ {rule} }}");
-    }
-
-    Some(BuiltRule { rule, order })
+    Some(BuiltRule { rule: effects.wrap(rule), order: effects.order() + utility_order_offset(parsed) })
 }
 
 /// `.group`, `.peer` and named ones (`.group\/sidebar`) in an ancestor selector, as
@@ -652,7 +679,7 @@ pub fn container_breakpoint_rules(parsed: &ParsedClass, theme: &ThemeConfig, bas
 }
 
 /// `DataAttribute`-mode counterpart to `container_breakpoint_rules`, for
-/// `lib.rs::resolve_class_string_for_attribute` (Expo Web).
+/// `generate_css_attr` (Expo Web).
 pub fn container_breakpoint_rules_for_attribute(parsed: &ParsedClass, theme: &ThemeConfig, base_order: f64) -> Vec<BuiltRule> {
     container_breakpoint_rules_with_mode(parsed, theme, base_order, SelectorMode::DataAttribute)
 }

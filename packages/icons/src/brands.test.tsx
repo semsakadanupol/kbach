@@ -15,7 +15,7 @@ import { defineBrandElement, BRAND_ELEMENT_CSS } from './brandsElement';
 
 // react-native-svg, standing in: each component records what the logo gives it
 type Props = Record<string, unknown> & { children?: ReactNode };
-const drawn: { svg: Props[]; paths: Props[]; rects: Props[]; parts: string[] } = { svg: [], paths: [], rects: [], parts: [] };
+const drawn: { svg: Props[]; paths: Props[]; rects: Props[]; stops: Props[]; parts: string[] } = { svg: [], paths: [], rects: [], parts: [], stops: [] };
 const group = (tag: string) => (p: Props) => (drawn.parts.push(tag), createElement('g', null, p.children));
 // no Filter: as an older react-native-svg, which has none
 vi.mock('react-native-svg', () => ({
@@ -26,7 +26,7 @@ vi.mock('react-native-svg', () => ({
   Defs: group('Defs'),
   LinearGradient: group('LinearGradient'),
   RadialGradient: group('RadialGradient'),
-  Stop: group('Stop'),
+  Stop: (p: Props) => (drawn.parts.push('Stop'), drawn.stops.push(p), null),
   Circle: group('Circle'),
   Ellipse: group('Ellipse'),
   Mask: group('Mask'),
@@ -265,6 +265,14 @@ describe('<BrandIcon> in React Native', () => {
     renderToStaticMarkup(<native.BrandIcon name="google-meet" variant="brand" />);
     expect(drawn.paths.length).toBeGreaterThan(0);
     expect(drawn.paths.every((p) => p.filter === undefined)).toBe(true);
+  });
+
+  it("writes every gradient offset in a way react-native-svg reads: it takes '.5' for 0", () => {
+    drawn.stops = [];
+    for (const name of brandNames) renderToStaticMarkup(<native.BrandIcon name={name} variant="brand" />);
+    const offsets = drawn.stops.map((p) => String(p.offset)).filter((offset) => offset !== 'undefined');
+    expect(offsets.length).toBeGreaterThan(50);
+    expect(offsets.filter((offset) => !/^\d+(\.\d+)?%?$/.test(offset))).toEqual([]); // (its own pattern)
   });
 
   it('draws badge as a square and the logo', () => {

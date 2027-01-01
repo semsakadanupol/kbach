@@ -17,6 +17,17 @@ const part = (tag: string) => parts[tag[0]!.toUpperCase() + tag.slice(1)];
 // an older react-native-svg has no filters: the logos then draw without their blur
 const FILTERS = !!parts.Filter;
 
+/** A node's attributes as the props react-native-svg takes. */
+function propsFor(attrs: BrandNode['attrs']): Record<string, unknown> {
+  const props: Record<string, unknown> = {};
+  for (const [attr, value] of Object.entries(attrs)) {
+    if (attr === 'filter' && !FILTERS) continue;
+    // it reads a gradient's `.5` as 0, and `0.5` right
+    props[reactName(attr)] = attr === 'offset' ? String(value).replace(/^\./, '0.') : value;
+  }
+  return props;
+}
+
 /**
  * A brand's logo, drawn with react-native-svg (Android and iOS; Expo Web uses
  * brandsNative.web.tsx). `className` reaches it as `style`, through Kbach's runtime: `width` and
@@ -34,9 +45,7 @@ export function BrandIcon({ name, style, size, color, variant, title, testID, id
   const render = (node: BrandNode, k: number): ReactNode => {
     const Part = part(node.tag);
     if (!Part) return null;
-    const p: Record<string, unknown> = { key: k };
-    for (const [attr, value] of Object.entries(node.attrs)) if (FILTERS || attr !== 'filter') p[reactName(attr)] = value;
-    return createElement(Part, p, node.children?.map(render));
+    return createElement(Part, { key: k, ...propsFor(node.attrs) }, node.children?.map(render));
   };
   return (
     <Svg

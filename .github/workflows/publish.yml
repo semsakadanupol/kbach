@@ -1,0 +1,92 @@
+# Publishes the betas that aren't on npm yet, with no npm login or token: npm trusts this file
+# (Trusted Publishing). It only runs by hand: Actions → Publish betas → Run workflow.
+#
+# npm knows it by its file name, publish.yml. Renaming it breaks publishing.
+name: Publish betas
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to npm (off, it only builds and tests)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+
+jobs:
+  # Runs the project's tools, so it gets no right to publish.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default 1.97.1
+
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --version 0.15.0 --locked
+
+      - run: npm ci
+
+      # kbach-react-native keeps a copy of the engine for Expo Web. Made again here, so it's the
+      # same engine as in the other packages, byte for byte.
+      - name: Build the engine and its copies
+        run: |
+          npm run build -w kbach-core-engine
+          npm run generate:wasm-base64 -w kbach-react-native
+          npm run generate:web-glue -w kbach-react-native
+          git diff --stat
+
+      - name: Lint, test and build
+        run: npx turbo run lint test build
+
+      - run: npm run verify:generated
+
+      - name: Pack what isn't on npm yet
+        run: node scripts/pack-betas.mjs "$RUNNER_TEMP/packs"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packs
+          path: ${{ runner.temp }}/packs
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write # how npm knows it's this workflow
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packs
+          path: packs
+
+      - name: Publish with the beta tag
+        run: |
+          while read -r file; do
+            npm publish "./packs/$file" --tag beta --access public < /dev/null
+          done < packs/order.txt

@@ -329,6 +329,21 @@ It builds real projects in a temp folder: the CDN script, Vite, Next.js (Turbopa
 and webpack), React Native on both engines, and Expo Web. It needs the network, so
 it isn't part of `npm test`. `--keep` leaves the project for you to look at.
 
+### Publish a beta
+
+GitHub publishes the betas ([publish.yml](.github/workflows/publish.yml)): **Actions → Publish
+betas → Run workflow**, on the branch to publish. It builds and tests everything, then publishes
+each package whose version isn't on npm yet. With **Publish to npm** off it's only a test.
+
+- It needs no login, token or 2FA code: npm trusts that file in this repository (Trusted
+  Publishing). Renaming the file breaks that.
+- The button is there only while the file is on `main` too.
+- Betas only: `scripts/pack-betas.mjs` stops at any other version. It never touches `latest`.
+- Each package is set up once, by its owner, logged in to npm:
+  `npx npm@latest trust github <package> --file publish.yml --repo semsakadanupol/kbach --allow-publish`.
+  npm drops a setup that hasn't published within 2 days, so do it when a beta is ready.
+- The Rust and wasm-pack versions are written in the workflow. Update them there when yours change.
+
 ### What security scanners look at
 
 Socket and `npm audit` read what npm serves. Before publishing, `npm audit` at the root

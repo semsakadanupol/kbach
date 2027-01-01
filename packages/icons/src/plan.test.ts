@@ -6,7 +6,7 @@ import { ANIMATION_DEFAULTS, ICON_ANIMATIONS } from './motion';
 import { ICON_MOTION_CSS, motionVars, roleAttrs } from './motionCss';
 import { ICON_SOLID } from './meta.generated';
 import { ICON_PATHS } from './paths';
-import { SOLID_DETAILS } from './solidPaths';
+import { SOLID_DETAILS, SOLID_SEAMS } from './solidPaths';
 
 const flat = (nodes: IconNode[]): IconNode[] => nodes.flatMap((n) => [n, ...flat(n.children ?? [])]);
 const plan = (name: string, o: Partial<Parameters<typeof iconPlan>[1]> = {}) => iconPlan(name, { id: 't', ...o })!;
@@ -72,6 +72,13 @@ describe('iconPlan', () => {
     expect([mask.tag, body.attrs.mask]).toEqual(['mask', 'url(#ts)']);
     // a dot is cut bigger than a line
     expect(flat(plan('moon', { variant: 'solid' })).filter((n) => n.role === 'cut').map((n) => n.attrs['stroke-width'])).toEqual([2.1, 2.1]);
+  });
+
+  it('cuts a seam at half the line, in solid only', () => {
+    const [part, d] = SOLID_SEAMS.filter!;
+    const cuts = (variant: 'outline' | 'solid' | 'duotone') => flat(plan('filter', { variant })).filter((n) => n.attrs.d === d);
+    expect(cuts('solid')).toMatchObject([{ role: 'cut', index: part, attrs: { stroke: '#000', 'stroke-width': ICON_STROKE / 2 } }]);
+    expect([...cuts('outline'), ...cuts('duotone')]).toEqual([]);
   });
 
   it('leaves a window clear and draws its line: a page in a printer', () => {

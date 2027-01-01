@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ICON_PATHS, type IconName, iconNames, iconGroups, ICON_KINDS } from './index';
 import { ICON_LENGTHS, ICON_SOLID } from './meta.generated';
-import { SOLID_DETAILS, SOLID_PATHS } from './solidPaths';
+import { SOLID_DETAILS, SOLID_PATHS, SOLID_SEAMS } from './solidPaths';
 import { classify, iconMeta, parsePath, sample, solidJobs, splitPath, subpathLength } from './geometry';
 import { SOLID_OVERRIDES } from './solid';
 import { KIND_OVERRIDES } from './kindOverrides';
@@ -101,6 +101,20 @@ describe('solidJobs', () => {
         expect(x, name).toBeLessThan(Math.max(...xs) - 1.5);
         expect(y, name).toBeGreaterThan(Math.min(...ys) + 1.5);
         expect(y, name).toBeLessThan(Math.max(...ys) - 1.5);
+      }
+    }
+  });
+
+  it('gives a seam only to an icon solid fills, as open lines in the drawing', () => {
+    for (const [name, [part, d]] of Object.entries(SOLID_SEAMS)) {
+      expect(iconNames, name).toContain(name);
+      expect(ICON_SOLID[name as IconName].split('|')[0], name).toMatch(/[FP]/);
+      expect(splitPath(ICON_PATHS[name as IconName])[part], name).toBeDefined();
+      expect(d, name).toMatch(/^M/);
+      expect(d, name).not.toMatch(/z/i);
+      for (const [x, y] of parsePath(d).flatMap((sub) => sample(sub))) {
+        expect(Math.min(x, y), name).toBeGreaterThan(1.5);
+        expect(Math.max(x, y), name).toBeLessThan(22.5);
       }
     }
   });

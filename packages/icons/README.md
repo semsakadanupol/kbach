@@ -11,6 +11,8 @@ plain HTML, and you size and color them with classes, like text. Plus 383 brand 
 - **New:** 33 logos of Cambodia's banks and payment services: ABA, ACLEDA, Wing, Bakong, KHQR and more.
 - **New:** one script tag for plain HTML. It draws `<kb-icon>` and `<kb-brand>`, and loads the logos only if the page has one.
 - **Changed:** `animate="fill"` follows each icon's own shape, and every icon's animation was looked at again.
+- **Changed:** a fine cut gives 42 solid icons more depth, and parts that ran together some room: home, flag, phone, headphones, trophy and more.
+- **Fixed:** solid icons that looked like something else when filled: ruler, drum, axe, library, soda, bucket, laptop, mailbox, piano, syringe and butterfly.
 - **Fixed:** `draw`, `fill` and `auto` crashed on Android.
 - **Fixed:** some logos had the wrong colors in their gradients on phones.
 

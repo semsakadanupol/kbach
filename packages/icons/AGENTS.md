@@ -88,8 +88,12 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
     A plain hole (`H`) is for what is open: a map pin, a tag.
   - Where two filled parts meet, the join shows as a gap: `P` for the part in front, or a part
     drawn again further off. Not where the gap would leave crumbs (a turtle's legs, a bug's head).
-  - Every gap is as wide as the line it stands for (`SOLID_GAP`, 1.5).
+  - Every gap is as wide as the line it stands for (`GAP` in `solidPlan.ts`, 1.5). A seam is half that.
   - A divider never leaves a thin rim at the edge.
+  - Marks along an edge (a ruler's, a syringe's) stop well inside it (`N`): cut through it, they
+    make a comb.
+  - Filled, it still looks like the thing and not like another: laid out at 20px with no name, a
+    thick laptop base makes a hat, a bucket's band a cupcake.
   - Nothing is thinner than 2 units. A 1.5 line beside a fill looks left over from the outline.
   - Every closed shape is filled: an icon half in outline looks unfinished. The exception is a
     shape its inner lines would cut into slices (a globe, a ball, a gem, a map): that icon is a
@@ -107,6 +111,10 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   heart's shine, a moon's craters, a shirt's pocket. It names the part it lies on and moves with
   it. One idea an icon, on the left where it is a shine, inside the edge. Basic shapes (a circle,
   play, stop), people and icons that already have a cut get none. The outline and duotone don't show it.
+- **Flat, or parts that run together: a seam** in `SOLID_SEAMS` (`solidPaths.ts`), a cut of half
+  the line (`SEAM`, 0.75). Along a fold or between two parts it stops short of the edge, so the
+  shape stays one (a flag from its pole, a phone's two ends); through a thin line it goes right
+  across (a headphone's band above each cup). Graphs (share, git, network) keep their joins.
 - **What geometry can't know is a hint** in `SOLID_OVERRIDES` (`solid.ts`), one letter a part,
   `.` for the automatic job: which part is in front, a door from a flap, a page from a lens.
   A hint that changes nothing fails the tests, and `solid.test.ts` draws every icon in both looks
@@ -275,7 +283,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `src/paths.ts` | The set: `ICON_PATHS`, name → one `d` string, and `iconGroups`. **The only place an icon is drawn** |
 | `src/solid.ts` | `SOLID_OVERRIDES`: the hints for solid, where geometry can't tell a part's job. Only `npm run meta` and the tests read it |
 | `src/kindOverrides.ts` | The kinds `classify()` gets wrong, one string per icon. Build and test only |
-| `src/solidPaths.ts` | `SOLID_PATHS`: the parts drawn another way in solid. `SOLID_DETAILS`: the small cut in a plain body. Ships |
+| `src/solidPaths.ts` | `SOLID_PATHS`: the parts drawn another way in solid. `SOLID_DETAILS`: the small cut in a plain body. `SOLID_SEAMS`: the fine cut in a flat body or between two parts. Ships |
 | `src/geometry.ts` | Parses, samples and measures paths; `classify()` guesses each part's kind and `solidJobs()` its job. Only `parsePath` and `sample` ship. **No imports:** `npm run meta` runs it in Node as it is |
 | `scripts/htmlData.mjs`, `scripts/html-data.mjs` | The last step of a build: `dist/html-data.json`, what an HTML editor suggests for `<kb-icon>` and `<kb-brand>` (VS Code's custom data). The VS Code extension and the docs' playground take it from there. A new attribute on an element must be added there: `src/htmlData.test.ts` compares them |
 | `scripts/meta.mts` | `npm run meta`: writes `src/meta.generated.ts` from the three above |
@@ -381,7 +389,7 @@ newer) and `react-native-svg` (13 or newer) are in `peerDependenciesMeta` only, 
 | `<kb-icon>` is empty | The name is wrong, or the script isn't on the page. `KbachIcons.names` lists the names |
 | `<kb-icon>` ignores `size-5` | Kbach's own CDN script (`kbach-browser`) isn't on the page, so the class has no CSS |
 | An icon sits a little low next to text in React | It's an inline `<svg>`. Put it in a flex row, or add `inline-block align-middle` |
-| A solid icon is a plain blob, or a part comes out wrong | Its job is wrong: give that part another letter in `SOLID_OVERRIDES` (`solid.ts`), or draw it again in `SOLID_PATHS` (`solidPaths.ts`), then `npm run meta`. A right but flat one wants a line in `SOLID_DETAILS` |
+| A solid icon is a plain blob, or a part comes out wrong | Its job is wrong: give that part another letter in `SOLID_OVERRIDES` (`solid.ts`), or draw it again in `SOLID_PATHS` (`solidPaths.ts`), then `npm run meta`. A right but flat one wants a line in `SOLID_DETAILS`, parts that run together one in `SOLID_SEAMS` |
 | `paths.test.ts` says meta.generated.ts is out of date | Run `npm run meta` |
 | `brands.test.tsx` says brands.generated.ts or BRANDS.md is out of date | Run `npm run brands` (after changing `brandList.ts` or `brandDrawn.ts`, or updating simple-icons or @iconify-json/logos) |
 | A full-color logo shows without its gradient | The same logo is drawn earlier on the page inside something hidden, sharing its ids: give one an `id` |

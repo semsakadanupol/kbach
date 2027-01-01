@@ -38,7 +38,7 @@ export const SOLID_PATHS: Partial<Record<IconName, Readonly<Record<number, strin
   mailbox: {
     0: 'M12 6h5.5a4 4 0 0 1 4 4v5.5A1.5 1.5 0 0 1 20 17h-6.5v-7A6 6 0 0 0 12 6z',
     1: 'M6.5 6a4 4 0 0 0-4 4v5.5A1.5 1.5 0 0 0 4 17h6.5v-7a4 4 0 0 0-4-4z',
-    2: 'M15.75 12.75v-3h2.75v1.25h-1.25v1.75z',
+    2: 'M15.5 12.75v-3h2.75',
   },
   clapperboard: {
     0: 'M3.5 12h17v5.5a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3z',
@@ -75,9 +75,34 @@ export const SOLID_PATHS: Partial<Record<IconName, Readonly<Record<number, strin
     2: 'M17.25 6.75l2.75 2.75M13.75 10.25l2.5 2.5',
     3: 'M6 17.15a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0',
   },
+  // the skin left open, so the sticks show on it; the body filled up to its front rim
   drum: {
-    0: 'M3 9.25a9 2.75 0 1 0 18 0a9 2.75 0 1 0-18 0',
-    1: 'M3 13.1c1.6 1.6 5 2.5 9 2.5s7.4-.9 9-2.5V17c0 1.95-4 3.5-9 3.5S3 18.95 3 17z',
+    1: 'M3 10c0 1.95 4 3.5 9 3.5s9-1.55 9-3.5v7c0 1.95-4 3.5-9 3.5s-9-1.55-9-3.5z',
+    2: 'M7.75 16v2.2',
+    3: 'M16.25 16v2.2',
+  },
+  // the marks inside the edge: cut through it, they're a comb's teeth
+  ruler: {
+    1: 'M5.60 15.01L6.45 15.86',
+    2: 'M7.95 12.65L9.86 14.56',
+    3: 'M10.30 10.30L11.15 11.15',
+    4: 'M12.65 7.95L14.56 9.86',
+    5: 'M15.01 5.60L15.86 6.45',
+  },
+  syringe: { 4: 'M12.30 9.56L13.36 10.62', 5: 'M9.90 11.96L10.96 13.02' },
+  // the books 1.5 apart, each with a title on its back
+  library: {
+    0: 'M4 3.5h.85A1.25 1.25 0 0 1 6.1 4.75v14.5a1.25 1.25 0 0 1-1.25 1.25H4a1.25 1.25 0 0 1-1.25-1.25V4.75A1.25 1.25 0 0 1 4 3.5z',
+    1: 'M10.35 8h.85a1.25 1.25 0 0 1 1.25 1.25v10a1.25 1.25 0 0 1-1.25 1.25h-.85a1.25 1.25 0 0 1-1.25-1.25v-10A1.25 1.25 0 0 1 10.35 8z',
+    3: 'M4.43 7v3.5',
+    4: 'M10.78 11.5V14',
+  },
+  // the cup apart from its lid
+  soda: { 0: 'M6.3 11.75h11.4l-.75 6.85a2.7 2.7 0 0 1-2.7 2.4h-4.5a2.7 2.7 0 0 1-2.7-2.4z' },
+  // the keyboard thinner than the screen, or the two make a hat
+  laptop: {
+    0: 'M4.5 14.75V7A2.5 2.5 0 0 1 7 4.5h10A2.5 2.5 0 0 1 19.5 7v7.75z',
+    1: 'M2.25 17.75h19.5a2.75 2 0 0 1-2.75 2H5a2.75 2 0 0 1-2.75-2z',
   },
   'hard-drive': { 1: 'M5.3 10l.95-3.35A3.6 3.6 0 0 1 9.7 4h4.6a3.6 3.6 0 0 1 3.45 2.65L18.7 10z' },
   medal: { 0: 'M5 3.75h3.8l2.4 4.1-3 1.6zM19 3.75h-3.8l-2.4 4.1 3 1.6z' },
@@ -113,7 +138,7 @@ export const SOLID_PATHS: Partial<Record<IconName, Readonly<Record<number, strin
 /**
  * A small cut that only solid has, for a body that would be a flat blob: a shine, a seam, a
  * pocket. It says what the thing is or which way the light falls, one idea an icon. First the
- * part it lies on, whose motion it follows, then its path: open lines and dots, `SOLID_GAP` wide.
+ * part it lies on, whose motion it follows, then its path: open lines and dots, `GAP` wide.
  */
 export const SOLID_DETAILS: Partial<Record<IconName, readonly [part: number, d: string]>> = {
   // a shine, up on the left
@@ -148,9 +173,65 @@ export const SOLID_DETAILS: Partial<Record<IconName, readonly [part: number, d: 
   cart: [0, 'M10.5 10v2.75M14.25 10v2.75'],
   mic: [0, 'M11 6.5h2M11 9.5h2'],
   video: [0, 'M6 9.25h.01'],
+  bucket: [0, 'M8.5 12l.75 5'],
   lamp: [0, 'M9.6 6.25l-1.1 3.25'],
   'potted-plant': [0, 'M10 17.5h4'],
   bathtub: [0, 'M6 14.75c.3 1 1 1.7 2 1.9'],
   sofa: [0, 'M12 6.25v2.5'],
   star: [0, 'M11.6 7.4l-1 2.1q-.3.6-.9.7l-1.6.25'],
+};
+
+/**
+ * A fine cut, half the outline's width (`SEAM` in solidPlan.ts), for a solid that is flat or whose
+ * parts run together: along a fold, or where two parts meet. Inside a body it stops short of the
+ * edge, so the shape stays one piece; across a thin line it goes right through. First the part whose
+ * motion it follows, then its path.
+ */
+export const SOLID_SEAMS: Partial<Record<IconName, readonly [part: number, d: string]>> = {
+  // a fold, a crease, a shine
+  filter: [0, 'M6.5 7h11'],
+  pointer: [0, 'M8 8l4.25 4.25'],
+  navigation: [0, 'M16 8l-4.5 4.5'],
+  puzzle: [0, 'M5.75 10V9.25q0-.5.5-.5h1.5'],
+  hand: [0, 'M8.5 16.25c1.6-1.6 3.9-2.2 6.5-1.75'],
+  home: [0, 'M6.5 10.75L12 6.4l5.5 4.35'],
+  zap: [0, 'M12.5 6.5L8.75 11'],
+  sparkle: [0, 'M12 7.5c-.4 2.2-1.3 3.3-3.5 4.25'],
+  bone: [0, 'M9.6 12.9l3.3-3.3'],
+  wrench: [0, 'M6.25 17.75l3.5-3.5'],
+  tent: [0, 'M12 7.25v3'],
+  lotus: [0, 'M12 10v5.5'],
+  sprout: [1, 'M6.75 8.25l3 2.75M17 11.4l-2.9 2.35'],
+  'potted-plant': [2, 'M7.5 5.4l2.5 2.2M16 8.1l-2.2 1.9'],
+  glasses: [0, 'M4.75 13.75a2.2 2.2 0 0 1 1.75-1.75M15.25 13.75a2.2 2.2 0 0 1 1.75-1.75'],
+  'thumbs-up': [0, 'M15.75 13.1h2.9M15.25 16.1h2.9'],
+  'thumbs-down': [0, 'M15.75 10.9h2.9M15.25 7.9h2.9'],
+  // a band, a rim, a blanket's edge
+  plug: [0, 'M8.75 10.75h6.5'],
+  bed: [2, 'M13.5 11.75v2.75'],
+  gavel: [0, 'M12.4 6.4l2.2-2.2M15.55 9.6l2.2-2.2'],
+  stamp: [1, 'M7.5 15.25h9'],
+  scale: [3, 'M3.5 13.75h3.5M17 13.75h3.5'],
+  toilet: [1, 'M7 13.5h9.5'],
+  shower: [1, 'M11.25 9.9h4.75'],
+  microscope: [0, 'M8.9 6.2l3-1.1'],
+  megaphone: [0, 'M9.9 9.5v4'],
+  phone: [0, 'M5.2 10.3l3-1.2M13.7 18.8l1.2-3'],
+  // where two parts meet
+  axe: [1, 'M16.15 8.15l-1.9 3.5'],
+  flag: [1, 'M6.6 5.9v6'],
+  golf: [1, 'M11.6 4.9v3.2'],
+  pin: [2, 'M15.4 5.9l2.7 2.7'],
+  plane: [0, 'M9.6 10.9v2.2M14.4 10.9v2.2'],
+  sailboat: [2, 'M13.65 6.25v5.5M7 17.9h10'],
+  // through a thin line
+  headphones: [0, 'M2.5 12.35h3M18.5 12.35h3'],
+  headset: [0, 'M3.25 11.35h3M17.75 11.35h3'],
+  'paint-roller': [1, 'M18.4 4.4v2.7M10.6 13.4h2.8'],
+  joystick: [1, 'M10.5 14.1h3'],
+  dumbbell: [2, 'M10.1 10.6v2.8M13.9 10.6v2.8'],
+  candle: [1, 'M10.6 9.87h2.8'],
+  bomb: [1, 'M15.4 7.05l2.1 2.1'],
+  trophy: [0, 'M10.6 16.38h2.8M6.4 4.2v2.6M17.6 4.2v2.6M6.4 9.4v2.9M17.6 9.4v2.9'],
+  signpost: [0, 'M7.5 9h6.5M10.6 13.9h2.8M10.6 4.1h2.8'],
 };

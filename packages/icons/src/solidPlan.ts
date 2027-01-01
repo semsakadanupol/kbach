@@ -1,6 +1,6 @@
 import { ICON_STROKE, round2, splitShapes, type IconNode, type IconPart, type Pen } from './drawing';
 import { ICON_SOLID } from './meta.generated';
-import { SOLID_DETAILS, SOLID_PATHS } from './solidPaths';
+import { SOLID_DETAILS, SOLID_PATHS, SOLID_SEAMS } from './solidPaths';
 
 /**
  * The solid look. Every part has a job, one letter (geometry.ts's `SOLID_JOBS` lists them): the
@@ -13,6 +13,8 @@ export const SOLID_STROKE = 2.25;
 const LINE = 2;
 /** Every gap in solid: a divider, a detail, the space around a piece on top. As wide as the line it stands for. */
 const GAP = 1.5;
+/** A fine cut, in a flat body or between two parts (`SOLID_SEAMS`): half the outline's line. */
+const SEAM = ICON_STROKE / 2;
 /** How far the mouth of a gap is rounded, where it runs straight out through an edge. */
 const MOUTH_ROUND = 0.7;
 /** A dot cut out of a fill: larger than drawn, or it closes up at small sizes. */
@@ -77,10 +79,18 @@ function filledNodes(name: string, parts: IconPart[], jobs: string, through: Rec
   paint.push(...ends);
 
   // after the parts, or a piece on top would paint its own detail over
-  const [part, details] = (SOLID_DETAILS as Record<string, readonly [number, string] | undefined>)[name] ?? [0, ''];
-  for (const d of splitShapes(details).filter(Boolean)) paint.push(note(d, part, pen));
+  const [part, details] = ownCuts(SOLID_DETAILS, name);
+  for (const d of details) paint.push(note(d, part, pen));
+  const [meeting, seams] = ownCuts(SOLID_SEAMS, name);
+  for (const d of seams) paint.push(pen.ink(meeting, d, '#000', { width: SEAM }));
 
   return paint.length ? [pen.mask('s', paint), pen.masked('s', shown)] : [pen.masked(undefined, shown)];
+}
+
+/** The cuts only solid has, and the part they move with. */
+function ownCuts(cuts: Readonly<Record<string, readonly [number, string] | undefined>>, name: string): [number, string[]] {
+  const [part, d] = cuts[name] ?? [0, ''];
+  return [part, splitShapes(d).filter(Boolean)];
 }
 
 /** What a part with this job shows. A cut shows nothing. */

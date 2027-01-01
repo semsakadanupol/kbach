@@ -132,6 +132,13 @@ fn rules_for_utility(
         });
     }
     rules.push(own_rule);
+    // "prose" styles the elements in its box.
+    if parsed.utility == "prose" && parsed.value.is_none() {
+        rules.extend(match selectors {
+            Selectors::Class => css::prose_rules(&parsed, theme),
+            Selectors::Attribute => css::prose_rules_for_attribute(&parsed, theme),
+        });
+    }
 
     if compose_name.is_some() {
         for rule in &mut rules[first_own..] {

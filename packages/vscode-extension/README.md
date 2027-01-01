@@ -3,6 +3,12 @@
 VS Code support for [Kbach](https://kbach.vercel.app) classes: completion, previews and
 warnings, checked by the same engine that styles your app.
 
+## What's new in 0.0.1
+
+- **New:** it knows `prose`, `prose-lg` and `not-prose`, the classes for articles.
+- **New:** every icon and logo name inside `<kb-icon name="">` and `<kb-brand name="">`.
+- **New:** turn the React Native warnings off and on with one click.
+
 Works in JavaScript and TypeScript files (React and React Native), and in HTML pages,
 wherever your project uses Kbach. Everywhere else it stays quiet, so a Tailwind project
 next door gets no warnings.

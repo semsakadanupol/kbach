@@ -3,6 +3,12 @@
 Utility classes for React. Tailwind CSS-compatible names, Kbach's own colors, and
 plain CSS made when you build: nothing runs in the browser.
 
+## What's new in 0.0.1-beta.2
+
+- **New:** `prose` makes an article with no classes look good: headings, lists, links, tables. `not-prose` keeps a part out.
+- **Changed:** the third-party licenses are in `dist/THIRD_PARTY_LICENSES.txt`.
+- **Docs:** ready-made parts, with scripts to copy, and a page about `prose`.
+
 **Documentation: [kbach.vercel.app](https://kbach.vercel.app)**
 
 ```tsx

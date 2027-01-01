@@ -13,7 +13,7 @@
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",
     "lint": "turbo run lint",
-    "verify:generated": "node packages/core-engine/scripts/verify-generated.mjs && node packages/core-engine/scripts/generate-rust-notices.mjs --check && node scripts/sync-ai-rules.mjs --check",
+    "verify:generated": "node packages/core-engine/scripts/verify-generated.mjs && node packages/core-engine/scripts/generate-rust-notices.mjs --check && node scripts/sync-ai-rules.mjs --check && node scripts/check-readme-news.mjs",
     "test:live": "node scripts/live-test/run.mjs",
     "clean": "turbo run clean && node -e \"require('fs').rmSync('node_modules',{recursive:true,force:true})\""
   },

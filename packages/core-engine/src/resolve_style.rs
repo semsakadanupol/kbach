@@ -31,9 +31,9 @@ use std::collections::HashMap;
 pub const STATE_HOLD_MARKER: &str = "_kbon";
 
 /// Classes that style nothing themselves: `group` and `peer` only mark elements for `group-hover:`
-/// and `peer-hover:`. Resolving to nothing would look like an unknown class, so they're listed.
+/// and `peer-hover:`, and `not-prose` keeps `prose` out. Resolving to nothing would look like an unknown class, so they're listed.
 /// Same list as kbach-react's `MARKER_CLASSES`.
-const MARKER_UTILITIES: &[&str] = &["group", "peer"];
+const MARKER_UTILITIES: &[&str] = &["group", "peer", "not-prose"];
 
 /// `"group"`/`"peer"`, or a named one (`"group/sidebar"`, `"peer/field"`; see
 /// `split_named_group_suffix` in registry.rs).

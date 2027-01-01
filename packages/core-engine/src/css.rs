@@ -441,7 +441,7 @@ impl VariantEffects {
     ///
     /// Pseudo-class first, then pseudo-element: CSS needs the pseudo-element last
     /// (`:hover::before`), so `before:hover:` and `hover:before:` give the same selector.
-    fn selectors(&self, class: &str, between_children: bool, mode: SelectorMode) -> Vec<String> {
+    fn selectors(&self, class: &str, children: Children, mode: SelectorMode) -> Vec<String> {
         let ancestor = match mode {
             SelectorMode::Class => self.ancestor.clone(),
             // On Expo Web the `group` and `peer` marker classes are in `data-kb` too, so the
@@ -452,7 +452,11 @@ impl VariantEffects {
         // `*:` and `**:` win over divide and space's automatic " > * + *" when a class has both
         // (`*:divide-x-2`); combined they would give ".foo > * + * > *". `*:` was written on
         // purpose; the combinator is a side effect of the utility.
-        let children = if between_children && self.descendant.is_empty() { CHILD_COMBINATOR_SUFFIX } else { &self.descendant };
+        let children = match children {
+            Children::Between if self.descendant.is_empty() => CHILD_COMBINATOR_SUFFIX.to_string(),
+            Children::Named(elements) => format!("{}{elements}", self.descendant),
+            _ => self.descendant.clone(),
+        };
 
         let element = format!("{ancestor}{class}{}", self.pseudo);
         let reached = format!("{children}{}{}", self.child_pseudo, self.child_pseudo_element);
@@ -486,6 +490,8 @@ impl VariantEffects {
     }
 }
 
+const PROSE_ORDER: f64 = -0.05;
+
 /// Where a utility sorts among the others of its variant tier, when that matters.
 ///
 /// `from-*`, `via-*` and `to-*` (background.rs) all write `--kb-gradient-to` and
@@ -500,12 +506,27 @@ fn utility_order_offset(parsed: &ParsedClass) -> f64 {
         "to" => 0.2,
         // the base an anchored popup starts from, which every other class on it can change
         utility if utility.starts_with("anchored") => -0.05,
+        // its rules weigh as much as a class on a child, which has to win
+        "prose" => PROSE_ORDER,
         _ => crate::resolvers::animation_order_offset(parsed),
     }
 }
 
 fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &ThemeConfig, mode: SelectorMode) -> Option<BuiltRule> {
-    let (mut declarations, between_children) = declarations_to_css(decls);
+    let (declarations, between_children) = declarations_to_css(decls);
+    build_rule_for(parsed, declarations, if between_children { Children::Between } else { Children::None }, theme, mode)
+}
+
+/// What a rule reaches inside the element, without the class saying so (`*:` does).
+enum Children<'a> {
+    None,
+    /// divide and space: every child but the first.
+    Between,
+    /// `prose`: these elements, with their combinator.
+    Named(&'a str),
+}
+
+fn build_rule_for(parsed: &ParsedClass, mut declarations: String, children: Children, theme: &ThemeConfig, mode: SelectorMode) -> Option<BuiltRule> {
     if declarations.is_empty() {
         return None;
     }
@@ -528,7 +549,7 @@ fn build_rule_with_mode(parsed: &ParsedClass, decls: &[Declaration], theme: &The
         // every Kbach rule gets the same, so their order among themselves still decides.
         SelectorMode::DataAttribute => format!("[data-kb~=\"{}\"][data-kb]", escape_attr_value(&parsed.original)),
     };
-    let selectors = effects.selectors(&class, between_children, mode);
+    let selectors = effects.selectors(&class, children, mode);
 
     let rule = if effects.dark {
         wrap_dark(theme.dark_mode, &selectors, &declarations)
@@ -682,6 +703,35 @@ pub fn container_breakpoint_rules(parsed: &ParsedClass, theme: &ThemeConfig, bas
 /// `generate_css_attr` (Expo Web).
 pub fn container_breakpoint_rules_for_attribute(parsed: &ParsedClass, theme: &ThemeConfig, base_order: f64) -> Vec<BuiltRule> {
     container_breakpoint_rules_with_mode(parsed, theme, base_order, SelectorMode::DataAttribute)
+}
+
+/// The rules `prose` writes for the elements in its box (see `resolvers::PROSE_RULES`).
+///
+/// `:where()` keeps them at the weight of the one class, so a class on the element itself wins. An
+/// element in a `not-prose` box is left alone.
+fn prose_rules_with_mode(parsed: &ParsedClass, theme: &ThemeConfig, mode: SelectorMode) -> Vec<BuiltRule> {
+    let left_alone = match mode {
+        SelectorMode::Class => ".not-prose, .not-prose *",
+        SelectorMode::DataAttribute => "[data-kb~=\"not-prose\"], [data-kb~=\"not-prose\"] *",
+    };
+    crate::resolvers::PROSE_RULES
+        .iter()
+        .filter_map(|rule| {
+            let elements = format!("{}:where({}):not(:where({left_alone})){}", rule.within, rule.elements, rule.pseudo);
+            let (declarations, _) = declarations_to_css(&rule.declarations());
+            build_rule_for(parsed, declarations, Children::Named(&elements), theme, mode)
+        })
+        .collect()
+}
+
+/// `Class`-mode entry for `prose_rules_with_mode`.
+pub fn prose_rules(parsed: &ParsedClass, theme: &ThemeConfig) -> Vec<BuiltRule> {
+    prose_rules_with_mode(parsed, theme, SelectorMode::Class)
+}
+
+/// The same for `generate_css_attr` (Expo Web).
+pub fn prose_rules_for_attribute(parsed: &ParsedClass, theme: &ThemeConfig) -> Vec<BuiltRule> {
+    prose_rules_with_mode(parsed, theme, SelectorMode::DataAttribute)
 }
 
 #[cfg(test)]

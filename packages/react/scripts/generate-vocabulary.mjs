@@ -123,7 +123,7 @@ add(list('corner-t corner-r corner-b corner-l corner-tl corner-tr corner-bl corn
 for (const name of list('@container @container-size @container-normal @container-scroll-state')) candidates.add(name);
 
 // `group` and `peer` only mark an element, so they have no CSS of their own.
-const utilities = ['group', 'peer', ...[...candidates].filter(engineResolves)];
+const utilities = ['group', 'peer', 'not-prose', ...[...candidates].filter(engineResolves)];
 
 // ── Variants ────────────────────────────────────────────────────────────────
 

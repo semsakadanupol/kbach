@@ -46,6 +46,7 @@ describe('package.json', () => {
   it('ships a CDN script that registers <kb-icon> and needs nothing else', () => {
     const script = readFileSync(join(root, pkg.jsdelivr), 'utf8');
     expect(script).toContain("customElements.define(\"kb-icon\"");
+    expect(script).toContain("customElements.define(\"kb-brand\""); // it loads the logos when it needs them
     expect(script).not.toMatch(/\brequire\(|^import /m);
   });
 

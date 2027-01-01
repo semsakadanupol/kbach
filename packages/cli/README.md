@@ -2,6 +2,10 @@
 
 Sets up [Kbach](https://kbach.vercel.app) in your project, and checks it.
 
+## What's new in 0.0.1-beta.2
+
+- **New:** `kbach-cli ai` tells AI assistants about `prose`, the class for articles.
+
 ```sh
 npx kbach-cli init
 ```

@@ -6,6 +6,14 @@ sparkle, spin and more. The same names and props work in React, React Native (Ex
 plain HTML, and you size and color them with classes, like text. Plus 383 brand logos
 (social apps, messengers, big tech) in their real shapes and colors.
 
+## What's new in 0.0.1-beta.2
+
+- **New:** 33 logos of Cambodia's banks and payment services: ABA, ACLEDA, Wing, Bakong, KHQR and more.
+- **New:** one script tag for plain HTML. It draws `<kb-icon>` and `<kb-brand>`, and loads the logos only if the page has one.
+- **Changed:** `animate="fill"` follows each icon's own shape, and every icon's animation was looked at again.
+- **Fixed:** `draw`, `fill` and `auto` crashed on Android.
+- **Fixed:** some logos had the wrong colors in their gradients on phones.
+
 ## React
 
 ```sh
@@ -94,12 +102,14 @@ import { BrandIcon } from 'kbach-icons/brands/react'; // or '/brands/react-nativ
 ```
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/kbach-icons/dist/kb-brands.js"></script>
+<!-- the same script as the icons -->
+<script src="https://cdn.jsdelivr.net/npm/kbach-icons"></script>
 
 <kb-brand name="youtube" variant="brand" label="YouTube"></kb-brand>
 ```
 
-The logos live in their own files: an app that only uses `Icon` doesn't load them.
+The logos live in their own files: an app that only uses `Icon` doesn't load them, and
+neither does an HTML page without a `<kb-brand>`.
 `brandNames` and `brandGroups` (from `kbach-icons/brands`) list them. They come from
 [Simple Icons](https://simpleicons.org) and [gilbarbara/logos](https://github.com/gilbarbara/logos)
 (both CC0), and the Cambodian ones are traced from the owners' own pictures. **Each logo is a trademark of its owner**: use it to point to that brand, as

@@ -206,7 +206,7 @@ In code: `compose.rs`, and `jsEngine/compose.ts` for phones, both tested against
 
 ## Kbach's own classes
 
-Tailwind CSS has none of these. All are **web only**.
+Tailwind CSS itself has none of these. All are **web only**.
 
 | Classes | What they do |
 | :-- | :-- |
@@ -221,6 +221,7 @@ Tailwind CSS has none of these. All are **web only**.
 | `corner-squircle`, `corner-t-bevel` | The shape of `rounded-*` corners |
 | `clip-star`, `clip-hexagon`, `clip-slant-b` … | Cut the element to a shape |
 | `text-stroke-2`, `text-stroke-red-6`, `text-gradient` | Outlined text; a gradient through the letters. `text-transparent` needs a stroke color, or the outline is transparent too |
+| `prose`, `prose-sm` … `prose-2xl`, `not-prose` | On the box around text without classes (Markdown, a CMS): gives back what the reset takes, and styles the rest of an article. A class on an element inside wins; `not-prose` keeps a box out. Like the class of Tailwind's typography plugin, but colors come from the text, so there's no `prose-invert` and no `prose-<color>` |
 | `ease-spring`, `ease-out-back`, `ease-bounce` … | More curves, also as `animate-ease-*` |
 
 Names in the config win: an `animation.shake` of your own replaces `animate-shake`.
@@ -295,6 +296,26 @@ through `dist-node/`. A change to how a class looks on a phone goes in both.
   its Unicode license only if it finds some.
 - **Keep each package's `README.md` at 100 lines or more.** Socket's Quality score counts
   them up to 100.
+
+### Each README opens with what's new
+
+Before **every** publish, betas too, rewrite the first section of each package's `README.md`:
+
+```md
+## What's new in 0.0.1-beta.2
+
+- **New:** …
+- **Changed:** …
+- **Fixed:** …
+- **Docs:** …
+```
+
+- It goes under the title and the line that says what the package is.
+- Only what changed since the last **published** version, for someone who uses the package. Replace
+  the old lines; don't collect them. A stable release sums up its betas.
+- Leave out a kind with nothing in it. A package with no change isn't published, so its README
+  stays as it is.
+- `npm run verify:generated` fails when the heading isn't the version in `package.json`.
 
 ### Test what people install
 
@@ -374,6 +395,9 @@ for every change that reaches native.
 - **Only those four can be named** in brackets or in a config `animation` as they
   are. The others need their `kb-` name (`animate-[kb-shake_1s]`), since a plain
   `shake` may be the app's own.
+- **`prose` writes a rule per kind of element** (`PROSE_RULES`, `resolvers/prose.rs`), with the
+  element in `:where()`, so each weighs as much as one class, and `PROSE_ORDER` sorts them first.
+  When the reset (`react/src/reset.ts`) starts to change another element, give it a rule here.
 - **`anchored` is `fixed`, not `absolute`.** An absolute popup only has the room of its
   `relative` parent, so it lands on its own button and never flips at the screen's edge.
 - **"Did you mean"** comes only from `suggest.rs`: the 50–950 shade as 1–12, or a

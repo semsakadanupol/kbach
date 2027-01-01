@@ -10,7 +10,7 @@ const known = (token: string) => generateCssForToken(token, theme).rules.length 
 
 describe('the editor\'s word list', () => {
   it('suggests only what the engine knows', () => {
-    expect(BASE_UTILITIES.filter((name) => name !== 'group' && name !== 'peer' && !known(name))).toEqual([]);
+    expect(BASE_UTILITIES.filter((name) => !['group', 'peer', 'not-prose'].includes(name) && !known(name))).toEqual([]);
     expect(MODIFIERS.filter((variant) => !known(`${variant}flex`))).toEqual([]);
   });
 

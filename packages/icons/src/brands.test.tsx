@@ -13,6 +13,8 @@ import { BRAND_ICONS, BRAND_VARIANTS, brandGroups, brandNames, brandPlan, brandS
 import { BrandIcon } from './brandsReact';
 import { parsePath, sample } from './geometry';
 import { defineBrandElement, BRAND_ELEMENT_CSS } from './brandsElement';
+import { registerBrandElement } from './brandElementBase';
+import { brandsScriptUrl } from './loadBrands';
 
 // react-native-svg, standing in: each component records what the logo gives it
 type Props = Record<string, unknown> & { children?: ReactNode };
@@ -223,6 +225,39 @@ describe('<BrandIcon> in React', () => {
     expect(html).toContain('<radialGradient id="ig-0" cx="6.4"');
     expect(html).toContain('stop-color="#fd5"');
     expect(html).toContain('fill="url(#ig-1)"');
+  });
+});
+
+describe('the one CDN script', () => {
+  it('finds the logos beside itself, in the same version', () => {
+    for (const [from, to] of [
+      ['https://cdn.jsdelivr.net/npm/kbach-icons', 'https://cdn.jsdelivr.net/npm/kbach-icons/dist/kb-brands.js'],
+      ['https://cdn.jsdelivr.net/npm/kbach-icons@beta', 'https://cdn.jsdelivr.net/npm/kbach-icons@beta/dist/kb-brands.js'],
+      ['https://cdn.jsdelivr.net/npm/kbach-icons@0.0.1/', 'https://cdn.jsdelivr.net/npm/kbach-icons@0.0.1/dist/kb-brands.js'],
+      ['https://cdn.jsdelivr.net/npm/kbach-icons/dist/kb-icons.min.js', 'https://cdn.jsdelivr.net/npm/kbach-icons/dist/kb-brands.js'],
+      ['https://my.shop/js/kb-icons.js?v=2', 'https://my.shop/js/kb-brands.js?v=2'],
+    ]) {
+      expect(brandsScriptUrl(from)).toBe(to);
+    }
+  });
+
+  it('asks for the logos once, at the first <kb-brand>, then draws the ones that wait', () => {
+    // (a page of its own: an element's name is taken once in each)
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const win = frame.contentWindow as Window & typeof globalThis;
+    const needed = vi.fn();
+    registerBrandElement(win, undefined, needed);
+    expect(needed).not.toHaveBeenCalled();
+    win.document.body.innerHTML = '<kb-brand name="github" label="GitHub"></kb-brand><kb-brand name="x"></kb-brand>';
+    expect(needed).toHaveBeenCalledTimes(1);
+    const [github, x] = [...win.document.querySelectorAll('kb-brand')];
+    expect(github.getAttribute('aria-label')).toBe('GitHub'); // (its name doesn't wait)
+    x.remove();
+    defineBrandElement(win); // what kb-brands.js does
+    expect(github.querySelector('path')).not.toBeNull();
+    expect(x.querySelector('path')).toBeNull();
+    win.document.body.append(x);
+    expect(x.querySelector('path')).not.toBeNull();
   });
 });
 

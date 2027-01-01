@@ -129,6 +129,34 @@ fn an_anchored_popup_sorts_below_every_other_class() {
 }
 
 #[test]
+fn prose_styles_plain_elements_below_any_class_of_theirs() {
+    let result = parse_result(&generate_css("text-sm prose", "{}"));
+    let find = |start: &str| result.rules.iter().find(|r| r.rule.starts_with(start)).unwrap_or_else(|| panic!("no {start}"));
+    let order = find(".text-sm {").order;
+    assert!(result.rules.iter().filter(|r| r.rule.starts_with(".prose")).all(|r| r.order < order));
+    assert!(find(".prose {").rule.contains("max-width: 65ch"));
+    let heading = &find(".prose :where(h1):not(:where(.not-prose, .not-prose *)) {").rule;
+    assert!(heading.contains("font-size: 2.25em"), "{heading}");
+    find(".prose :where(li):not(:where(.not-prose, .not-prose *))::marker {");
+    find(".prose > :where(:first-child)");
+    // everything the reset takes the look of, but form controls
+    for tag in ["h1", "h6", "p", "a", "ul", "ol", "img", "video", "table"] {
+        let named = |rule: &str| rule.split(":where(").nth(1).is_some_and(|s| s.split(')').next().unwrap().split(", ").any(|el| el == tag));
+        assert!(result.rules.iter().any(|r| named(&r.rule)), "{tag}");
+    }
+}
+
+#[test]
+fn prose_takes_variants_sizes_and_expo_webs_selectors() {
+    let rules = |class: &str| parse_result(&generate_css(class, r#"{"screens":{"md":768}}"#)).rules.into_iter().map(|r| r.rule).collect::<Vec<_>>();
+    assert!(rules("md:prose").iter().all(|r| r.starts_with("@media (min-width: 768px) { .md\\:prose")));
+    assert_eq!(rules("prose-lg"), [".prose-lg { font-size: 1.125rem }"]);
+    assert!(rules("prose-slate").is_empty() && rules("-prose").is_empty() && rules("not-prose").is_empty());
+    let attribute = parse_result(&generate_css_attr("prose", "{}"));
+    assert!(attribute.rules.iter().any(|r| r.rule.starts_with("[data-kb~=\"prose\"][data-kb] :where(p, ul, ol, dl):not(:where([data-kb~=\"not-prose\"],")));
+}
+
+#[test]
 fn scroll_state_variants_query_the_container() {
     let rule = |class: &str| parse_result(&generate_css(class, "{}")).rules.first().map(|r| r.rule.clone());
     assert_eq!(rule("stuck:underline").as_deref(), Some("@container scroll-state(stuck) { .stuck\\:underline { text-decoration-line: underline } }"));

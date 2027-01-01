@@ -216,7 +216,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | :-- | :-- |
 | React | `import { BrandIcon } from 'kbach-icons/brands/react'`, then `<BrandIcon name="github" className="size-6" />` |
 | React Native (Expo) | `import { BrandIcon } from 'kbach-icons/brands/react-native'`, the same JSX |
-| Plain HTML | `<script src="https://cdn.jsdelivr.net/npm/kbach-icons/dist/kb-brands.js"></script>`, then `<kb-brand name="github"></kb-brand>` |
+| Plain HTML | The icons' script, `<script src="https://cdn.jsdelivr.net/npm/kbach-icons"></script>`, then `<kb-brand name="github"></kb-brand>` |
 | Data only | `import { brandPlan, brandSvg, brandNames, brandGroups, BRAND_ICONS } from 'kbach-icons/brands'` |
 
 - **Three looks,** `variant` (`brandPlan()` in `brands.ts`): `mono` (the default, the text's
@@ -315,7 +315,9 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `src/brands.ts` | `brandPlan()`: the nodes for one logo in one look, `parseSvg()`, `BRAND_VARIANTS`, `brandTitle()`, `hasBrandArt()` |
 | `src/brandsReact.tsx` | `<BrandIcon>` for React DOM |
 | `src/brandsNative.tsx`, `src/brandsNative.web.tsx` | `<BrandIcon>` for phones (react-native-svg) and for Expo Web (a plain `<svg>` with `data-kb`) |
-| `src/brandsElement.ts`, `src/brandsCdn.ts` | `<kb-brand>`, and its CDN script `dist/kb-brands.js` (sets `window.KbachBrands`) |
+| `src/brandElementBase.ts` | `<kb-brand>` without the logos: `kb-icons.js` has it, so it imports only types from `brands.ts` |
+| `src/brandsElement.ts`, `src/brandsCdn.ts` | `defineBrandElement()`, which gives `<kb-brand>` its logos, and `dist/kb-brands.js` (sets `window.KbachBrands`) |
+| `src/loadBrands.ts` | How `kb-icons.js` loads `kb-brands.js`: from beside its own address, once, at the page's first `<kb-brand>` |
 | `src/react-native-svg.d.ts` | The little of react-native-svg's types `native.tsx` needs (it's an optional peer, not installed here) |
 
 ## How each one gets its classes
@@ -345,7 +347,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | CDN (`unpkg`, `jsdelivr`, `./kb-icons.js`) | One classic script, not minified | So it can be read; jsDelivr minifies it |
 | `./brands`, `./brands/element`, `./brands/react` | ESM and CommonJS | Their own files, so the logos (about 840 KB, 330 KB compressed, most of it the full-color ones; Safari's alone is 35 KB) stay out of the icons' bundles. `packageExports.test.ts` checks it |
 | `./brands/react-native` | CommonJS, the same conditions as `./react-native` | |
-| `./kb-brands.js` | One classic script | `<kb-brand>`, a script of its own for the same reason |
+| `./kb-brands.js` | One classic script | The logos for `<kb-brand>`. **A page needs only the one tag, `kb-icons.js`'s:** it loads this file when it has a `<kb-brand>`, so a page with icons alone gets 80 KB compressed, not 405. A page with logos alone can load only this one |
 
 `react`, `react-native` and `react-native-svg` are all **optional** peers: the
 HTML script needs none of them, React needs only `react`, and only phone builds
@@ -384,7 +386,7 @@ newer) and `react-native-svg` (13 or newer) are in `peerDependenciesMeta` only, 
 | `brands.test.tsx` says brands.generated.ts or BRANDS.md is out of date | Run `npm run brands` (after changing `brandList.ts` or `brandDrawn.ts`, or updating simple-icons or @iconify-json/logos) |
 | A full-color logo shows without its gradient | The same logo is drawn earlier on the page inside something hidden, sharing its ids: give one an `id` |
 | A brand logo vanishes on a dark screen | It's black (X, GitHub, Apple…) in `mono` with a black text color. Give it a light `text-*` with `dark:`; `brand` already draws those in the text's color |
-| `<kb-brand>` is empty | `kb-brands.js` isn't on the page (`kb-icons.js` doesn't have the logos), or the name is wrong: `KbachBrands.names` |
+| `<kb-brand>` is empty | The name is wrong (`KbachBrands.names`, there once the logos are), or `kb-icons.js` is copied to a server without `kb-brands.js` beside it, or bundled, so it has no address of its own: the console says so |
 | An animation doesn't play | Reduced motion is on; or the trigger is `hover`/`group-hover` (never on a phone, and `group-hover` needs an ancestor with the `group` class); or it's `draw`/`fill`/`pop`, which play once: give it a new `key` to play again |
 | `morph` does nothing | Reduced motion is on; or the icon is a new element each time (a changed `key`, or `dark ? <Icon … /> : <Icon … />` in different places): change `name` on the same `<Icon>` |
 | In `auto`, a hole stays behind when its body moves | The recipe moves the body's part but not the one drawn on it: add that part's place to the move |

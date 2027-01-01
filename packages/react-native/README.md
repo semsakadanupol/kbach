@@ -4,6 +4,12 @@ Utility classes for Expo. The same class names and config as
 [`kbach-react`](https://www.npmjs.com/package/kbach-react). Plain JavaScript, no
 native code: it runs in Expo Go, in Expo builds on Android and iOS, and on Expo Web.
 
+## What's new in 0.0.1-beta.2
+
+- **New:** `prose` on Expo Web, for HTML with no classes. A phone has no HTML, so it does nothing there.
+- **Changed:** `react-native` is an optional peer, so security scanners no longer count all it installs as ours.
+- **Changed:** the third-party licenses are in `dist/THIRD_PARTY_LICENSES.txt`.
+
 **Documentation: [kbach.vercel.app](https://kbach.vercel.app)**
 
 ```tsx

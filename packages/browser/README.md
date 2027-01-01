@@ -3,6 +3,12 @@
 Kbach's utility classes for a plain HTML page. One script tag: no build, no npm, no
 React.
 
+## What's new in 0.0.1-beta.2
+
+- **New:** `prose` makes an article with no classes look good: headings, lists, links, tables. `not-prose` keeps a part out.
+- **Changed:** the third-party licenses are in `dist/THIRD_PARTY_LICENSES.txt`.
+- **Docs:** how to add a script to a plain page, and ready-made parts with scripts to copy.
+
 **Documentation: [kbach.vercel.app/plain-html](https://kbach.vercel.app/plain-html)**
 
 ```html

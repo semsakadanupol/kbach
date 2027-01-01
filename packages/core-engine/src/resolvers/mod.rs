@@ -15,6 +15,7 @@ mod grid;
 mod interactivity;
 mod layout;
 mod mask;
+mod prose;
 mod scroll;
 mod shape;
 mod spacing;
@@ -25,6 +26,7 @@ use crate::parser::ParsedClass;
 use crate::theme::ThemeConfig;
 
 pub(crate) use animation::{order_offset as animation_order_offset, stagger_rules};
+pub(crate) use prose::PROSE_RULES;
 pub use color::{expand_mode_aware_color_classes, substitute_mode_aware_color_token};
 
 /// The `@keyframes` blocks (name and body) a class's declarations need: every one its `animation`
@@ -240,6 +242,7 @@ pub fn resolve_utility(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<
         .or_else(|| mask::resolve_gradient(parsed, theme))
         .or_else(|| anchor::resolve(parsed))
         .or_else(|| shape::resolve(parsed))
+        .or_else(|| prose::resolve(parsed))
         // Last: it only takes values nothing above knows, so a theme's own `safe` spacing wins.
         .or_else(|| adaptive::resolve(parsed, theme))
 }

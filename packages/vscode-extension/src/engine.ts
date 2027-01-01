@@ -143,11 +143,12 @@ export function isKnownToken(token: string, themeJson: string = DEFAULT_THEME_JS
 }
 
 /**
- * `group` and `peer`, named or not: markers for `group-*`/`peer-*`, with no CSS of their own. Same
+ * `group` and `peer`, named or not, and `not-prose`: markers for `group-*`/`peer-*` and `prose`, with no CSS of their own. Same
  * as kbach-react's unknownClassWarnings.ts.
  */
 function isMarkerClass(token: string): boolean {
   const base = token.split(':').pop() ?? token;
+  if (base === 'not-prose') return true;
   const slash = base.lastIndexOf('/');
   const name = slash === -1 ? base : base.slice(0, slash);
   return (name === 'group' || name === 'peer') && (slash === -1 || slash < base.length - 1);

@@ -46,6 +46,8 @@ Kbach rules. Follow them in every class you write.
    - pt-safe, pb-safe-or-4, h-screen-safe for a phone's notch and home bar.
    - p-fluid-8, gap-fluid-4/12, text-fluid-4xl grow with the screen.
    - grid-cols-fit-64: as many columns as fit, no breakpoints needed.
+   - prose on the box around Markdown or CMS text, whose headings and lists have
+     no classes. Not prose-invert: dark:text-white on the box is enough.
    - anchor/menu on a button and anchored/menu anchor-bottom on its popup.
    - corner-squircle, clip-hexagon, text-gradient, text-stroke-2, ease-spring.
 9. Dark mode switches use useTheme() from 'kbach-react' or

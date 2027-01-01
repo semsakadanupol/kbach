@@ -48,9 +48,9 @@ function stripModifierPrefix(token: string): string {
   return token.replace(/^(?:[a-zA-Z0-9_/-]+:)+/, '');
 }
 
-// `group` and `peer` are markers that `group-*` and `peer-*` variants look for, with no CSS of
-// their own, so they'd look like typos.
-const MARKER_CLASSES = new Set(['group', 'peer']);
+// `group` and `peer` are markers that `group-*` and `peer-*` variants look for, and `not-prose`
+// one that `prose` stays out of, with no CSS of their own, so they'd look like typos.
+const MARKER_CLASSES = new Set(['group', 'peer', 'not-prose']);
 
 /** `group`, `peer`, or a named one (`group/sidebar`). The same rule as resolve_style.rs's `is_marker_utility`. */
 function isMarkerClass(base: string): boolean {

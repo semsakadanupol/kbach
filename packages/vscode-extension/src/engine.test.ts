@@ -26,7 +26,7 @@ describe('isKnownToken', () => {
 
 describe('isKnownToken — classes that used to be underlined by mistake', () => {
   it('accepts group/peer markers, named or not', () => {
-    for (const t of ['group', 'peer', 'group/code', 'peer/field']) expect(isKnownToken(t)).toBe(true);
+    for (const t of ['group', 'peer', 'group/code', 'peer/field', 'not-prose', 'prose', 'md:prose-lg']) expect(isKnownToken(t)).toBe(true);
     expect(isKnownToken('group/')).toBe(false);
     expect(isKnownToken('groups')).toBe(false);
   });

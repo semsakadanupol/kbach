@@ -72,6 +72,7 @@ const VALUE_PREFIXES: &[&str] = &[
     "grid-cols-", "grid-rows-", "grid-flow-", "auto-cols-", "auto-rows-",
     "col-span-", "col-start-", "col-end-", "col-",
     "row-span-", "row-start-", "row-end-", "row-",
+    "prose-",
     "place-items-", "place-content-", "place-self-", "justify-items-", "justify-self-",
     // Transforms. "scale-x-"/"-y-"/"-z-" before "scale-", the same for rotate, and
     // "perspective-origin-" before "perspective-". "transform-none", "-gpu" and "-cpu" are whole

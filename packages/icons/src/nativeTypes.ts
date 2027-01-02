@@ -24,8 +24,8 @@ export type IconProps = {
   tone?: string;
   /** Fills an outline icon's shapes with a color ('currentColor' for its own). `variant="solid"` does it better: it cuts details out. */
   fill?: ColorValue;
-  /** auto (each icon's own motion), draw, fill, pop, sparkle, spin, pulse, beat, bounce, shake, wiggle, float or ping. */
-  animate?: IconAnimation;
+  /** auto (each icon's own motion, and what `animate` alone means), draw, fill, pop, sparkle, spin, pulse, beat, bounce, shake, wiggle, float or ping. */
+  animate?: IconAnimation | boolean;
   /** A new `name` or `variant` grows out of the old one: sun into moon, outline filling to solid. Over `duration`, about half a second when not given. */
   morph?: boolean;
   /** On a phone, always and in-view play when the icon appears; hover and group-hover don't play. On Expo Web, as in React. */

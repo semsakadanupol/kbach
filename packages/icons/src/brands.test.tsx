@@ -291,7 +291,7 @@ describe('<kb-brand>', () => {
     expect(named!.getAttribute('aria-label')).toBe('Follow us on X');
     defineBrandElement(window);
     expect(document.querySelectorAll('#kb-brand-style').length).toBe(1);
-    expect(BRAND_ELEMENT_CSS.startsWith(':where(kb-brand)')).toBe(true);
+    expect(BRAND_ELEMENT_CSS.startsWith('@layer kbach-icons{:where(kb-brand){')).toBe(true);
   });
 });
 

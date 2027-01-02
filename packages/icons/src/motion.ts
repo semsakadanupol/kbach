@@ -9,9 +9,13 @@ export const ICON_ANIMATIONS = [
 ] as const;
 export type IconAnimation = (typeof ICON_ANIMATIONS)[number];
 
+/** What an `animate` prop asks for: on its own (true) it's the icon's own motion. */
+export const animationOf = (animate?: IconAnimation | boolean): IconAnimation | undefined => (animate === true ? 'auto' : animate || undefined);
+
 /**
- * When an animation plays, on the web: always, while the icon is hovered, while an ancestor with
- * the `group` class is hovered or holds the focus, or once it scrolls into view. On a phone
+ * When an animation plays, on the web: always; while the icon, or the nearest button, link or
+ * `group` around it, is hovered, pressed or focused (hover.ts); while any ancestor with the `group`
+ * class is hovered or holds the focus; or once it scrolls into view. On a phone
  * `always` and `in-view` play when the icon appears, and `hover` and `group-hover` don't play.
  */
 export const ICON_TRIGGERS = ['always', 'hover', 'group-hover', 'in-view'] as const;

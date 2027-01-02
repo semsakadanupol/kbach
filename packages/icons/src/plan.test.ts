@@ -147,6 +147,8 @@ describe('motion', () => {
     expect(ICON_MOTION_CSS).toContain('[data-kb-trigger=hover]:not(:hover)');
     // Expo Web puts a className on the page as data-kb, so a group is that word too
     expect(ICON_MOTION_CSS).toContain(':where(.group,[data-kb~=group]):not(:hover):not(:focus-within) [data-kb-trigger=group-hover]');
+    // a click leaves the focus on the button, and that alone must not keep it playing
+    expect(ICON_MOTION_CSS).toContain(':not(:focus-visible):not(:has(:focus-visible)) [data-kb-trigger=group-hover]');
     expect(ICON_MOTION_CSS).toContain('[data-kb-trigger=in-view]:not([data-kb-seen])');
     expect(ICON_MOTION_CSS).toContain('@media (prefers-reduced-motion:reduce)');
   });

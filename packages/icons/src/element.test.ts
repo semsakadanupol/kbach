@@ -41,14 +41,16 @@ describe('<kb-icon>', () => {
   it('leaves fill, stroke and stroke width to CSS on <kb-icon>, so its classes reach the svg', () => {
     const svg = icon('<kb-icon name="bell"></kb-icon>').querySelector('svg')!;
     for (const attr of ['fill', 'stroke', 'stroke-width']) expect(svg.hasAttribute(attr), attr).toBe(false);
-    expect(ICON_ELEMENT_CSS).toContain('fill:none;stroke:currentColor;stroke-width:1.5}');
+    expect(ICON_ELEMENT_CSS).toContain('fill:none;stroke:currentColor;stroke-width:1.5}}');
   });
 
-  it('adds its zero-specificity style and the animations once, however often it is defined', () => {
+  it('adds its style, in the first layer of the page, and the animations once, however often it is defined', () => {
     defineIconElement(window);
     expect(document.querySelectorAll('#kb-icon-style').length).toBe(1);
     expect(document.getElementById('kb-icon-style')!.textContent).toBe(ICON_ELEMENT_CSS);
-    expect(ICON_ELEMENT_CSS.startsWith(':where(kb-icon)')).toBe(true);
+    // Tailwind's classes are in layers: outside one, or in a later one, this would beat size-6
+    expect(ICON_ELEMENT_CSS.startsWith('@layer kbach-icons{:where(kb-icon){display')).toBe(true);
+    expect(document.head.firstElementChild!.id).toBe('kb-icon-style');
     expect(document.querySelectorAll('#kb-icon-motion').length).toBe(1);
     expect(document.getElementById('kb-icon-motion')!.textContent).toBe(ICON_MOTION_CSS);
   });

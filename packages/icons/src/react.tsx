@@ -18,6 +18,8 @@ export type { IconAnimation, IconTrigger } from './motion';
 export type IconProps = Omit<SVGProps<SVGSVGElement>, 'name' | 'children' | 'ref' | 'strokeWidth'> & {
   /** Which icon: see `iconNames`. */
   name: IconName;
+  /** Width and height: a number is pixels. 1em when not given, as big as the text. A class wins over it. */
+  size?: number | string;
   /**
    * What the icon means, for screen readers, when nothing next to it says so (an icon-only button
    * can use its own `aria-label` instead). Without one the icon is hidden from them.
@@ -29,11 +31,11 @@ export type IconProps = Omit<SVGProps<SVGSVGElement>, 'name' | 'children' | 'ref
   hover?: IconVariant;
   /** Duotone's tint and sparkle's stars, as a color. The icon's own color when not given. */
   tone?: string;
-  /** auto (each icon's own motion), draw, fill, pop, sparkle, spin, pulse, beat, bounce, shake, wiggle, float or ping. */
-  animate?: IconAnimation;
+  /** auto (each icon's own motion, and what `animate` alone means), draw, fill, pop, sparkle, spin, pulse, beat, bounce, shake, wiggle, float or ping. */
+  animate?: IconAnimation | boolean;
   /** A new `name` or `variant` grows out of the old one: sun into moon, outline filling to solid. Over `duration`, about half a second when not given. */
   morph?: boolean;
-  /** When it plays: always (the default), hover, group-hover (an ancestor with `group` is hovered or focused) or in-view. */
+  /** When it plays: always (the default), hover (the icon, or the button, link or `group` around it), group-hover (any ancestor with `group`) or in-view. */
   trigger?: IconTrigger;
   /** Again and again (true), once (false), or this many times. draw, fill and pop play once; the rest loop. */
   repeat?: boolean | number;
@@ -49,16 +51,16 @@ export type IconProps = Omit<SVGProps<SVGSVGElement>, 'name' | 'children' | 'ref
  * has one line width (ICON_STROKE), so there's no prop for it.
  *
  *   <Icon name="heart" variant="solid" animate="beat" className="text-rose-6" />
- *   <Icon name="heart" hover="solid" />
+ *   <Icon name="heart" hover="solid" size={24} color="crimson" />
  *   <Icon name="check-circle" animate="draw" trigger="in-view" />
  *   <Icon name={dark ? 'moon' : 'sun'} morph />
  *
  * A changed `animate` plays again; to replay the same one, change the icon's `key`. An unknown
  * name draws nothing.
  */
-export function Icon({ name, title, variant, hover, tone, animate, trigger, morph, repeat, duration, delay, ...svg }: IconProps) {
+export function Icon({ name, size = '1em', title, variant, hover, tone, animate, trigger, morph, repeat, duration, delay, ...svg }: IconProps) {
   return createElement(DomIcon, {
     o: { name, title, variant, hover, tone, animate, trigger, morph, repeat, duration, delay },
-    svg: { width: '1em', height: '1em', ...svg },
+    svg: { width: size, height: size, ...svg },
   });
 }

@@ -45,15 +45,26 @@ export function motionVars({ repeat, duration, delay }: MotionOptions, animate?:
   return vars;
 }
 
-/** The svg's data attributes that only one animation needs: whose own motion it plays, and where its water rests. */
-export function motionData(animate: IconAnimation | undefined, name: string, variant?: IconVariant): Record<string, string> {
+/**
+ * The svg's data attributes that only one animation needs: whose own motion it plays, where its
+ * water rests, and whether it stays filled while the pointer is there (`data-kb-hold`).
+ */
+export function motionData(
+  animate: IconAnimation | undefined,
+  name: string,
+  variant?: IconVariant,
+  { trigger, repeat }: { trigger?: string | null; repeat?: boolean | number } = {},
+): Record<string, string> {
   if (animate === 'auto') return { 'data-kb-own': name };
   const isFilled = animate === 'fill' || (animate === 'draw' && drawsWater(name, variant));
   if (!isFilled) return {};
   const { steps } = fillFront(name);
+  const onHover = trigger === 'hover' || trigger === 'group-hover';
+  const again = repeat === true || (typeof repeat === 'number' && repeat !== 1);
   return {
     'data-kb-water': animate === 'fill' && variant !== 'solid' ? 'empty' : 'full',
     ...(steps > 1 ? { 'data-kb-steps': String(steps) } : {}),
+    ...(animate === 'fill' && onHover && !again ? { 'data-kb-hold': '' } : {}),
   };
 }
 
@@ -242,8 +253,9 @@ const WHOLE_ICON_CSS = [
   wholeIcon(
     'bounce',
     'linear',
-    '0%,to{transform:translateY(-25%);animation-timing-function:cubic-bezier(.8,0,1,1)}' +
-      '50%{transform:none;animation-timing-function:cubic-bezier(0,0,.2,1)}',
+    // from the ground, so it doesn't jump when a hover starts it
+    '0%,to{transform:none;animation-timing-function:cubic-bezier(0,0,.2,1)}' +
+      '50%{transform:translateY(-25%);animation-timing-function:cubic-bezier(.8,0,1,1)}',
   ),
   wholeIcon(
     'shake',
@@ -284,11 +296,38 @@ const AROUND_ICON_CSS = [
 
 const notSeen = '[data-kb-trigger=in-view]:not([data-kb-seen])';
 const notPlaying = [
-  '[data-kb-trigger=hover]:not(:hover)',
+  // data-kb-over: the button around it is hovered (hover.ts). An svg pasted into a page has only its own :hover
+  '[data-kb-trigger=hover]:not(:hover):not([data-kb-over])',
   // a group is a class, or on Expo Web, where a className reaches the page as data-kb, a word in that
   ':where(.group,[data-kb~=group]):not(:hover):not(:focus-within) [data-kb-trigger=group-hover]',
+  // the keyboard's focus plays it, a click's doesn't: that one stays after the pointer has left. A browser
+  // without :has() skips this line, and the one above still holds
+  ':where(.group,[data-kb~=group]):not(:hover):not(:focus-visible):not(:has(:focus-visible)) [data-kb-trigger=group-hover]',
   notSeen,
 ].join(',');
+
+// ── fill on hover ───────────────────────────────────────────────────────────
+
+const held = `${on('fill')}[data-kb-hold]`;
+const holdTime = `calc(${duration('fill')}*${tideIn})`;
+/** The steps of a front as an easing: each moves, then waits. */
+const stepsEasing = (steps: number) =>
+  `linear(${stepsOf(steps).map(([from, to, before, after]) => `${r3(before)} ${percent(from)},${r3(after)} ${percent(to)}`).join(',')})`;
+
+/**
+ * Not there and back in one round, but a place to be: it fills while the pointer is there, stays
+ * full, and drains when it leaves, from wherever it had got to. So it's a transition, not an
+ * animation. The paler edge follows from the level, as on a phone (water.ts).
+ */
+const HOLD_CSS = [
+  `${held}{animation:none!important;--kb-flow:1;transition:--kb-level ${holdTime} ${waterEase} ${delay},--kb-flow ${holdTime} linear ${delay}}`,
+  ...Array.from({ length: MOST_STEPS - 1 }, (_, i) => `${held}[data-kb-steps="${i + 2}"]{transition-timing-function:${stepsEasing(i + 2)},linear}`),
+  `${held}[data-kb-water=empty]{--kb-level:1}${held}[data-kb-water=full]{--kb-level:0}`,
+  `${held}[data-kb-water=empty]:is(${notPlaying}){--kb-level:0;--kb-flow:0;transition-delay:0s}`,
+  `${held}[data-kb-water=full]:is(${notPlaying}){--kb-level:1;--kb-flow:0;transition-delay:0s}`,
+  `${held} .kb-ahead{opacity:calc(${WAVE_AHEAD}*min(1,5*var(--kb-level)*(1 - var(--kb-level))))}`,
+  `@media (prefers-reduced-motion:reduce){${held}{transition:none!important}}`,
+];
 
 const STILL_CSS = [
   // a trigger that hasn't fired: no animation, and what draw and pop would bring in stays out
@@ -302,7 +341,7 @@ const STILL_CSS = [
  * (`ensureMotionCss`). A server-rendered page can put it in its own `<style>` to animate before
  * the script runs. Everything stops for readers who ask for less motion.
  */
-export const ICON_MOTION_CSS = [...DRAW_CSS, ...WATER_CSS, ...WHOLE_ICON_CSS, ...AROUND_ICON_CSS, ...STILL_CSS].join('');
+export const ICON_MOTION_CSS = [...DRAW_CSS, ...WATER_CSS, ...WHOLE_ICON_CSS, ...AROUND_ICON_CSS, ...HOLD_CSS, ...STILL_CSS].join('');
 
 // ── Adding it to the page ───────────────────────────────────────────────────
 

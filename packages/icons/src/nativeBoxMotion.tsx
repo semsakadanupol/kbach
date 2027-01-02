@@ -40,8 +40,8 @@ const PING_GROW = keyframes([0, 1], [0.8, 1.8], [1, 1.8]);
 const TWINKLE = keyframes([0, 0], [0.3, 1], [0.6, 0], [1, 0]);
 const TWINKLE_TURN = keyframes([0, 0], [0.3, 45], [0.6, 90], [1, 90]);
 
-/** Falls to its place in the first half, faster and faster. Goes back up in the second, slowing. */
-const bounceHeight: Curve = (time) => (time < 0.5 ? 1 - (2 * time) ** 2 : 1 - (2 - 2 * time) ** 2);
+/** Up from its place in the first half, slowing. Falls back in the second, faster and faster. */
+const bounceHeight: Curve = (time) => 1 - (1 - 2 * time) ** 2;
 
 /** What the box turns and grows about: the middle of what the icon draws. */
 export function originOf(name: string, width: number, height: number): [x: number, y: number, z: number] {

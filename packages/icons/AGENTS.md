@@ -47,9 +47,10 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
 | Prop | Values | Default |
 | :-- | :-- | :-- |
 | `variant` | `outline`, `solid`, `duotone` | `outline` |
+| `size`, `color` | A number (pixels) or a CSS length, and a CSS color. On the web a class wins over them | `1em` (24 on a phone), the text's color |
 | `hover` | `outline`, `solid`, `duotone`: the look while the button around it is hovered, pressed or focused. Web and Expo Web only | none |
 | `tone` | A color for duotone's tint and sparkle's stars | the icon's color (at 20% for duotone) |
-| `animate` | `auto`, `draw`, `fill`, `pop`, `sparkle`, `spin`, `pulse`, `beat`, `bounce`, `shake`, `wiggle`, `float`, `ping` | none |
+| `animate` | `auto`, `draw`, `fill`, `pop`, `sparkle`, `spin`, `pulse`, `beat`, `bounce`, `shake`, `wiggle`, `float`, `ping`. Alone (`true`, or an empty attribute) it's `auto` | none |
 | `trigger` | `always`, `hover`, `group-hover`, `in-view` | `always` |
 | `repeat` | `true` (again and again), `false` (once), or a number of times | once for `draw`, `fill` and `pop`, forever for the rest |
 | `duration`, `delay` | milliseconds | per animation (`roundOf`): `ANIMATION_DEFAULTS`, or the icon's recipe for `auto` |
@@ -139,7 +140,12 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   fill (`drawsWater`) the outline is drawn first, then the color comes in (`waterPlan`): where it
   has reached the filled look shows, elsewhere the outline, so the lines turn into the exact icon.
 - **`fill`** is the color alone, out to the other look (solid, or outline for a solid icon) and
-  back, so it ends as the icon it was.
+  back, so it ends as the icon it was. With a `hover` or `group-hover` trigger it's a state instead
+  (`data-kb-hold`): `--kb-level` has a transition, so the icon fills, stays full, and drains from wherever
+  it had got to. `repeat` (`true`, or a number above 1) keeps the there and back.
+- **The first frame of a looping animation is the icon at rest,** or it jumps when a hover starts it.
+- **A bare svg that moves is its own hover target:** `watchHover()` goes by where it was when the
+  pointer came, or a bounce would leave the pointer, stop, and start again.
 - **Each icon fills in its own way, by what it is.** `fills.ts` has the table: a battery charges
   in steps, a star grows out as a star, a clock sweeps round, an arrow fills the way it points, and
   only what holds a liquid, floats or flows gets water. **A new icon needs a place in it**
@@ -188,7 +194,11 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
 - **A changing part never takes the pointer** (`pointer-events: none` on `<kb-icon>`'s svg with
   `hover`, on `[data-kb-now]` in React, and on the morph layer). A browser whose pointed-at element
   is taken away doesn't say when the pointer or finger leaves, and the icon stays changed.
-- **`group-hover`** plays while an ancestor that is a group is hovered or holds the focus. A
+- **`trigger="hover"`** plays while the nearest button, link or group around the icon is hovered,
+  pressed or focused: `watchHover()`, as for `hover`, puts `data-kb-over` on the svg. An svg from `iconSvg()` has no
+  script, so there it's the icon's own `:hover`.
+- **`group-hover`** plays while an ancestor that is a group is hovered or holds the keyboard's focus
+  (`:focus-visible`: a click's focus stays on the button, and would keep it playing). A
   group is the `group` class, or the word `group` in `data-kb`: on Expo Web a className
   reaches the page as `data-kb`, not `class`. Without that second selector, every
   `group-hover` icon on Expo Web plays all the time.
@@ -323,6 +333,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `src/nativeParts.tsx` | The clock and `<Moving>`: how a phone moves an icon's parts, without `Animated` |
 | `src/native.web.tsx` | `<Icon>` for Expo Web: `DomIcon` carrying Kbach's `dataSet`, so its classes are real CSS. No react-native-svg |
 | `src/nativeTypes.ts` | The props both React Native versions take |
+| `src/htmlElement.ts` | What `<kb-icon>` and `<kb-brand>` share: their CSS, `size` and `color`, and `<kb-icon />` |
 | `src/element.ts` | `defineIconElement()`: the `<kb-icon>` custom element |
 | `src/cdn.ts` | The CDN script, `dist/kb-icons.js`: registers `<kb-icon>`, sets `window.KbachIcons` |
 | `src/brandList.ts` | The brand logos: Kbach name → Simple Icons slug, by group; `BRAND_ART`, the full-color ones. Build and test only |
@@ -347,11 +358,18 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
   styles its box with the rest. `size` and `color` props win over the style.
 - **Expo Web:** Kbach's web runtime passes `dataSet.kb`; `native.web.tsx` puts it
   on the `<svg>` as `data-kb`, which the `[data-kb~="…"]` rules match.
-- **`<kb-icon>`:** its own CSS is wrapped in `:where()` (zero specificity), so
+- **`<kb-icon>`:** its own CSS is in `@layer kbach-icons`, put first in the head, so it's the
+  weakest style on the page. Tailwind's classes are in layers too: outside one, this CSS would beat
+  them whatever its specificity. So
   every class wins. Fill, stroke color and stroke width are set there, on
   `<kb-icon>`, and the svg inherits them, so `stroke-red-6` on `<kb-icon>` reaches
   the svg. **Don't put them back on the svg as attributes:** an attribute beats an
   inherited value, and that class would stop working.
+- **The svg inside has a rule of its own outside the layer** (`kb-icon>svg`), so a page's
+  `svg { fill: currentColor; height: auto }` doesn't change the drawing.
+- **`<kb-icon />`:** HTML ignores the slash, so what follows lands inside the element. `freeContent()`
+  moves it back out behind the icon once the page is read. Until then a redraw must take away only its own
+  svg (`putSvg`): `replaceChildren()` would delete part of the page. The docs still write the closing tag.
 - **Mask paths have no stroke width of their own on the web,** so they inherit the icon's. React Native has no inheritance there, so its plan asks for
   explicit widths (`explicitStroke`).
 
@@ -397,7 +415,7 @@ newer) and `react-native-svg` (13 or newer) are in `peerDependenciesMeta` only, 
 | Nothing on the phone, and Metro can't find react-native-svg | Install it: `npx expo install react-native-svg` |
 | A black icon on a dark phone screen | React Native has no inherited color. Give it a `text-*` class (with `dark:`) or `color` |
 | `<kb-icon>` is empty | The name is wrong, or the script isn't on the page. `KbachIcons.names` lists the names |
-| `<kb-icon>` ignores `size-5` | Kbach's own CDN script (`kbach-browser`) isn't on the page, so the class has no CSS |
+| `<kb-icon>` ignores `size-5` | Nothing on the page makes that class: load `kbach-browser` or Tailwind, or write the class in your own CSS |
 | An icon sits a little low next to text in React | It's an inline `<svg>`. Put it in a flex row, or add `inline-block align-middle` |
 | A solid icon is a plain blob, or a part comes out wrong | Its job is wrong: give that part another letter in `SOLID_OVERRIDES` (`solid.ts`), or draw it again in `SOLID_PATHS` (`solidPaths.ts`), then `npm run meta`. A right but flat one wants a line in `SOLID_DETAILS`, parts that run together one in `SOLID_SEAMS` |
 | `paths.test.ts` says meta.generated.ts is out of date | Run `npm run meta` |

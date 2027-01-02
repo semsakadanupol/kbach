@@ -1,3 +1,4 @@
+import { addElementCss, applySizeAndColor, elementCss, freeContent, putSvg } from './htmlElement';
 import { ICON_ANIMATIONS, effectOf, type IconAnimation } from './motion';
 import { ensureMotionCss, motionData, motionVars, roleAttrs } from './motionCss';
 import { MorphPlayer } from './morphDom';
@@ -8,14 +9,11 @@ import { iconPlan } from './plan';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /**
- * `<kb-icon>`'s own look, at zero specificity (`:where`) so any class wins: `size-5`, `text-ink`,
- * `stroke-1`, `fill-current`, `shrink`. Its tag is inline by default and would ignore a width.
- * Fill, stroke and stroke width are set here, on `<kb-icon>`, not as the svg's attributes: an
- * attribute beats an inherited value, so a class on `<kb-icon>` would never reach the svg.
+ * `<kb-icon>`'s own look (htmlElement.ts). Fill, stroke and stroke width are set here, on `<kb-icon>`,
+ * not as the svg's attributes: an attribute beats an inherited value, so a class on `<kb-icon>`
+ * (`stroke-1`, `fill-current`) would never reach the svg.
  */
-export const ICON_ELEMENT_CSS =
-  ':where(kb-icon){display:inline-block;width:1em;height:1em;flex-shrink:0;vertical-align:-.125em;fill:none;stroke:currentColor;stroke-width:1.5}' +
-  ':where(kb-icon)>svg{display:block;width:100%;height:100%}';
+export const ICON_ELEMENT_CSS = elementCss('kb-icon', 'fill:none;stroke:currentColor;stroke-width:1.5');
 
 const STYLE_ID = 'kb-icon-style';
 let drawn = 0;
@@ -41,13 +39,15 @@ const number = (value: string | null) => (value === null || value.trim() === '' 
  * `currentColor`, so classes size and color it like text. Attributes:
  *
  *   name          which icon; another name redraws it, an unknown one draws nothing
+ *   size          24 (pixels) or any CSS length; a class or a style wins over it
+ *   color         any CSS color; the same
  *   label         what it means, for screen readers (role="img"); without one they skip it
  *   variant       outline (the default), solid or duotone
  *   hover         another look while the button, link or `group` around it is hovered, pressed or focused
  *   tone          duotone's tint and sparkle's stars: a color (the icon's own at 20% without one)
- *   animate       auto (the icon's own motion), draw, fill, pop, sparkle, spin, pulse, beat, bounce, shake, wiggle, float or ping
+ *   animate       auto (the icon's own motion, and what an empty one means), draw, fill, pop, sparkle, spin, pulse, beat, bounce, shake, wiggle, float or ping
  *   morph         a new name or variant grows out of the old one, over `duration` (about half a second)
- *   trigger       always (the default), hover, group-hover or in-view
+ *   trigger       always (the default), hover (the icon, or the button, link or `group` around it), group-hover or in-view
  *   repeat        "true" or empty to loop, "false" for once, or a number of times
  *   duration      one round, in ms
  *   delay         before it starts, in ms
@@ -57,12 +57,7 @@ const number = (value: string | null) => (value === null || value.trim() === '' 
 export function defineIconElement(win: Window & typeof globalThis = window): void {
   if (win.customElements.get('kb-icon')) return;
   const doc = win.document;
-  if (!doc.getElementById(STYLE_ID)) {
-    const style = doc.createElement('style');
-    style.id = STYLE_ID;
-    style.textContent = ICON_ELEMENT_CSS;
-    (doc.head ?? doc.documentElement).appendChild(style);
-  }
+  addElementCss(doc, STYLE_ID, ICON_ELEMENT_CSS);
   ensureMotionCss(doc);
 
   class KbIcon extends win.HTMLElement {
@@ -74,12 +69,13 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
     private readonly maskId = 'kbi' + ++drawn;
 
     static get observedAttributes() {
-      return ['name', 'label', 'variant', 'hover', 'tone', 'animate', 'trigger', 'repeat', 'duration', 'delay', 'morph'];
+      return ['name', 'size', 'color', 'label', 'variant', 'hover', 'tone', 'animate', 'trigger', 'repeat', 'duration', 'delay', 'morph'];
     }
 
     connectedCallback() {
       this.draw();
       this.watchHover();
+      freeContent(this);
     }
 
     disconnectedCallback() {
@@ -94,13 +90,19 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
 
     attributeChangedCallback(name: string, before: string | null, after: string | null) {
       if (!this.isConnected || before === after) return;
+      if (name === 'size' || name === 'color') return applySizeAndColor(this);
       this.draw();
-      if (name === 'hover') this.watchHover();
+      this.watchHover();
     }
 
-    /** Listens to the button around it while it has a `hover` look. */
+    private animation(): IconAnimation | undefined {
+      const animate = this.getAttribute('animate') === '' ? 'auto' : this.getAttribute('animate');
+      return ICON_ANIMATIONS.find((known) => known === animate);
+    }
+
+    /** Listens to the button around it while it has a `hover` look, or moves on hover. */
     private watchHover() {
-      const wanted = !!hoverLook(this.getAttribute('hover'));
+      const wanted = !!hoverLook(this.getAttribute('hover')) || (this.getAttribute('trigger') === 'hover' && !!this.animation());
       if (wanted === !!this.stopHover) return;
       this.stopHover?.();
       this.stopHover = undefined;
@@ -108,11 +110,13 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
       if (!wanted) return;
       this.stopHover = watchHover(this, (over) => {
         this.over = over;
-        this.draw();
+        if (hoverLook(this.getAttribute('hover'))) this.draw();
+        else this.querySelector('svg')?.toggleAttribute('data-kb-over', over);
       });
     }
 
     private draw() {
+      applySizeAndColor(this);
       const label = this.getAttribute('label');
       if (label) {
         this.setAttribute('role', 'img');
@@ -125,8 +129,7 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
       }
 
       const variant = this.getAttribute('variant') as IconVariant | null;
-      const animate = this.getAttribute('animate') as IconAnimation | null;
-      const playing = animate && (ICON_ANIMATIONS as readonly string[]).includes(animate) ? animate : undefined;
+      const playing = this.animation();
       const hover = hoverLook(this.getAttribute('hover'));
       const look = {
         name: this.getAttribute('name') ?? '',
@@ -136,7 +139,7 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
       const nodes = iconPlan(look.name, { ...look, id: this.maskId, effect: effectOf(playing) });
       if (!nodes) {
         this.player?.stop();
-        this.replaceChildren();
+        putSvg(this);
         return;
       }
       const svg = doc.createElementNS(SVG_NS, 'svg');
@@ -149,12 +152,14 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
         // again here, not only at define time: a page may have taken its own copy away since
         ensureMotionCss(doc, playing === 'auto' ? look.name : undefined);
         svg.setAttribute('data-kb-animate', playing);
-        for (const [k, v] of Object.entries(motionData(playing, look.name, look.variant))) svg.setAttribute(k, v);
         const trigger = this.getAttribute('trigger');
+        const again = this.getAttribute('repeat');
+        const repeat = again === null ? undefined : again === '' || again === 'true' ? true : again === 'false' ? false : number(again);
+        for (const [k, v] of Object.entries(motionData(playing, look.name, look.variant, { trigger, repeat }))) svg.setAttribute(k, v);
         if (trigger && trigger !== 'always') svg.setAttribute('data-kb-trigger', trigger);
-        const repeat = this.getAttribute('repeat');
+        if (trigger === 'hover') svg.toggleAttribute('data-kb-over', this.over);
         const vars = motionVars({
-          repeat: repeat === null ? undefined : repeat === '' || repeat === 'true' ? true : repeat === 'false' ? false : number(repeat),
+          repeat,
           duration: number(this.getAttribute('duration')),
           delay: number(this.getAttribute('delay')),
         }, playing, look.name);
@@ -167,7 +172,7 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
         this.player?.stop();
         this.player = undefined;
         svg.append(...drawing);
-        this.replaceChildren(svg);
+        putSvg(this, svg);
         return;
       }
       const now = doc.createElementNS(SVG_NS, 'g');
@@ -177,7 +182,7 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
       // the pointer stays on this element: each change puts a new svg in, and a browser loses track
       // of a pointer (a finger above all) whose element went away
       if (hover) svg.style.pointerEvents = 'none';
-      this.replaceChildren(svg);
+      putSvg(this, svg);
       if (this.player) this.player.change(svg, look, number(this.getAttribute('duration')) ?? (morph ? undefined : HOVER_DURATION));
       else this.player = new MorphPlayer(this.maskId + 'm', look);
     }

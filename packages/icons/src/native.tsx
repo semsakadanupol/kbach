@@ -1,7 +1,7 @@
 import { createElement, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Mask, Path, Rect } from 'react-native-svg';
-import { ANIMATION_DEFAULTS, effectOf, roundOf, type IconAnimation } from './motion';
+import { ANIMATION_DEFAULTS, animationOf, effectOf, roundOf, type IconAnimation } from './motion';
 import { boxMotion, originOf, Ping, Sparkles } from './nativeBoxMotion';
 import { partMotion } from './nativePartMotion';
 import { Moving, newClock, play, type Clock } from './nativeParts';
@@ -67,7 +67,8 @@ function playBox(time: Animated.Value, animate: IconAnimation, { duration, delay
  * change the icon's `key`. An unknown name draws nothing.
  */
 export function Icon(props: IconProps) {
-  const { name, style, size, color, fill, title, testID, variant, tone, animate, trigger, morph, repeat, duration, delay } = props;
+  const { name, style, size, color, fill, title, testID, variant, tone, trigger, morph, repeat, duration, delay } = props;
+  const animate = animationOf(props.animate);
   const id = 'kb' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const parts = iconParts(name);
 

@@ -7,6 +7,8 @@ export type { BrandName, BrandNode, BrandVariant } from './brands';
 
 export type BrandIconProps = Omit<SVGProps<SVGSVGElement>, 'name' | 'children' | 'ref'> & {
   name: BrandName;
+  /** Width and height: a number is pixels. 1em when not given, as big as the text. A class wins over it. */
+  size?: number | string;
   /** mono (the default, the text's color), brand (its own color) or badge (on a square of it). */
   variant?: BrandVariant;
   /** What it means to a screen reader ("Our YouTube channel"). Without it the logo is hidden from them. */
@@ -36,15 +38,15 @@ export function brandElements(nodes: BrandNode[]): ReactNode[] {
  * No hooks, so it works in server components. Each logo is its owner's trademark: see BRANDS.md.
  * An unknown name draws nothing.
  */
-export function BrandIcon({ name, variant, title, id, ...rest }: BrandIconProps) {
+export function BrandIcon({ name, size = '1em', variant, title, id, ...rest }: BrandIconProps) {
   const nodes = brandPlan(name, variant, { id });
   if (!nodes) return null;
   return createElement(
     'svg',
     {
       viewBox: '0 0 24 24',
-      width: '1em',
-      height: '1em',
+      width: size,
+      height: size,
       fill: 'currentColor',
       focusable: 'false',
       ...(title ? { role: 'img' } : { 'aria-hidden': true }),

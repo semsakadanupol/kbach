@@ -49,7 +49,7 @@ export function iconSvg(name: string, o: IconSvgOptions = {}): string | undefine
   const motion = {
     'data-kb-animate': animate,
     'data-kb-trigger': trigger === 'always' ? undefined : trigger,
-    ...motionData(animate, name, variant),
+    ...motionData(animate, name, variant, o),
     style: styleText(motionVars(o, animate, name)) || undefined,
   };
   return svgFile({ ...root, ...motion }, nodesText(marked(nodes, animate, iconParts(name)?.length ?? 1)), o);

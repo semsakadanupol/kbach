@@ -3,13 +3,20 @@
 Kbach's icon set: more than 550 icons with one look, drawn for a 24 × 24 box with a round
 1.5px stroke. Each comes in three looks (outline, solid, duotone) and can draw itself, pop,
 sparkle, spin and more. The same names and props work in React, React Native (Expo) and
-plain HTML, and you size and color them with classes, like text. Plus 383 brand logos
+plain HTML, with any CSS: you size and color them like text, or with `size` and `color`. Plus 383 brand logos
 (social apps, messengers, big tech) in their real shapes and colors.
 
-## What's new in 0.0.1-beta.3
+## What's new in 0.0.1-beta.4
 
-- **New:** `hover="solid"` or `hover="duotone"` changes an icon's look while its button is hovered, pressed or focused. On the web and Expo Web.
-- **Docs:** install commands and script links say `@beta`. Without it you get an empty package until the first stable release.
+- **New:** works with any CSS. Your classes win, whether they're Tailwind's, Bootstrap's, Kbach's or your own.
+- **New:** `size` and `color` on every icon and logo, so you need no CSS at all: `<kb-icon name="bell" size="24" color="crimson">`.
+- **New:** `animate` on its own means `auto`, the icon's own motion.
+- **Changed:** `trigger="hover"` plays while the button or link around the icon is hovered, pressed or focused, not only the icon. It needs no `group` class.
+- **Changed:** `animate="fill"` on hover fills, stays full while you're there, and drains when you leave. It used to drain by itself.
+- **Fixed:** in Tailwind 4, classes like `size-6` did nothing on `<kb-icon>` and `<kb-brand>`.
+- **Fixed:** `<kb-icon ... />` in plain HTML no longer swallows or removes what comes after it.
+- **Fixed:** `trigger="group-hover"` kept playing after a click on the button.
+- **Fixed:** `bounce` jumped up as it started, and in React a moving icon could slip from under the mouse and flicker.
 
 ## React
 
@@ -20,6 +27,7 @@ npm install kbach-icons@beta
 ```jsx
 import { Icon } from 'kbach-icons/react';
 
+<Icon name="home" size={20} />
 <Icon name="home" className="size-5 text-ink" />
 <Icon name="heart" variant="solid" animate="pop" />
 <Icon name="check-circle" animate="draw" trigger="in-view" />
@@ -46,11 +54,18 @@ Expo Web draws a plain `<svg>` and doesn't need react-native-svg. You need Expo 
 ## HTML
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/kbach-browser@beta"></script>
 <script src="https://cdn.jsdelivr.net/npm/kbach-icons@beta"></script>
 
-<kb-icon name="home" class="size-5 text-ink"></kb-icon>
-<kb-icon name="bell" variant="duotone" animate="wiggle" trigger="hover"></kb-icon>
+<kb-icon name="home" size="20" color="royalblue"></kb-icon>
+<button><kb-icon name="bell" animate trigger="hover"></kb-icon> Notify me</button>
+```
+
+That's all you need. To style icons with classes instead, use the CSS you already have:
+
+```html
+<kb-icon name="home" class="size-5 text-blue-600"></kb-icon> <!-- Tailwind -->
+<kb-icon name="home" class="my-icon"></kb-icon>
+<style>.my-icon { width: 20px; height: 20px; color: royalblue }</style>
 ```
 
 The **Kbach IntelliSense** extension for VS Code suggests the names, looks and animations
@@ -66,17 +81,18 @@ inside the quotes. Without it, if you installed the package, add this to
 | Prop | Values |
 | :-- | :-- |
 | `variant` | `outline` (the default), `solid`, `duotone` |
+| `size`, `color` | A number (pixels) or a CSS length, and a CSS color. As big as the text and in its color without them. In HTML and React, your classes win over them |
 | `hover` | Another look while the button, link or `group` around it is hovered, pressed or focused: `<Icon name="heart" hover="solid" />` |
 | `tone` | The color of duotone's tint and of sparkle's stars |
-| `animate` | `auto` (each icon's own motion), `draw`, `fill`, `pop`, `sparkle`, `spin`, `pulse`, `beat`, `bounce`, `shake`, `wiggle`, `float`, `ping` |
-| `trigger` | `always` (the default), `hover`, `group-hover` (an ancestor with the `group` class), `in-view` |
+| `animate` | `auto` (each icon's own motion, and what `animate` alone means), `draw`, `fill`, `pop`, `sparkle`, `spin`, `pulse`, `beat`, `bounce`, `shake`, `wiggle`, `float`, `ping` |
+| `trigger` | `always` (the default), `hover` (the icon, or the button or link around it), `group-hover` (any ancestor with the `group` class), `in-view` |
 | `repeat`, `duration`, `delay` | `true`, `false` or a count, and milliseconds |
 | `morph` | A new `name` or `variant` grows out of the old one |
 
 `auto` moves every icon like the thing it is: a bell swings, a lid lifts, a clock's hands go
 round. `draw` draws the lines, then fills a solid icon. `fill` also suits the icon: a
 battery charges bar by bar, a star grows out as a star, a cup fills with a liquid. `draw`, `fill`
-and `pop` play once; the rest loop. Nothing moves for readers who ask for less motion. In a phone app
+and `pop` play once; the rest loop. On hover, `fill` stays full until the pointer leaves. Nothing moves for readers who ask for less motion. In a phone app
 nothing hovers: `trigger="hover"` and `group-hover` don't play, and for another look you set
 `variant` from a Pressable's `pressed`.
 

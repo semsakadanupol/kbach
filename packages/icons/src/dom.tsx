@@ -1,5 +1,5 @@
 import { createElement, useEffect, useId, useInsertionEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { effectOf, type IconAnimation, type IconTrigger, type MotionOptions } from './motion';
+import { animationOf, effectOf, type IconAnimation, type IconTrigger, type MotionOptions } from './motion';
 import { ensureMotionCss, motionData, motionVars, roleAttrs } from './motionCss';
 import { MorphPlayer } from './morphDom';
 import { ICON_STROKE, iconParts, type IconNode, type IconVariant } from './drawing';
@@ -12,7 +12,7 @@ export type DomIconOptions = MotionOptions & {
   variant?: IconVariant;
   hover?: IconVariant;
   tone?: string;
-  animate?: IconAnimation;
+  animate?: IconAnimation | boolean;
   trigger?: IconTrigger;
   morph?: boolean;
   title?: string;
@@ -50,7 +50,7 @@ function hash(text: string): string {
  *
  * Hooks: `useId` for the masks' ids (solid and the "-off" icons need masks, and two masks with
  * one id would break each other), `useInsertionEffect` to add the animations' CSS once, an
- * IntersectionObserver for `trigger="in-view"`, listeners on the button around it for `hover`, and a
+ * IntersectionObserver for `trigger="in-view"`, listeners on the button around it for `hover` and `trigger="hover"`, and a
  * layout effect for `morph`, so the change's first frame is on screen before the new icon could flash.
  *
  * The ids are useId's only once the page has hydrated. On the server and in the render that
@@ -62,8 +62,10 @@ function hash(text: string): string {
 export function DomIcon({ o, svg }: { o: DomIconOptions; svg: Record<string, unknown> }) {
   const uid = useId();
   const hydrated = useHydrated();
-  const { animate, trigger, name, tone } = o;
+  const { trigger, name, tone } = o;
+  const animate = animationOf(o.animate);
   const hover = hoverLook(o.hover);
+  const playsOnHover = !!animate && trigger === 'hover';
   const [over, setOver] = useState(false);
   const variant = (over && hover) || o.variant || 'outline';
   // a hover look always grows out of the other one
@@ -93,13 +95,13 @@ export function DomIcon({ o, svg }: { o: DomIconOptions; svg: Record<string, unk
   useEffect(() => () => player.current?.stop(), []);
 
   useEffect(() => {
-    if (!hover || !ref.current) return;
+    if ((!hover && !playsOnHover) || !ref.current) return;
     const stop = watchHover(ref.current, setOver);
     return () => {
       stop();
       setOver(false);
     };
-  }, [!hover]);
+  }, [!hover && !playsOnHover]);
 
   useEffect(() => {
     if (!animate || trigger !== 'in-view' || seen || !ref.current) return;
@@ -134,7 +136,8 @@ export function DomIcon({ o, svg }: { o: DomIconOptions; svg: Record<string, unk
     ? {
         'data-kb-animate': animate,
         'data-kb-trigger': trigger && trigger !== 'always' ? trigger : undefined,
-        ...motionData(animate, name, variant),
+        ...motionData(animate, name, variant, o),
+        'data-kb-over': playsOnHover && over ? '' : undefined,
         'data-kb-seen': trigger === 'in-view' && seen ? '' : undefined,
       }
     : {};

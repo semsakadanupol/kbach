@@ -9,6 +9,8 @@ export { BRAND_ELEMENT_CSS } from './brandElementBase';
  *
  *   name     which brand; another name redraws it, an unknown one draws nothing
  *   variant  mono (the default), brand (its own color) or badge (on a rounded square of it)
+ *   size     24 (pixels) or any CSS length; a class or a style wins over it
+ *   color    the mono look's, any CSS color; the same
  *   label    what it means, for screen readers (role="img"); without one they skip it
  *
  * Safe to call more than once. The brands' CDN script (brandsCdn.ts) calls it for you. Each

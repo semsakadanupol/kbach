@@ -1,4 +1,5 @@
 import type { BrandNode } from './brands';
+import { addElementCss, applySizeAndColor, elementCss, freeContent, putSvg } from './htmlElement';
 
 // `<kb-brand>` without the logos, which are another 840 KB: this file must not import anything but
 // types from brands.ts. The logos come with defineBrandElement (brandsElement.ts), at once or later.
@@ -6,12 +7,10 @@ import type { BrandNode } from './brands';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /**
- * `<kb-brand>`'s own look, at zero specificity (`:where`) so any class wins: `size-6`,
- * `text-gray-12`. Its fill is set here, on `<kb-brand>`, so a `text-*` class colors the mono look.
+ * `<kb-brand>`'s own look (htmlElement.ts). Its fill is set here, on `<kb-brand>`, so a `text-*`
+ * class colors the mono look.
  */
-export const BRAND_ELEMENT_CSS =
-  ':where(kb-brand){display:inline-block;width:1em;height:1em;flex-shrink:0;vertical-align:-.125em;fill:currentColor}' +
-  ':where(kb-brand)>svg{display:block;width:100%;height:100%}';
+export const BRAND_ELEMENT_CSS = elementCss('kb-brand', 'fill:currentColor');
 
 const STYLE_ID = 'kb-brand-style';
 
@@ -43,12 +42,7 @@ export function registerBrandElement(win: Window & typeof globalThis, draw?: Dra
     return;
   }
   const doc = win.document;
-  if (!doc.getElementById(STYLE_ID)) {
-    const style = doc.createElement('style');
-    style.id = STYLE_ID;
-    style.textContent = BRAND_ELEMENT_CSS;
-    (doc.head ?? doc.documentElement).appendChild(style);
-  }
+  addElementCss(doc, STYLE_ID, BRAND_ELEMENT_CSS);
 
   let count = 0;
   const waiting = new Set<KbBrand>();
@@ -57,7 +51,7 @@ export function registerBrandElement(win: Window & typeof globalThis, draw?: Dra
     private readonly uid = `kb-brand${++count}`;
 
     static get observedAttributes() {
-      return ['name', 'variant', 'label'];
+      return ['name', 'variant', 'size', 'color', 'label'];
     }
 
     static drawWith(logos: DrawBrand) {
@@ -69,6 +63,7 @@ export function registerBrandElement(win: Window & typeof globalThis, draw?: Dra
 
     connectedCallback() {
       this.draw();
+      freeContent(this);
     }
 
     disconnectedCallback() {
@@ -80,6 +75,7 @@ export function registerBrandElement(win: Window & typeof globalThis, draw?: Dra
     }
 
     private draw() {
+      applySizeAndColor(this);
       const label = this.getAttribute('label');
       if (label) {
         this.setAttribute('role', 'img');
@@ -98,7 +94,7 @@ export function registerBrandElement(win: Window & typeof globalThis, draw?: Dra
       }
       const nodes = draw(this.getAttribute('name') ?? '', this.getAttribute('variant'), this.uid);
       if (!nodes) {
-        this.replaceChildren();
+        putSvg(this);
         return;
       }
       const svg = doc.createElementNS(SVG_NS, 'svg');
@@ -106,7 +102,7 @@ export function registerBrandElement(win: Window & typeof globalThis, draw?: Dra
       svg.setAttribute('aria-hidden', 'true');
       svg.setAttribute('focusable', 'false');
       svg.append(...build(doc, nodes));
-      this.replaceChildren(svg);
+      putSvg(this, svg);
     }
   }
 

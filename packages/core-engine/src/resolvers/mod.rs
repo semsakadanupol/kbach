@@ -190,15 +190,17 @@ pub(crate) fn resolve_percent(parsed: &ParsedClass) -> Option<String> {
     Some(format!("{}", pct / 100.0))
 }
 
-/// The variables of a value put together from several classes: an animation's options, and the
-/// layers of `box-shadow`, the transforms and the filters. They must not reach the element's
+/// The variables of a value put together from several classes: an animation's options, the
+/// outline's style, and the layers of `box-shadow`, the transforms and the filters. They must not reach the element's
 /// children, or a child with a class of the same kind draws its parent's part again (`ring-1` in a
-/// `shadow-2xl` box, `translate-y-1` in a `translate-x-4` one). lib.rs writes an `@property` rule
+/// `shadow-2xl` box, `translate-y-1` in a `translate-x-4` one), or loses its own (the `focus-visible:outline-2` of a
+/// button in an `outline-none` popup). lib.rs writes an `@property` rule
 /// for each.
 pub(crate) fn uninherited_variables(decls: &[Declaration]) -> impl Iterator<Item = &str> {
-    const FAMILIES: [&str; 19] = [
+    const FAMILIES: [&str; 20] = [
         "animate-", "shadow", "inset-shadow", "inset-ring", "ring-", "translate-", "scale-", "rotate", "skew-", "blur", "brightness", "contrast",
         "saturate", "grayscale", "invert", "sepia", "hue-rotate", "drop-shadow", "backdrop-",
+        "outline-",
     ];
     decls.iter().map(|d| d.property.as_str()).filter(|p| p.strip_prefix("--kb-").is_some_and(|name| FAMILIES.iter().any(|family| name.starts_with(family))))
 }

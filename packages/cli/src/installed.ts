@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 
+/** An empty package that holds each name on npm. `npm install kbach-react` gives it while there's no stable release. */
+export const PLACEHOLDER = '0.0.0-stage';
+
 /**
  * Finds `node_modules/<pkg>/package.json` in `root` or a folder above it, as Node does: a workspace
  * installs packages in a parent folder.
@@ -16,12 +19,13 @@ export function findInstalledPackageJson(root: string, pkg: string): string | nu
   }
 }
 
-/** The installed version of `pkg`, or null when it isn't installed or can't be read. */
+/** The installed version of `pkg`, or null when it isn't installed, can't be read or is the empty placeholder. */
 export function installedVersion(root: string, pkg: string): string | null {
   const path = findInstalledPackageJson(root, pkg);
   if (!path) return null;
   try {
-    return String(JSON.parse(readFileSync(path, 'utf-8')).version);
+    const version = String(JSON.parse(readFileSync(path, 'utf-8')).version);
+    return version === PLACEHOLDER ? null : version;
   } catch {
     return null;
   }

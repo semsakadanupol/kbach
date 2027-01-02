@@ -2,12 +2,13 @@
 
 Sets up [Kbach](https://kbach.vercel.app) in your project, and checks it.
 
-## What's new in 0.0.1-beta.2
+## What's new in 0.0.1-beta.3
 
-- **New:** `kbach-cli ai` tells AI assistants about `prose`, the class for articles.
+- **Fixed:** `init` installed an empty package instead of Kbach. It now installs the beta, and replaces the empty one if you have it.
+- **Fixed:** `doctor` tells you when the empty package is what's installed.
 
 ```sh
-npx kbach-cli init
+npx kbach-cli@beta init
 ```
 
 It works with Vite, Next.js and Expo. It shows its plan and asks
@@ -23,8 +24,8 @@ set up is left alone. Run it with no command to pick one from a menu.
 | `ai [folder]` | Adds Kbach's rules for AI assistants to your project |
 | `help [command]` | Explains a command |
 
-In a monorepo, name the app (`npx kbach-cli init apps/web`), or run it at the root
-and pick one. After `npm install -g kbach-cli` you can write just `kbach init`.
+In a monorepo, name the app (`npx kbach-cli@beta init apps/web`), or run it at the root
+and pick one. After `npm install -g kbach-cli@beta` you can write just `kbach init`.
 
 | Option | |
 | :-- | :-- |
@@ -58,8 +59,8 @@ For example, in a new Vite app:
 ```sh
 npm create vite@latest my-app -- --template react
 cd my-app
-npx kbach-cli init --dry-run   # look first
-npx kbach-cli init
+npx kbach-cli@beta init --dry-run   # look first
+npx kbach-cli@beta init
 npm run dev
 ```
 
@@ -78,7 +79,7 @@ Under each failed check it says how to fix it. In CI, add it as a step. With `--
 script can read the results:
 
 ```sh
-npx kbach-cli doctor --json
+npx kbach-cli@beta doctor --json
 ```
 
 ## What `ai` writes

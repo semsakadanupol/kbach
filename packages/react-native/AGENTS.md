@@ -24,12 +24,12 @@ ships no native code, so it runs in Expo Go as well as in Expo builds. The confi
 ## Set up
 
 ```sh
-npx kbach-cli init
+npx kbach-cli@beta init
 ```
 
 It does everything below and is safe to run again. By hand:
 
-1. `npm install kbach-react-native`
+1. `npm install kbach-react-native@beta`
 2. Add the plugin to `babel.config.js`:
 
    ```js
@@ -99,7 +99,8 @@ another app's React Native.
   ```
 
 - **The class with more matching variants wins,** in any order: `dark:bg-black`
-  beats `bg-white` in dark mode. If equal, the last one wins. `transform-none`
+  beats `bg-white` in dark mode. If equal, the element's own beat a compose name's, then the
+  narrower wins (`pl-8` over `px-4`: `narrowness.ts`), then the last one. `transform-none`
   always clears the transforms before it.
 
 **Not supported on a phone** (accepted, but no style): `group-*`, `peer-*`, `has-[…]`,

@@ -23,6 +23,10 @@ const MAX_DEPTH: usize = 8;
 /// step (~1e-11), so it never crosses a tier.
 pub const ORDER_OFFSET: f64 = 1e-12;
 
+/// Not a class: in the string for the native resolver, the element's own classes start here. They win
+/// over a name's even when those are narrower (`btn size-8`, with a `w-4` in `btn`).
+pub const OWN_CLASSES: &str = "_kbown";
+
 /// `token` split into its variants (`md:hover:`) and the rest (`btn!`), at
 /// its last `:` outside `[…]` and `(…)`.
 fn split_variants(token: &str) -> (&str, &str) {
@@ -94,7 +98,8 @@ pub fn expand_compose_token(token: &str, theme: &ThemeConfig) -> Option<Vec<Stri
 }
 
 /// `class_string` (groups already expanded) for the native resolver: every name's classes first, in
-/// order, then the element's own, so those win a tie as on the web. Unchanged without compose.
+/// order, then `OWN_CLASSES`, then the element's own, so those win a tie as on the web. Unchanged
+/// without compose.
 pub fn expand_compose_classes(class_string: &str, theme: &ThemeConfig) -> String {
     if theme.compose.is_empty() {
         return class_string.to_string();
@@ -110,7 +115,10 @@ pub fn expand_compose_classes(class_string: &str, theme: &ThemeConfig) -> String
     if composed.is_empty() {
         return class_string.to_string();
     }
-    composed.extend(own);
+    if !own.is_empty() {
+        composed.push(OWN_CLASSES.to_string());
+        composed.extend(own);
+    }
     composed.join(" ")
 }
 
@@ -171,7 +179,7 @@ mod tests {
     #[test]
     fn native_order_puts_composed_classes_before_the_elements_own() {
         let t = theme(&[("btn", "px-4 py-2")]);
-        assert_eq!(expand_compose_classes("px-8 btn flex", &t), "px-4 py-2 px-8 flex");
+        assert_eq!(expand_compose_classes("px-8 btn flex", &t), "px-4 py-2 _kbown px-8 flex");
         assert_eq!(expand_compose_classes("px-8 flex", &t), "px-8 flex");
         assert_eq!(expand_compose_classes("px-8 btn", &theme(&[])), "px-8 btn");
     }

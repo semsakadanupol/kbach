@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { installedVersion } from '../../installed';
 import { checkPackageInstalled } from './packageInstalled';
 
 // Workspaces install a package in a parent node_modules, so it must be found there too.
@@ -41,6 +42,15 @@ describe('checkPackageInstalled', () => {
     const result = checkPackageInstalled(project, 'kbach-react');
     expect(result.status).toBe('pass');
     expect(result.detail).toBe('1.0.0-beta.24');
+  });
+
+  it("counts npm's empty placeholder as not installed", () => {
+    const pkg = join(base, 'node_modules', 'kbach-react');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ version: '0.0.0-stage' }));
+
+    expect(installedVersion(base, 'kbach-react')).toBeNull();
+    expect(checkPackageInstalled(base, 'kbach-react')).toMatchObject({ status: 'fail', fix: expect.stringContaining('npm install kbach-react') });
   });
 
   it('fails with an install fix when the package is nowhere on the ancestor chain', () => {

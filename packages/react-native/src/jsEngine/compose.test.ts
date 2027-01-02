@@ -34,5 +34,10 @@ describe('the JS engine with compose', () => {
     expect(resolveStyleJs('btn p-2', theme, 'light', false, 400).padding).toBe(8);
     expect(resolveStyleJs('p-2 btn', theme, 'light', false, 400).padding).toBe(8);
     expect(resolveStyleJs('active:btn', theme, 'light', true, 400).padding).toBe(16);
+    // even over a narrower one in the name
+    const narrow = { ...defaultTheme, compose: { btn: 'w-4 pl-4' } };
+    for (const classes of ['btn size-8 px-8', 'px-8 size-8 btn']) {
+      expect(resolveStyleJs(classes, narrow, 'light', false, 400)).toMatchObject({ width: 32, paddingLeft: 32 });
+    }
   });
 });

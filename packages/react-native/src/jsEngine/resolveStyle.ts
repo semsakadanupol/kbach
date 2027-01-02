@@ -11,7 +11,8 @@
  */
 import { parseClass } from './parser';
 import { expandVariantGroups } from './groups';
-import { expandComposeClasses } from './compose';
+import { expandComposeClasses, OWN_CLASSES } from './compose';
+import { LIMIT, narrowness } from './narrowness';
 import { resolveUtilityNative } from './resolveUtilityNative';
 import { reduceConstantMath } from './calc';
 import { substituteModeAwareColorToken } from './resolvers/color';
@@ -232,7 +233,13 @@ export function resolveStyleJsWithWarnings(
   const classes = expandComposeClasses(expandVariantGroups(classString), theme.compose);
   const style = new StyleBuilder();
 
-  for (const rawToken of classes.split(/\s+/).filter(Boolean)) {
+  const tokens = classes.split(/\s+/).filter(Boolean);
+  let own = !tokens.includes(OWN_CLASSES);
+  for (const rawToken of tokens) {
+    if (rawToken === OWN_CLASSES) {
+      own = true;
+      continue;
+    }
     // A mode-aware color name (`bg-surface`) becomes the hex for `colorScheme`. Other classes pass
     // through.
     const parsed = parseClass(substituteModeAwareColorToken(rawToken, theme, colorScheme));
@@ -241,8 +248,9 @@ export function resolveStyleJsWithWarnings(
     );
     if (!applies) continue;
 
-    // Every variant here holds, so their count is the specificity.
-    const specificity = parsed.modifiers.length;
+    // Every variant here holds, so their count comes first. Then the element's own classes beat a
+    // compose name's, and the narrower class wins (`pl-8` over `px-4`).
+    const specificity = (parsed.modifiers.length * 2 + (own ? 1 : 0)) * LIMIT + narrowness(parsed);
     for (const declaration of resolveUtilityNative(parsed, theme) ?? []) style.add(declaration, specificity);
   }
 

@@ -6,20 +6,15 @@ sparkle, spin and more. The same names and props work in React, React Native (Ex
 plain HTML, and you size and color them with classes, like text. Plus 383 brand logos
 (social apps, messengers, big tech) in their real shapes and colors.
 
-## What's new in 0.0.1-beta.2
+## What's new in 0.0.1-beta.3
 
-- **New:** 33 logos of Cambodia's banks and payment services: ABA, ACLEDA, Wing, Bakong, KHQR and more.
-- **New:** one script tag for plain HTML. It draws `<kb-icon>` and `<kb-brand>`, and loads the logos only if the page has one.
-- **Changed:** `animate="fill"` follows each icon's own shape, and every icon's animation was looked at again.
-- **Changed:** a fine cut gives 42 solid icons more depth, and parts that ran together some room: home, flag, phone, headphones, trophy and more.
-- **Fixed:** solid icons that looked like something else when filled: ruler, drum, axe, library, soda, bucket, laptop, mailbox, piano, syringe and butterfly.
-- **Fixed:** `draw`, `fill` and `auto` crashed on Android.
-- **Fixed:** some logos had the wrong colors in their gradients on phones.
+- **New:** `hover="solid"` or `hover="duotone"` changes an icon's look while its button is hovered, pressed or focused. On the web and Expo Web.
+- **Docs:** install commands and script links say `@beta`. Without it you get an empty package until the first stable release.
 
 ## React
 
 ```sh
-npm install kbach-icons
+npm install kbach-icons@beta
 ```
 
 ```jsx
@@ -35,7 +30,7 @@ import { Icon } from 'kbach-icons/react';
 ## React Native (Expo)
 
 ```sh
-npm install kbach-icons
+npm install kbach-icons@beta
 npx expo install react-native-svg
 ```
 
@@ -51,8 +46,8 @@ Expo Web draws a plain `<svg>` and doesn't need react-native-svg. You need Expo 
 ## HTML
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
-<script src="https://cdn.jsdelivr.net/npm/kbach-icons"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-browser@beta"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-icons@beta"></script>
 
 <kb-icon name="home" class="size-5 text-ink"></kb-icon>
 <kb-icon name="bell" variant="duotone" animate="wiggle" trigger="hover"></kb-icon>
@@ -71,6 +66,7 @@ inside the quotes. Without it, if you installed the package, add this to
 | Prop | Values |
 | :-- | :-- |
 | `variant` | `outline` (the default), `solid`, `duotone` |
+| `hover` | Another look while the button, link or `group` around it is hovered, pressed or focused: `<Icon name="heart" hover="solid" />` |
 | `tone` | The color of duotone's tint and of sparkle's stars |
 | `animate` | `auto` (each icon's own motion), `draw`, `fill`, `pop`, `sparkle`, `spin`, `pulse`, `beat`, `bounce`, `shake`, `wiggle`, `float`, `ping` |
 | `trigger` | `always` (the default), `hover`, `group-hover` (an ancestor with the `group` class), `in-view` |
@@ -80,7 +76,9 @@ inside the quotes. Without it, if you installed the package, add this to
 `auto` moves every icon like the thing it is: a bell swings, a lid lifts, a clock's hands go
 round. `draw` draws the lines, then fills a solid icon. `fill` also suits the icon: a
 battery charges bar by bar, a star grows out as a star, a cup fills with a liquid. `draw`, `fill`
-and `pop` play once; the rest loop. Nothing moves for readers who ask for less motion. On a phone `hover` and `group-hover` don't play.
+and `pop` play once; the rest loop. Nothing moves for readers who ask for less motion. In a phone app
+nothing hovers: `trigger="hover"` and `group-hover` don't play, and for another look you set
+`variant` from a Pressable's `pressed`.
 
 ## Meaning
 
@@ -105,7 +103,7 @@ import { BrandIcon } from 'kbach-icons/brands/react'; // or '/brands/react-nativ
 
 ```html
 <!-- the same script as the icons -->
-<script src="https://cdn.jsdelivr.net/npm/kbach-icons"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-icons@beta"></script>
 
 <kb-brand name="youtube" variant="brand" label="YouTube"></kb-brand>
 ```

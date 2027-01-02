@@ -18,6 +18,8 @@ export type IconProps = {
   color?: ColorValue;
   /** outline (the default), solid, or duotone (lines over a 20% tint). */
   variant?: IconVariant;
+  /** Another look while the button, link or `group` around it is hovered, pressed or focused: `hover="solid"`. It grows out of this one. Expo Web only: on a phone, set `variant` from a Pressable's `pressed`. */
+  hover?: IconVariant;
   /** Duotone's tint and sparkle's stars, as a color. The icon's own color when not given. */
   tone?: string;
   /** Fills an outline icon's shapes with a color ('currentColor' for its own). `variant="solid"` does it better: it cuts details out. */

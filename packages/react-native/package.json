@@ -1,6 +1,6 @@
 {
   "name": "kbach-react-native",
-  "version": "0.0.1-beta.2",
+  "version": "0.0.1-beta.3",
   "description": "Kbach's utility-class styling engine for Expo: the same class names as kbach-react, turned into React Native style objects in plain JavaScript. Runs in Expo Go and in Expo development and release builds on Android and iOS, with no native code to install; Expo Web uses the same WASM engine as kbach-react. Beta.",
   "keywords": [
     "kbach",

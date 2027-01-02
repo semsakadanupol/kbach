@@ -11,14 +11,14 @@ palette.
 In an existing project:
 
 ```sh
-npx kbach-cli init
+npx kbach-cli@beta init
 ```
 
 It finds your framework (Vite, Next.js or Expo), installs the
 right package and sets it up. For a plain HTML page, add one tag instead:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-browser@beta"></script>
 ```
 
 ## Packages

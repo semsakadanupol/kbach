@@ -25,6 +25,8 @@ export type IconProps = Omit<SVGProps<SVGSVGElement>, 'name' | 'children' | 'ref
   title?: string;
   /** outline (the default), solid, or duotone (lines over a 20% tint). */
   variant?: IconVariant;
+  /** Another look while the button, link or `group` around it is hovered, pressed or focused: `hover="solid"`. It grows out of this one. */
+  hover?: IconVariant;
   /** Duotone's tint and sparkle's stars, as a color. The icon's own color when not given. */
   tone?: string;
   /** auto (each icon's own motion), draw, fill, pop, sparkle, spin, pulse, beat, bounce, shake, wiggle, float or ping. */
@@ -47,15 +49,16 @@ export type IconProps = Omit<SVGProps<SVGSVGElement>, 'name' | 'children' | 'ref
  * has one line width (ICON_STROKE), so there's no prop for it.
  *
  *   <Icon name="heart" variant="solid" animate="beat" className="text-rose-6" />
+ *   <Icon name="heart" hover="solid" />
  *   <Icon name="check-circle" animate="draw" trigger="in-view" />
  *   <Icon name={dark ? 'moon' : 'sun'} morph />
  *
  * A changed `animate` plays again; to replay the same one, change the icon's `key`. An unknown
  * name draws nothing.
  */
-export function Icon({ name, title, variant, tone, animate, trigger, morph, repeat, duration, delay, ...svg }: IconProps) {
+export function Icon({ name, title, variant, hover, tone, animate, trigger, morph, repeat, duration, delay, ...svg }: IconProps) {
   return createElement(DomIcon, {
-    o: { name, title, variant, tone, animate, trigger, morph, repeat, duration, delay },
+    o: { name, title, variant, hover, tone, animate, trigger, morph, repeat, duration, delay },
     svg: { width: '1em', height: '1em', ...svg },
   });
 }

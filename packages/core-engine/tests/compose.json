@@ -1,5 +1,5 @@
 {
-  "about": "kbach.config.js's compose, as the native resolvers expand it: core-engine/src/compose.rs's expand_compose_classes and its Expo Go port, react-native/src/jsEngine/compose.ts, both read these. Each case: [class string, what it expands to]. A compose name's classes go first, then the element's own.",
+  "about": "kbach.config.js's compose, as the native resolvers expand it: core-engine/src/compose.rs's expand_compose_classes and its Expo Go port, react-native/src/jsEngine/compose.ts, both read these. Each case: [class string, what it expands to]. A compose name's classes go first, then _kbown (which marks the start of the next), then the element's own.",
   "compose": {
     "btn": "px-4 py-2 rounded-lg",
     "btn-primary": "btn bg-blue-6 text-white hover:(bg-blue-7 shadow-lg)",
@@ -11,7 +11,7 @@
   "cases": [
     ["flex gap-2", "flex gap-2"],
     ["btn", "px-4 py-2 rounded-lg"],
-    ["px-8 btn flex", "px-4 py-2 rounded-lg px-8 flex"],
+    ["px-8 btn flex", "px-4 py-2 rounded-lg _kbown px-8 flex"],
     ["btn-primary", "px-4 py-2 rounded-lg bg-blue-6 text-white hover:bg-blue-7 hover:shadow-lg"],
     ["md:btn", "md:px-4 md:py-2 md:rounded-lg"],
     ["hover:btn-primary", "hover:px-4 hover:py-2 hover:rounded-lg hover:bg-blue-6 hover:text-white hover:hover:bg-blue-7 hover:hover:shadow-lg"],

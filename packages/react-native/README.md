@@ -4,11 +4,12 @@ Utility classes for Expo. The same class names and config as
 [`kbach-react`](https://www.npmjs.com/package/kbach-react). Plain JavaScript, no
 native code: it runs in Expo Go, in Expo builds on Android and iOS, and on Expo Web.
 
-## What's new in 0.0.1-beta.2
+## What's new in 0.0.1-beta.3
 
-- **New:** `prose` on Expo Web, for HTML with no classes. A phone has no HTML, so it does nothing there.
-- **Changed:** `react-native` is an optional peer, so security scanners no longer count all it installs as ours.
-- **Changed:** the third-party licenses are in `dist/THIRD_PARTY_LICENSES.txt`.
+- **Fixed:** the order of classes never matters now: `pl-8` wins over `p-4`, and `w-8` over `size-4`, wherever you write them, on phones too.
+- **Fixed:** `outline-none` on a box no longer hides the focus ring of the buttons inside it, on Expo Web.
+- **Docs:** install commands say `@beta`. Without it, npm gives an empty package until the first stable release.
+- **Docs:** `npx kbach-cli@beta init` sets a project up. It installed an empty package before.
 
 **Documentation: [kbach.vercel.app](https://kbach.vercel.app)**
 
@@ -21,12 +22,12 @@ native code: it runs in Expo Go, in Expo builds on Android and iOS, and on Expo 
 ## Install
 
 ```sh
-npx kbach-cli init
+npx kbach-cli@beta init
 ```
 
 It finds Expo and sets everything up. You need Expo SDK 54 (React Native 0.81) or newer. To do it by hand:
 
-1. `npm install kbach-react-native`
+1. `npm install kbach-react-native@beta`
 2. Add the plugin to `babel.config.js`. **It's needed everywhere, Expo Go included;**
    without it `className` does nothing.
 
@@ -140,7 +141,7 @@ import { Button, H1 } from 'kbach-react-native';
 
 ## For AI assistants
 
-AI models know Tailwind CSS, not Kbach. Run `npx kbach-cli ai` to add Kbach's
+AI models know Tailwind CSS, not Kbach. Run `npx kbach-cli@beta ai` to add Kbach's
 rules to your project, or give your assistant the `llms.txt` in this package.
 
 ## License

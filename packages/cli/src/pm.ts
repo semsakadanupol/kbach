@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { spawnTool } from './runCommand';
+import { VERSION, npmTag } from './version';
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
@@ -61,19 +62,24 @@ function runInstall(pm: PackageManager, args: string[], root: string): Promise<v
   });
 }
 
+/** `pkg` as npm should get it: one of Kbach's own with the CLI's tag, so a beta CLI installs betas. */
+export function packageSpec(pkg: string, version = VERSION): string {
+  return pkg.startsWith('kbach-') ? pkg + npmTag(version) : pkg;
+}
+
 /** The command a person would type to add `pkg`: "pnpm add kbach-react". */
 export function installCommand(pm: PackageManager, pkg: string, dev = false): string {
-  return [pm, ...INSTALL_ARGS[pm], pkg, ...(dev ? [DEV_FLAG[pm]] : [])].join(' ');
+  return [pm, ...INSTALL_ARGS[pm], packageSpec(pkg), ...(dev ? [DEV_FLAG[pm]] : [])].join(' ');
 }
 
 /** Shells out to `<pm> install <pkg>`, streaming output. Rejects on a non-zero exit code. */
 export function installPackage(pm: PackageManager, pkg: string, root: string): Promise<void> {
-  return runInstall(pm, [...INSTALL_ARGS[pm], pkg], root);
+  return runInstall(pm, [...INSTALL_ARGS[pm], packageSpec(pkg)], root);
 }
 
 /** Same as `installPackage`, but as a devDependency — see each PM's own dev flag in `DEV_FLAG`. */
 export function installDevPackage(pm: PackageManager, pkg: string, root: string): Promise<void> {
-  return runInstall(pm, [...INSTALL_ARGS[pm], pkg, DEV_FLAG[pm]], root);
+  return runInstall(pm, [...INSTALL_ARGS[pm], packageSpec(pkg), DEV_FLAG[pm]], root);
 }
 
 /** How to run a package.json script: "npm run dev", "pnpm dev". */

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { findInstalledPackageJson } from '../../installed';
+import { PLACEHOLDER, findInstalledPackageJson } from '../../installed';
 import { installCommand, type PackageManager } from '../../pm';
 import type { DoctorCheckResult } from '../types';
 
@@ -14,6 +14,7 @@ export function checkPackageInstalled(
   if (!pkgJsonPath) return { label, status: 'fail', fix: installCommand(pm, pkg) };
   try {
     const { version } = JSON.parse(readFileSync(pkgJsonPath, 'utf-8'));
+    if (version === PLACEHOLDER) return { label, status: 'fail', fix: `${version} is an empty placeholder. Run: ${installCommand(pm, pkg)}` };
     return { label, status: 'pass', detail: String(version) };
   } catch {
     return { label, status: 'fail', fix: `${pkgJsonPath} isn't valid JSON. Reinstall: ${installCommand(pm, pkg)}` };

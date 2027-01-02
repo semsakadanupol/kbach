@@ -2,6 +2,7 @@ import { ICON_ANIMATIONS, effectOf, type IconAnimation } from './motion';
 import { ensureMotionCss, motionData, motionVars, roleAttrs } from './motionCss';
 import { MorphPlayer } from './morphDom';
 import { ICON_VARIANTS, iconParts, type IconNode, type IconVariant } from './drawing';
+import { HOVER_DURATION, hoverLook, watchHover } from './hover';
 import { iconPlan } from './plan';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -42,6 +43,7 @@ const number = (value: string | null) => (value === null || value.trim() === '' 
  *   name          which icon; another name redraws it, an unknown one draws nothing
  *   label         what it means, for screen readers (role="img"); without one they skip it
  *   variant       outline (the default), solid or duotone
+ *   hover         another look while the button, link or `group` around it is hovered, pressed or focused
  *   tone          duotone's tint and sparkle's stars: a color (the icon's own at 20% without one)
  *   animate       auto (the icon's own motion), draw, fill, pop, sparkle, spin, pulse, beat, bounce, shake, wiggle, float or ping
  *   morph         a new name or variant grows out of the old one, over `duration` (about half a second)
@@ -67,14 +69,17 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
     private seen = false;
     private observer?: IntersectionObserver;
     private player?: MorphPlayer;
+    private over = false;
+    private stopHover?: () => void;
     private readonly maskId = 'kbi' + ++drawn;
 
     static get observedAttributes() {
-      return ['name', 'label', 'variant', 'tone', 'animate', 'trigger', 'repeat', 'duration', 'delay', 'morph'];
+      return ['name', 'label', 'variant', 'hover', 'tone', 'animate', 'trigger', 'repeat', 'duration', 'delay', 'morph'];
     }
 
     connectedCallback() {
       this.draw();
+      this.watchHover();
     }
 
     disconnectedCallback() {
@@ -82,10 +87,29 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
       this.observer = undefined;
       this.player?.stop();
       this.player = undefined;
+      this.stopHover?.();
+      this.stopHover = undefined;
+      this.over = false;
     }
 
-    attributeChangedCallback(_name: string, before: string | null, after: string | null) {
-      if (this.isConnected && before !== after) this.draw();
+    attributeChangedCallback(name: string, before: string | null, after: string | null) {
+      if (!this.isConnected || before === after) return;
+      this.draw();
+      if (name === 'hover') this.watchHover();
+    }
+
+    /** Listens to the button around it while it has a `hover` look. */
+    private watchHover() {
+      const wanted = !!hoverLook(this.getAttribute('hover'));
+      if (wanted === !!this.stopHover) return;
+      this.stopHover?.();
+      this.stopHover = undefined;
+      this.over = false;
+      if (!wanted) return;
+      this.stopHover = watchHover(this, (over) => {
+        this.over = over;
+        this.draw();
+      });
     }
 
     private draw() {
@@ -103,9 +127,10 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
       const variant = this.getAttribute('variant') as IconVariant | null;
       const animate = this.getAttribute('animate') as IconAnimation | null;
       const playing = animate && (ICON_ANIMATIONS as readonly string[]).includes(animate) ? animate : undefined;
+      const hover = hoverLook(this.getAttribute('hover'));
       const look = {
         name: this.getAttribute('name') ?? '',
-        variant: variant && (ICON_VARIANTS as readonly string[]).includes(variant) ? variant : ('outline' as const),
+        variant: (this.over && hover) || (variant && (ICON_VARIANTS as readonly string[]).includes(variant) ? variant : ('outline' as const)),
         tone: this.getAttribute('tone') ?? undefined,
       };
       const nodes = iconPlan(look.name, { ...look, id: this.maskId, effect: effectOf(playing) });
@@ -138,7 +163,7 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
       }
       const drawing = build(doc, nodes, playing, iconParts(look.name)?.length ?? 1);
       const morph = this.hasAttribute('morph') && this.getAttribute('morph') !== 'false';
-      if (!morph) {
+      if (!morph && !hover) {
         this.player?.stop();
         this.player = undefined;
         svg.append(...drawing);
@@ -149,8 +174,11 @@ export function defineIconElement(win: Window & typeof globalThis = window): voi
       now.setAttribute('data-kb-now', '');
       now.append(...drawing);
       svg.append(now);
+      // the pointer stays on this element: each change puts a new svg in, and a browser loses track
+      // of a pointer (a finger above all) whose element went away
+      if (hover) svg.style.pointerEvents = 'none';
       this.replaceChildren(svg);
-      if (this.player) this.player.change(svg, look, number(this.getAttribute('duration')));
+      if (this.player) this.player.change(svg, look, number(this.getAttribute('duration')) ?? (morph ? undefined : HOVER_DURATION));
       else this.player = new MorphPlayer(this.maskId + 'm', look);
     }
 

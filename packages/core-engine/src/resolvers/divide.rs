@@ -45,7 +45,7 @@ pub fn resolve(parsed: &ParsedClass, theme: &ThemeConfig) -> Option<Vec<Declarat
         "space-x" => resolve_negatable_length(theme, parsed).map(|v| vec![decl("__space-x", &v)]),
         "space-y" => resolve_negatable_length(theme, parsed).map(|v| vec![decl("__space-y", &v)]),
         // A plain `border-style`; harmless on the side divide-x/divide-y set to zero width, as in
-        // Tailwind. Write the divide-x/-y class before this one; there's no sub-tier for it.
+        // Tailwind. It sorts after the widths, which write a solid one (narrowness.rs).
         "divide-solid" => Some(vec![decl("__divide-style", "solid")]),
         "divide-dashed" => Some(vec![decl("__divide-style", "dashed")]),
         "divide-dotted" => Some(vec![decl("__divide-style", "dotted")]),

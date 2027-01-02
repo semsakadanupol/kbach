@@ -3,11 +3,12 @@
 Utility classes for React. Tailwind CSS-compatible names, Kbach's own colors, and
 plain CSS made when you build: nothing runs in the browser.
 
-## What's new in 0.0.1-beta.2
+## What's new in 0.0.1-beta.3
 
-- **New:** `prose` makes an article with no classes look good: headings, lists, links, tables. `not-prose` keeps a part out.
-- **Changed:** the third-party licenses are in `dist/THIRD_PARTY_LICENSES.txt`.
-- **Docs:** ready-made parts, with scripts to copy, and a page about `prose`.
+- **Fixed:** the order of classes never matters now: `pl-8` wins over `p-4`, and `w-8` over `size-4`, wherever you write them.
+- **Fixed:** `outline-none` on a box no longer hides the focus ring of the buttons inside it.
+- **Docs:** install commands say `@beta`. Without it, npm gives an empty package until the first stable release.
+- **Docs:** `npx kbach-cli@beta init` sets a project up. It installed an empty package before.
 
 **Documentation: [kbach.vercel.app](https://kbach.vercel.app)**
 
@@ -20,11 +21,11 @@ plain CSS made when you build: nothing runs in the browser.
 ## Install
 
 ```sh
-npx kbach-cli init
+npx kbach-cli@beta init
 ```
 
 It finds Vite or Next.js and sets everything up. To do it by hand, run
-`npm install kbach-react` and follow one of these:
+`npm install kbach-react@beta` and follow one of these:
 
 ### Vite
 
@@ -148,7 +149,7 @@ If you know the possible classes, list them in the plugin instead:
 
 ## For AI assistants
 
-AI models know Tailwind CSS, not Kbach. Run `npx kbach-cli ai` to add Kbach's
+AI models know Tailwind CSS, not Kbach. Run `npx kbach-cli@beta ai` to add Kbach's
 rules to your project, or give your assistant the `llms.txt` in this package.
 
 ## License

@@ -7,7 +7,7 @@ import { findApps } from '../monorepo';
 import { isInteractive } from '../isInteractive';
 import { Changes, cancelAndExit, rel } from '../ui';
 import { gray, kbachTag } from '../style';
-import { VERSION } from '../version';
+import { RUN, VERSION } from '../version';
 import { askQuestions, noTerminalNotice, type Answers, type Flow } from './steps';
 import { runViteInit, vitePlan } from './vite';
 import { runExpoInit, expoPlan } from './expo';
@@ -79,7 +79,7 @@ async function pickTarget(root: string, start: string): Promise<Target | null> {
   if (apps.length) {
     if (!isInteractive()) {
       const subject = where === 'this folder' ? 'This folder' : where;
-      const commands = apps.map((a) => `  npx kbach-cli init ${a.path}`).join('\n');
+      const commands = apps.map((a) => `  ${RUN} init ${a.path}`).join('\n');
       p.log.error(`${subject} is a monorepo. Pick the app to set up:\n${commands}`);
       return null;
     }
@@ -91,7 +91,7 @@ async function pickTarget(root: string, start: string): Promise<Target | null> {
   }
 
   if (!existsSync(join(root, 'package.json'))) {
-    p.log.error(`There's no package.json in ${where}. Run init in your app's folder, or name it: npx kbach-cli init apps/web`);
+    p.log.error(`There's no package.json in ${where}. Run init in your app's folder, or name it: ${RUN} init apps/web`);
     return null;
   }
   if (!isInteractive()) {

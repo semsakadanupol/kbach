@@ -3,10 +3,10 @@
 The Rust engine behind [Kbach](https://kbach.vercel.app). It turns class names into
 CSS.
 
-## What's new in 0.0.1-beta.2
+## What's new in 0.0.1-beta.3
 
-- **New:** `prose` makes an article with no classes look good: headings, lists, links, tables. `not-prose` keeps a part out.
-- **Changed:** the third-party licenses are in `dist/THIRD_PARTY_LICENSES.txt`.
+- **Fixed:** the order of classes never matters now: `pl-8` wins over `p-4`, and `w-8` over `size-4`, wherever you write them.
+- **Fixed:** `outline-none` on a box no longer hides the focus ring of the buttons inside it.
 
 > **Building an app? You don't need this package.** Install
 > [`kbach-react`](https://www.npmjs.com/package/kbach-react) or

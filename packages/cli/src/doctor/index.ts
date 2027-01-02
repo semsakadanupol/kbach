@@ -18,7 +18,7 @@ import { checkPostcssConfigWiring, checkGlobalsCssMarkers } from './checks/postc
 import { checkDuplicateInstances } from './checks/duplicateInstances';
 import { elapsed } from '../ui';
 import { kbachTag, green, red, gray } from '../style';
-import { VERSION } from '../version';
+import { RUN, VERSION } from '../version';
 import type { DoctorCheckResult } from './types';
 
 export interface DoctorFlags {
@@ -99,7 +99,7 @@ function sayNothingToCheck(cwd: string): void {
   } else if (apps.length) {
     p.log.warn('This is a monorepo root. Check an app:');
     const width = Math.max(...apps.map((a) => a.path.length)) + 3;
-    const commands = apps.map((a) => `npx kbach-cli doctor ${a.path.padEnd(width)}${gray(FRAMEWORK_LABEL[a.framework])}`);
+    const commands = apps.map((a) => `${RUN} doctor ${a.path.padEnd(width)}${gray(FRAMEWORK_LABEL[a.framework])}`);
     p.log.message(commands.join('\n'));
   } else {
     p.log.warn('No Vite, Next.js or Expo found in package.json, so there is nothing to check.');
@@ -116,7 +116,7 @@ function printChecks({ flags, pm, results, failed }: Report, framework: Framewor
   }
 
   if (failed.some((r) => FIXED_BY_INIT.test(r.label))) {
-    p.log.info(`Most of this is fixed by: npx kbach-cli init${flags.folder ? ` ${flags.folder}` : ''}`);
+    p.log.info(`Most of this is fixed by: ${RUN} init${flags.folder ? ` ${flags.folder}` : ''}`);
   }
 
   const problems = `${failed.length} problem${failed.length === 1 ? '' : 's'}.`;

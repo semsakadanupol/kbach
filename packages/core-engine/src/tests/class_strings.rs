@@ -103,6 +103,10 @@ fn a_shadow_ring_transform_or_filter_stays_off_the_children() {
         ("blur-sm", "--kb-blur"),
         ("drop-shadow-lg", "--kb-drop-shadow"),
         ("backdrop-saturate-50", "--kb-backdrop-saturate"),
+        // `outline-none` on a popup would take the focus ring off every button in it
+        ("outline-none", "--kb-outline-style"),
+        ("outline-hidden", "--kb-outline-style"),
+        ("outline-dashed", "--kb-outline-style"),
     ] {
         let rules = parse_result(&generate_css(class, r#"{"colors":{},"spacing":{"4":16}}"#)).rules;
         let property = format!("@property {variable} {{ syntax: \"*\"; inherits: false }}");
@@ -110,6 +114,43 @@ fn a_shadow_ring_transform_or_filter_stays_off_the_children() {
     }
     // a stagger's step is for the children
     assert!(!parse_result(&generate_css("stagger-100", "{}")).rules.iter().any(|r| r.rule.starts_with("@property")));
+}
+
+#[test]
+fn the_narrower_class_sorts_later_whichever_comes_first() {
+    for (wide, narrow) in [
+        ("p-4", "px-2"), ("px-4", "pl-2"), ("p-4", "pt-safe"), ("m-4", "mx-auto"), ("mx-4", "ms-2"), ("scroll-m-4", "scroll-mt-2"),
+        ("inset-0", "inset-x-2"), ("inset-x-0", "left-2"), ("rounded-lg", "rounded-t-sm"), ("rounded-t-lg", "rounded-tl-sm"),
+        ("border-2", "border-x-4"), ("border-x-2", "border-l-4"), ("border-[red]", "border-t-[blue]"), ("border-b", "border-dashed"), ("border-dashed", "border-b-dotted"),
+        ("size-4", "w-2"), ("gap-4", "gap-x-2"), ("overflow-hidden", "overflow-x-auto"), ("overscroll-none", "overscroll-x-auto"),
+        ("translate-4", "translate-x-2"), ("scale-50", "scale-x-75"), ("skew-3", "skew-x-6"), ("border-spacing-2", "border-spacing-x-4"),
+        ("flex-1", "grow-0"), ("flex-1", "basis-4"), ("col-span-2", "col-start-2"), ("row-span-2", "row-end-4"), ("text-[14px]/[20px]", "leading-8"),
+        ("place-items-center", "items-start"), ("place-content-center", "justify-between"), ("place-content-center", "content-start"), ("place-self-center", "self-start"),
+        ("truncate", "whitespace-normal"), ("truncate", "overflow-visible"), ("line-clamp-2", "block"), ("sr-only", "p-2"),
+        ("divide-y", "divide-dashed"), ("space-x-2", "ml-4"), ("space-x-2", "m-0"), ("divide-dashed", "border-solid"),
+    ] {
+        for written in [format!("{wide} {narrow}"), format!("{narrow} {wide}"), format!("dark:hover:{wide} dark:hover:{narrow}")] {
+            let rules = parse_result(&generate_css(&written, "{}")).rules;
+            let classes: Vec<&str> = written.split(' ').collect();
+            let order = |class: &str| {
+                let alone = parse_result(&generate_css(class, "{}")).rules;
+                let own = alone.iter().find(|r| !r.rule.starts_with("@property")).unwrap_or_else(|| panic!("{class}"));
+                rules.iter().find(|r| r.rule == own.rule).unwrap().order
+            };
+            let (wide_class, narrow_class) = if classes[0].ends_with(wide) { (classes[0], classes[1]) } else { (classes[1], classes[0]) };
+            assert!(order(wide_class) < order(narrow_class), "{written}");
+        }
+    }
+}
+
+#[test]
+fn a_variant_and_an_own_class_beat_a_narrower_one() {
+    let order = |class: &str| parse_result(&generate_css(class, r#"{"compose":{"btn":"border-t-dashed"}}"#)).rules.last().unwrap().order;
+    assert!(order("dark:hover:p-4") > order("dark:pl-8"));
+    assert!(order("dark:active:p-4") > order("dark:hover:pl-8"));
+    assert!(order("first:odd:p-4") > order("first:pl-8"));
+    assert!(order("btn") < order("border-2"), "a compose name's narrowest class is under the element's widest");
+    assert!(order("btn") < order("divide-y"));
 }
 
 #[test]

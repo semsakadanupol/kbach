@@ -2,6 +2,7 @@ mod calc;
 mod compose;
 mod css;
 mod groups;
+mod narrowness;
 mod parser;
 mod registry;
 mod resolve_style;

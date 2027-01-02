@@ -6,14 +6,14 @@ are in the
 
 | Command | What it does |
 | :-- | :-- |
-| `npx kbach-cli init [folder]` | Installs the right package and edits the config files. Safe to run again |
-| `npx kbach-cli doctor [folder]` | Checks a project and changes nothing. Exits with 1 if a check fails, so it works in CI |
-| `npx kbach-cli ai [folder]` | Writes Kbach's rules for AI assistants into the project. `init` offers it too |
-| `npx kbach-cli help [command]` | Help for one command. `<command> --help` does the same |
+| `npx kbach-cli@beta init [folder]` | Installs the right package and edits the config files. Safe to run again |
+| `npx kbach-cli@beta doctor [folder]` | Checks a project and changes nothing. Exits with 1 if a check fails, so it works in CI |
+| `npx kbach-cli@beta ai [folder]` | Writes Kbach's rules for AI assistants into the project. `init` offers it too |
+| `npx kbach-cli@beta help [command]` | Help for one command. `<command> --help` does the same |
 
 With no command, in a terminal, it asks which one, and starts on `doctor` if Kbach is
 installed, else `init`. Without a terminal it prints the help. After
-`npm i -g kbach-cli`, the command is just `kbach`.
+`npm i -g kbach-cli@beta`, the command is just `kbach`.
 
 | Option | |
 | :-- | :-- |
@@ -54,7 +54,10 @@ It runs in this order, so a cancel at a question leaves the project as it was:
 1. Finds the framework and the package manager, and prints them.
 2. Shows the plan: what it will install and which files it will edit.
 3. Asks its questions: dark mode (web only), and the AI rules.
-4. Installs, unless the package is already installed and in `package.json`. If the
+4. Installs, unless the package is already installed and in `package.json` (`0.0.0-stage`, the
+   empty package that holds each name on npm, doesn't count). A beta CLI installs `@beta` and a
+   stable one npm's `latest`: `npmTag()` in `src/version.ts`, which also sets the commands it
+   prints. If the
    install fails, it stops there, shows the last lines of the error, and changes
    nothing else.
 5. Edits the files, one line each: updated, created, or already set up.

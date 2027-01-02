@@ -17,11 +17,11 @@ export type { IconAnimation, IconTrigger, MotionOptions } from './motion';
  * `currentColor`. A `color` prop becomes the svg's CSS color, so solid fills follow it too.
  */
 export function Icon(props: IconProps & { dataSet?: { kb?: string } }) {
-  const { name, style, size, color, fill, title, testID, dataSet, variant, tone, animate, trigger, morph, repeat, duration, delay } = props;
+  const { name, style, size, color, fill, title, testID, dataSet, variant, hover, tone, animate, trigger, morph, repeat, duration, delay } = props;
   const css = flattenStyle(style);
   if (color !== undefined) css.color = color;
   return createElement(DomIcon, {
-    o: { name, title, variant, tone, animate, trigger, morph, repeat, duration, delay },
+    o: { name, title, variant, hover, tone, animate, trigger, morph, repeat, duration, delay },
     svg: {
       width: size ?? 24,
       height: size ?? 24,

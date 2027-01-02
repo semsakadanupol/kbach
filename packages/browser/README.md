@@ -3,11 +3,11 @@
 Kbach's utility classes for a plain HTML page. One script tag: no build, no npm, no
 React.
 
-## What's new in 0.0.1-beta.2
+## What's new in 0.0.1-beta.3
 
-- **New:** `prose` makes an article with no classes look good: headings, lists, links, tables. `not-prose` keeps a part out.
-- **Changed:** the third-party licenses are in `dist/THIRD_PARTY_LICENSES.txt`.
-- **Docs:** how to add a script to a plain page, and ready-made parts with scripts to copy.
+- **Fixed:** the order of classes never matters now: `pl-8` wins over `p-4`, and `w-8` over `size-4`, wherever you write them.
+- **Fixed:** `outline-none` on a box no longer hides the focus ring of the buttons inside it.
+- **Docs:** script links say `@beta`. Without it, the CDN gives an empty package until the first stable release.
 
 **Documentation: [kbach.vercel.app/plain-html](https://kbach.vercel.app/plain-html)**
 
@@ -15,7 +15,7 @@ React.
 <!doctype html>
 <html>
   <head>
-    <script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
+    <script src="https://cdn.jsdelivr.net/npm/kbach-browser@beta"></script>
   </head>
   <body>
     <button class="rounded-lg bg-blue-6 px-4 py-2 text-white hover:(bg-blue-7 shadow-lg)">
@@ -45,7 +45,7 @@ Put them **before** the script:
     compose: { btn: 'px-4 py-2 rounded-lg bg-brand text-white' },
   };
 </script>
-<script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-browser@beta"></script>
 
 <button class="btn" onclick="Kbach.toggle()">Light or dark</button>
 ```
@@ -100,7 +100,7 @@ Copy `dist/kbach.js` and `dist/kbach_core_engine_bg.wasm` into the same folder. 
 
 ## For AI assistants
 
-AI models know Tailwind CSS, not Kbach. Run `npx kbach-cli ai` to add Kbach's
+AI models know Tailwind CSS, not Kbach. Run `npx kbach-cli@beta ai` to add Kbach's
 rules to your project, or give your assistant the `llms.txt` in this package.
 
 ## License

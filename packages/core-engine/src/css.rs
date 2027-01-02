@@ -1,6 +1,7 @@
 //! Builds the CSS rule for a parsed class and its declarations, asking the variant registry about
 //! every variant in the chain.
 
+use crate::narrowness;
 use crate::parser::ParsedClass;
 use crate::registry::{self, ResolvedModifier};
 use crate::resolvers::Declaration;
@@ -500,8 +501,12 @@ const PROSE_ORDER: f64 = -0.05;
 /// can't be trusted. A small fixed offset on top of the variant tier fixes the order; `hover:to-*`
 /// still sorts after `hover:via-*`. The offsets are smaller than the 1.0 gap between tiers in
 /// `registry.rs`.
+///
+/// Each step of narrowness (`p-4` < `px-4` < `pl-4`) is 1e-13: all of them together are less than
+/// what a compose name's rules sort lower by (`compose::ORDER_OFFSET`) and than any variant tie-break.
 fn utility_order_offset(parsed: &ParsedClass) -> f64 {
-    match parsed.utility.as_str() {
+    let narrower = f64::from(narrowness::narrowness(parsed)) - f64::from(narrowness::PLAIN);
+    narrower * 1e-13 + match parsed.utility.as_str() {
         "via" => 0.1,
         "to" => 0.2,
         // the base an anchored popup starts from, which every other class on it can change

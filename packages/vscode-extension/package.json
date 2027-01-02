@@ -160,9 +160,9 @@
     "publish:marketplace": "node -e \"require('fs').copyFileSync('../../LICENSE','LICENSE')\" && npx @vscode/vsce publish --no-dependencies"
   },
   "devDependencies": {
-    "kbach-core-engine": "0.0.1-beta.2",
-    "kbach-icons": "0.0.1-beta.2",
-    "kbach-react": "0.0.1-beta.2",
+    "kbach-core-engine": "0.0.1-beta.3",
+    "kbach-icons": "0.0.1-beta.3",
+    "kbach-react": "0.0.1-beta.3",
     "@types/node": "^22.20.8",
     "@types/vscode": "^1.97.0",
     "esbuild": "^0.28.2",

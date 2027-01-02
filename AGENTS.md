@@ -148,8 +148,8 @@ Names follow Tailwind CSS v4. What's worth knowing:
 - **An unknown variant gives no rule at all**, so `hovr:bg-blue-6` never paints.
 - **Breakpoints come from the theme.** With `theme.screens: { tablet: 768 }`
   there is no `md:` any more.
-- **When two classes fight on the web**, the later variant tier wins. The order
-  is in `registry.rs` and on the docs' Variants page (`#which-class-wins`); keep
+- **When two classes fight on the web**, the later variant tier wins, then the narrower
+  class (`pl-8` over `p-4`). The tiers' order is in `registry.rs` and on the docs' Variants page (`#which-class-wins`); keep
   them in step.
 
 ## Variant groups
@@ -329,6 +329,14 @@ It builds real projects in a temp folder: the CDN script, Vite, Next.js (Turbopa
 and webpack), React Native on both engines, and Expo Web. It needs the network, so
 it isn't part of `npm test`. `--keep` leaves the project for you to look at.
 
+### Install commands say `@beta`
+
+While a package is a beta, `npm install` and `npx` without a tag give npm's `latest`, which isn't
+the beta. `node scripts/sync-install-tag.mjs` writes `@beta` into every install command and
+script link in the READMEs, the `AGENTS.md` files and the AI rules, or takes it out once the
+version is stable. Run it after changing a version's kind, then `node scripts/sync-ai-rules.mjs`;
+`npm run verify:generated` fails if one is wrong.
+
 ### Publish a beta
 
 GitHub publishes the betas ([publish.yml](.github/workflows/publish.yml)): **Actions → Publish
@@ -378,7 +386,10 @@ for every change that reaches native.
 - **The tables are laid out by hand,** one line an entry: don't run `cargo fmt`, which makes them
   thousands of lines.
 - **Rule order** (`build_rule`): the highest variant tier, then the second and
-  third as small tie-breaks, so `dark:active:` always beats `dark:hover:`.
+  third as small tie-breaks, so `dark:active:` always beats `dark:hover:`. Then the
+  narrower class (`narrowness.rs`: `p-4` < `px-4` < `pl-4`, `size-4` < `w-4`), so the order
+  classes are written or first used in never matters. A new class that sets part of what
+  another sets goes in that table, and in `react-native/src/jsEngine/narrowness.ts`.
 - **Older browsers** (`fallbacks` in `css.rs`): every declaration passes through
   one list that adds `-webkit-` twins, `vh` before `dvh`, and a plain color before
   `color-mix()`. Nothing else adds prefixes, so put a new one there.
@@ -400,9 +411,10 @@ for every change that reaches native.
 
 
   Native drops every value that uses a CSS variable.
-- **The variables of animations, shadows, rings, transforms and filters must not reach
+- **The variables of animations, outlines, shadows, rings, transforms and filters must not reach
   the children,** or a parent's delay would be theirs too, and `ring-1` in a `shadow-2xl`
-  box would draw the box's shadow again (`uninherited_variables`). `lib.rs` writes `@property … { inherits: false }` for each one, and
+  box would draw the box's shadow again, and a button in an `outline-none` popup would
+  have no focus ring (`uninherited_variables`). `lib.rs` writes `@property … { inherits: false }` for each one, and
   whatever collects the rules keeps one copy of each `@property` and `@keyframes`.
 - **Built-in keyframes move with `translate`, `scale` and `rotate`, never
   `transform`,** so the element keeps its own `transform` classes meanwhile. Only

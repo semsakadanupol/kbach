@@ -698,7 +698,7 @@ describe('jsx-runtime (react-native)', () => {
         act(() => {
           renderer.root.findByType('View' as any).props.onHoverIn({});
         });
-        expect(mockResolveStyle).toHaveBeenLastCalledWith('_kbon:underline flex', false);
+        expect(mockResolveStyle).toHaveBeenLastCalledWith('_kbon:underline _kbown flex', false);
       } finally {
         setTheme(defaultTheme);
       }

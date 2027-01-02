@@ -6,10 +6,10 @@ React. The config file, colors, variants and the engine are in the
 
 ```html
 <script>window.kbachConfig = { darkMode: 'class', extend: { colors: { brand: '#ff6b35' } } };</script>
-<script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>
+<script src="https://cdn.jsdelivr.net/npm/kbach-browser@beta"></script>
 ```
 
-The config must come **before** the script. `https://unpkg.com/kbach-browser`
+The config must come **before** the script. `https://unpkg.com/kbach-browser@beta`
 works too.
 
 ## What it does

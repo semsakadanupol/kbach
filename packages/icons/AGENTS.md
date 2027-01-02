@@ -8,7 +8,7 @@ looks, with thirteen animations, drawn three ways:
 | :-- | :-- | :-- |
 | React on the web | `import { Icon } from 'kbach-icons/react'`, then `<Icon name="home" className="size-5 text-ink" />` | 1em and `currentColor` until classes say otherwise |
 | React Native (Expo) | `import { Icon } from 'kbach-icons/react-native'`, then the same JSX | 24 and black until `size-*` / `text-*` say otherwise |
-| Plain HTML | `<script src="https://cdn.jsdelivr.net/npm/kbach-icons"></script>`, then `<kb-icon name="home" class="size-5 text-ink"></kb-icon>` | 1em and `currentColor`, like text |
+| Plain HTML | `<script src="https://cdn.jsdelivr.net/npm/kbach-icons@beta"></script>`, then `<kb-icon name="home" class="size-5 text-ink"></kb-icon>` | 1em and `currentColor`, like text |
 
 The names are in `iconNames`, the groups in `iconGroups`
 (`import { iconNames, iconGroups } from 'kbach-icons'`); the type is `IconName`. A wrong
@@ -47,6 +47,7 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
 | Prop | Values | Default |
 | :-- | :-- | :-- |
 | `variant` | `outline`, `solid`, `duotone` | `outline` |
+| `hover` | `outline`, `solid`, `duotone`: the look while the button around it is hovered, pressed or focused. Web and Expo Web only | none |
 | `tone` | A color for duotone's tint and sparkle's stars | the icon's color (at 20% for duotone) |
 | `animate` | `auto`, `draw`, `fill`, `pop`, `sparkle`, `spin`, `pulse`, `beat`, `bounce`, `shake`, `wiggle`, `float`, `ping` | none |
 | `trigger` | `always`, `hover`, `group-hover`, `in-view` | `always` |
@@ -177,8 +178,16 @@ The same props everywhere (attributes on `<kb-icon>`, in kebab case):
   cuts are shapes like the others. `morphDom.ts` draws the frames in a group of its own
   (`data-kb-morph`) over the hidden icon (`data-kb-now`), so React's elements aren't touched; a
   phone sets them as state. A change under way goes on from the shapes on screen.
+- **`hover`** is `variant` changed by `watchHover()` (`hover.ts`), always with a morph, in
+  `HOVER_DURATION` (250 ms) unless `duration` or `morph` says otherwise. It listens to the nearest
+  button, link or group around the icon, else the icon. A finger's press counts, because
+  `pointerenter` and `pointerleave` also come when it lands and lifts. In a phone app an icon can't
+  know its Pressable is pressed, so `native.tsx` ignores it: set `variant` from `pressed`.
 - **`in-view`** uses an IntersectionObserver, plays once and then sets `data-kb-seen`. Until
   then a `draw` icon's lines and color are hidden, so it doesn't show drawn first.
+- **A changing part never takes the pointer** (`pointer-events: none` on `<kb-icon>`'s svg with
+  `hover`, on `[data-kb-now]` in React, and on the morph layer). A browser whose pointed-at element
+  is taken away doesn't say when the pointer or finger leaves, and the icon stays changed.
 - **`group-hover`** plays while an ancestor that is a group is hovered or holds the focus. A
   group is the `group` class, or the word `group` in `data-kb`: on Expo Web a className
   reaches the page as `data-kb`, not `class`. Without that second selector, every
@@ -224,7 +233,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | :-- | :-- |
 | React | `import { BrandIcon } from 'kbach-icons/brands/react'`, then `<BrandIcon name="github" className="size-6" />` |
 | React Native (Expo) | `import { BrandIcon } from 'kbach-icons/brands/react-native'`, the same JSX |
-| Plain HTML | The icons' script, `<script src="https://cdn.jsdelivr.net/npm/kbach-icons"></script>`, then `<kb-brand name="github"></kb-brand>` |
+| Plain HTML | The icons' script, `<script src="https://cdn.jsdelivr.net/npm/kbach-icons@beta"></script>`, then `<kb-brand name="github"></kb-brand>` |
 | Data only | `import { brandPlan, brandSvg, brandNames, brandGroups, BRAND_ICONS } from 'kbach-icons/brands'` |
 
 - **Three looks,** `variant` (`brandPlan()` in `brands.ts`): `mono` (the default, the text's
@@ -303,6 +312,7 @@ subpaths, and an app that imports only `Icon` doesn't carry them.
 | `src/own.ts` | `ownFrames()`: a recipe as frames |
 | `src/morph.ts` | `Morph`: the frames from one icon or look to another |
 | `src/morphShapes.ts`, `src/morphMatch.ts`, `src/morphBend.ts`, `src/morphNodes.ts` | Its steps: an icon's shapes as points; which shape becomes which; the shapes part of the way; and those as nodes |
+| `src/hover.ts` | `watchHover()`: when the button, link or group around an icon is hovered, pressed or focused |
 | `src/morphDom.ts` | The clock that plays a morph on a web page |
 | `src/dom.tsx` | `DomIcon`: an `<svg>` from the plan, with the motion attributes. Used by React and Expo Web |
 | `src/react.tsx` | `<Icon>` for React DOM. A client component (hooks, `"use client"` banner) |

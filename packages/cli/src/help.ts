@@ -1,8 +1,6 @@
 import type { Command } from './args';
-import { VERSION } from './version';
+import { RUN, VERSION, npmTag } from './version';
 import { bold, gray, green } from './style';
-
-const RUN = 'npx kbach-cli';
 
 /** A title, and under it rows in two columns. A row with an empty right side is just its left one. */
 function section(title: string, rows: [string, string][]): string {
@@ -84,6 +82,6 @@ export function helpText(command: Command | null): string {
       [`${RUN} doctor --json`, 'Check the setup in CI'],
     ]),
     '',
-    gray('Installed with npm i -g kbach-cli, the command is just kbach.'),
+    gray(`Installed with npm i -g kbach-cli${npmTag(VERSION)}, the command is just kbach.`),
   ].join('\n');
 }

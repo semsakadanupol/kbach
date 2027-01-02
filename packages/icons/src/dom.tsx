@@ -3,12 +3,14 @@ import { effectOf, type IconAnimation, type IconTrigger, type MotionOptions } fr
 import { ensureMotionCss, motionData, motionVars, roleAttrs } from './motionCss';
 import { MorphPlayer } from './morphDom';
 import { ICON_STROKE, iconParts, type IconNode, type IconVariant } from './drawing';
+import { HOVER_DURATION, hoverLook, watchHover } from './hover';
 import { iconPlan, reactName } from './plan';
 
 /** What both web `<Icon>`s (react.tsx, native.web.tsx) can ask for beyond the svg's own props. */
 export type DomIconOptions = MotionOptions & {
   name: string;
   variant?: IconVariant;
+  hover?: IconVariant;
   tone?: string;
   animate?: IconAnimation;
   trigger?: IconTrigger;
@@ -48,8 +50,8 @@ function hash(text: string): string {
  *
  * Hooks: `useId` for the masks' ids (solid and the "-off" icons need masks, and two masks with
  * one id would break each other), `useInsertionEffect` to add the animations' CSS once, an
- * IntersectionObserver for `trigger="in-view"`, and a layout effect for `morph`, so the change's
- * first frame is on screen before the new icon could flash.
+ * IntersectionObserver for `trigger="in-view"`, listeners on the button around it for `hover`, and a
+ * layout effect for `morph`, so the change's first frame is on screen before the new icon could flash.
  *
  * The ids are useId's only once the page has hydrated. On the server and in the render that
  * hydrates, they come from what the icon draws: useId matches across the two only when the
@@ -60,11 +62,17 @@ function hash(text: string): string {
 export function DomIcon({ o, svg }: { o: DomIconOptions; svg: Record<string, unknown> }) {
   const uid = useId();
   const hydrated = useHydrated();
-  const { animate, trigger, morph, name, variant = 'outline', tone, duration } = o;
+  const { animate, trigger, name, tone } = o;
+  const hover = hoverLook(o.hover);
+  const [over, setOver] = useState(false);
+  const variant = (over && hover) || o.variant || 'outline';
+  // a hover look always grows out of the other one
+  const morph = o.morph || !!hover;
+  const duration = o.duration ?? (hover && !o.morph ? HOVER_DURATION : undefined);
   const effect = effectOf(animate);
   const id = hydrated
     ? 'kb' + uid.replace(/[^a-zA-Z0-9]/g, '')
-    : 'kbs' + hash([o.name, o.variant, o.tone, effect].join('|'));
+    : 'kbs' + hash([name, o.variant, o.tone, effect].join('|'));
   const ref = useRef<SVGSVGElement>(null);
   const [seen, setSeen] = useState(false);
 
@@ -83,6 +91,15 @@ export function DomIcon({ o, svg }: { o: DomIconOptions; svg: Record<string, unk
     // (a new duration alone changes nothing on screen)
   }, [morph, name, variant, tone]);
   useEffect(() => () => player.current?.stop(), []);
+
+  useEffect(() => {
+    if (!hover || !ref.current) return;
+    const stop = watchHover(ref.current, setOver);
+    return () => {
+      stop();
+      setOver(false);
+    };
+  }, [!hover]);
 
   useEffect(() => {
     if (!animate || trigger !== 'in-view' || seen || !ref.current) return;
@@ -105,8 +122,8 @@ export function DomIcon({ o, svg }: { o: DomIconOptions; svg: Record<string, unk
 
   const nodes = iconPlan(o.name, {
     id,
-    variant: o.variant,
-    tone: o.tone,
+    variant,
+    tone,
     effect,
   });
   if (!nodes) return null;
@@ -117,7 +134,7 @@ export function DomIcon({ o, svg }: { o: DomIconOptions; svg: Record<string, unk
     ? {
         'data-kb-animate': animate,
         'data-kb-trigger': trigger && trigger !== 'always' ? trigger : undefined,
-        ...motionData(animate, o.name, o.variant),
+        ...motionData(animate, name, variant),
         'data-kb-seen': trigger === 'in-view' && seen ? '' : undefined,
       }
     : {};
@@ -142,6 +159,6 @@ export function DomIcon({ o, svg }: { o: DomIconOptions; svg: Record<string, unk
       style: Object.keys(css).length ? css : undefined,
     },
     o.title ? createElement('title', null, o.title) : null,
-    ...(morph ? [createElement('g', { key: 'now', 'data-kb-now': '' }, ...drawn)] : drawn),
+    ...(morph ? [createElement('g', { key: 'now', 'data-kb-now': '', ...(hover ? { pointerEvents: 'none' } : {}) }, ...drawn)] : drawn),
   );
 }

@@ -31,6 +31,9 @@ const js = (cls: string): Record<string, unknown> => {
 };
 
 const CASES = [
+  // the narrower class wins in either order
+  'pl-8 px-4', 'px-4 pl-8', 'w-8 size-4', 'left-8 inset-x-4', 'rounded-tl-sm rounded-t-lg', 'border-l-4 border-x-2', 'border-dashed border-2',
+  'translate-x-2 translate-4', 'scale-x-50 scale-75', 'skew-x-3 skew-6', 'leading-8 text-sm', 'grow-0 flex-auto', 'mt-2 my-8', 'overflow-visible truncate',
   // numbered border widths are exact px (both engines used to give n * 4)
   'border-2', 'border-t-4', 'border-l-8', 'border-x-2', 'border-y-4', 'border-0',
   // bare axis borders

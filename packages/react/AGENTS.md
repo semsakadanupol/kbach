@@ -18,11 +18,11 @@ file. The config file, colors, variants and the engine are in the
 ## Set up
 
 ```sh
-npx kbach-cli init
+npx kbach-cli@beta init
 ```
 
 It does everything below and is safe to run again. By hand, start with
-`npm install kbach-react`.
+`npm install kbach-react@beta`.
 
 **Vite**
 

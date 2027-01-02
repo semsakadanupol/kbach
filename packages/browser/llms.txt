@@ -27,7 +27,7 @@ Kbach rules. Follow them in every class you write.
    { btn: 'px-4 py-2 rounded-lg hover:(bg-blue-7)' } and write className="btn"
    (md:btn works too; the element's own classes win over btn's).
 5. Plain HTML page: put <script>window.kbachConfig = { ... }</script> BEFORE
-   <script src="https://cdn.jsdelivr.net/npm/kbach-browser"></script>.
+   <script src="https://cdn.jsdelivr.net/npm/kbach-browser@beta"></script>.
    A theme button calls Kbach.toggle() and needs darkMode: 'class' or
    'attribute' in that config.
 6. React with Vite: import { kbach } from 'kbach-react/vite' and add kbach()

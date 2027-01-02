@@ -10,7 +10,7 @@ import { installedVersion } from './installed';
 import { isInteractive } from './isInteractive';
 import { Changes, cancelAndExit } from './ui';
 import { gray, kbachTag, red } from './style';
-import { VERSION } from './version';
+import { RUN, VERSION } from './version';
 
 /** No command, in a terminal: ask what to do. Kbach not installed yet: setting it up comes first. */
 async function pickCommand(cwd: string): Promise<Command> {
@@ -31,7 +31,7 @@ async function pickCommand(cwd: string): Promise<Command> {
 
 function fail(messages: string[]): void {
   for (const m of messages) console.error(`${kbachTag()} ${red(m)}`);
-  console.error(gray('Run npx kbach-cli --help to see the commands and options.'));
+  console.error(gray(`Run ${RUN} --help to see the commands and options.`));
   process.exitCode = 2;
 }
 

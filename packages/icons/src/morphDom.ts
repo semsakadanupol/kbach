@@ -44,6 +44,8 @@ export class MorphPlayer {
     if (!moves || !win || !(duration > 0) || win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const layer = svg.ownerDocument.createElementNS(SVG_NS, 'g');
     layer.setAttribute('data-kb-morph', '');
+    // it goes away at the end, so the pointer stays on the icon under it
+    layer.setAttribute('pointer-events', 'none');
     this.layer = layer;
     this.now = svg.querySelector<SVGElement>('[data-kb-now]');
     if (this.now) this.now.style.display = 'none';

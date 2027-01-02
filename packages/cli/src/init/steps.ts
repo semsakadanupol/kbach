@@ -10,6 +10,7 @@ import { writeAiRules } from '../aiRules';
 import type { PatchResult } from '../codemods/ast';
 import { Changes, cancelAndExit, elapsed, markWritten, progress, rel } from '../ui';
 import { gray, red } from '../style';
+import { RUN } from '../version';
 import type { InitFlowOptions } from './types';
 
 /** A flow's options, with the record of what it changed. */
@@ -153,7 +154,7 @@ export function finish(opts: Flow, next: string[]): void {
   if (next.length) p.note(next.join('\n'), 'Next');
   if (changes.manualSteps) {
     const steps = changes.manualSteps === 1 ? 'one step' : `${changes.manualSteps} steps`;
-    p.outro(`Almost done: ${steps} above to do by hand, then ${gray('npx kbach-cli doctor')} checks it.`);
+    p.outro(`Almost done: ${steps} above to do by hand, then ${gray(`${RUN} doctor`)} checks it.`);
   } else {
     p.outro(opts.dryRun ? 'Run it again without --dry-run to make these changes.' : 'Kbach is ready.');
   }

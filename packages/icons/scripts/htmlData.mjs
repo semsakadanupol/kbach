@@ -17,6 +17,7 @@ export function htmlData({ iconNames, iconSvg, ICON_VARIANTS, ICON_ANIMATIONS, I
         attributes: [
           { name: 'name', description: 'Which icon.', values: iconNames.map((name) => ({ name, description: picture(name, iconSvg(name, { size: 64, color: '#8b949e' })) })) },
           { name: 'variant', description: 'How it looks. `outline` when left out.', values: plain(ICON_VARIANTS) },
+          { name: 'hover', description: 'Another look while the button, link or `group` around it is hovered, pressed or focused.', values: plain(ICON_VARIANTS) },
           { name: 'animate', description: 'How it moves. `auto` is the icon’s own motion.', values: plain(ICON_ANIMATIONS) },
           { name: 'trigger', description: 'When it moves. `always` when left out.', values: plain(ICON_TRIGGERS) },
           { name: 'repeat', description: '`true` to loop, `false` for once, or a number of times.', values: plain(['true', 'false']) },

@@ -17,6 +17,7 @@
 //! everything before it, whatever the specificity.
 
 use crate::calc::reduce_constant_math;
+use crate::narrowness;
 use crate::parser::{parse_class, ParsedClass};
 use crate::registry;
 use crate::resolvers::{resolve_utility, resolve_utility_native, substitute_mode_aware_color_token, Declaration};
@@ -375,8 +376,12 @@ const TRANSFORM_OP_ORDER: &[&str] =
 /// read. The more specific class wins a clash in either order: `dark:bg-black bg-white` and
 /// `bg-white dark:bg-black` both give black in dark mode. The web gets this from css.rs's tiers;
 /// native has no cascade. Equal ones go last-wins.
-fn token_specificity(parsed: &ParsedClass) -> usize {
-    parsed.modifiers.len()
+///
+/// Between classes with as many variants, the element's own beat a compose name's, then the narrower
+/// one wins (`pl-8` over `px-4`, narrowness.rs).
+fn token_specificity(parsed: &ParsedClass, own: bool) -> usize {
+    let limit = usize::from(narrowness::LIMIT);
+    (parsed.modifiers.len() * 2 + usize::from(own)) * limit + usize::from(narrowness::narrowness(parsed))
 }
 
 pub fn resolve_style_with_warnings(
@@ -391,7 +396,13 @@ pub fn resolve_style_with_warnings(
     let class_string = crate::compose::expand_compose_classes(&crate::groups::expand_variant_groups(class_string), theme);
     let mut style = StyleBuilder::default();
 
+    let mut own = !class_string.split_whitespace().any(|token| token == crate::compose::OWN_CLASSES);
+
     for raw_token in class_string.split_whitespace() {
+        if raw_token == crate::compose::OWN_CLASSES {
+            own = true;
+            continue;
+        }
         // A mode-aware color name (`bg-surface`, with `surface` a `{ light, dark }` color) becomes
         // the hex for `color_scheme` (see `substitute_mode_aware_color_token`). Other classes pass
         // through.
@@ -406,7 +417,7 @@ pub fn resolve_style_with_warnings(
 
         match decls {
             Some(decls) => {
-                let specificity = token_specificity(&parsed);
+                let specificity = token_specificity(&parsed, own);
                 for decl in &decls {
                     style.add(decl, specificity);
                 }
@@ -646,6 +657,31 @@ mod tests {
             assert_eq!(dark.get("backgroundColor").unwrap(), "#000000", "dark, `{order}`");
             let light = resolve_style(order, &t, "light", false, W);
             assert_eq!(light.get("backgroundColor").unwrap(), "#ffffff", "light, `{order}`");
+        }
+    }
+
+    #[test]
+    fn the_narrower_class_wins_in_either_order() {
+        for (wide, narrow, key, expected) in [
+            ("px-4", "pl-8", "paddingLeft", 32.0),
+            ("size-4", "w-8", "width", 32.0),
+            ("inset-x-4", "left-8", "left", 32.0),
+            ("rounded-t-[4px]", "rounded-tl-[9px]", "borderTopLeftRadius", 9.0),
+            ("border-x-2", "border-l-4", "borderLeftWidth", 4.0),
+        ] {
+            for written in [format!("{wide} {narrow}"), format!("{narrow} {wide}")] {
+                assert_eq!(resolve_style(&written, &theme(), "light", false, W).get(key).unwrap().as_f64(), Some(expected), "{written}");
+            }
+        }
+        // more variants still win, narrow or not
+        let pressed = resolve_style("active:size-4 w-8", &theme(), "light", true, W);
+        assert_eq!(pressed.get("width").unwrap().as_f64(), Some(16.0));
+        // and so do the element's own classes over a compose name's
+        let mut t = theme();
+        t.compose.insert("btn".to_string(), "w-4 pl-4".to_string());
+        for written in ["btn size-8 px-8", "px-8 size-8 btn"] {
+            let style = resolve_style(written, &t, "light", false, W);
+            assert_eq!((style.get("width").unwrap().as_f64(), style.get("paddingLeft").unwrap().as_f64()), (Some(32.0), Some(32.0)), "{written}");
         }
     }
 

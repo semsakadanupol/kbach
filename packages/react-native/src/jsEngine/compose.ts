@@ -6,11 +6,14 @@
  * A name (`btn`, `md:btn`, `btn!`) stands for its classes, with its variants and `!` applied to
  * each. A value can use groups and other names (at most `MAX_DEPTH` deep; a name that refers back
  * to itself stays as written). The names' classes go first and the element's own after, so the
- * element's own win a tie, as on the web.
+ * element's own win a tie, as on the web; `OWN_CLASSES` marks where those start.
  */
 import { expandVariantGroups } from './groups';
 
 const MAX_DEPTH = 8;
+
+/** Not a class: the element's own classes start here. They win over a name's even when those are narrower. */
+export const OWN_CLASSES = '_kbown';
 
 /** `token` split at its last `:` outside `[…]` and `(…)`: [variants with the colon, the rest]. */
 function splitVariants(token: string): [string, string] {
@@ -84,5 +87,6 @@ export function expandComposeClasses(classString: string, compose: Record<string
     if (classes) composed.push(...classes);
     else own.push(token);
   }
-  return composed.length === 0 ? classString : [...composed, ...own].join(' ');
+  if (composed.length === 0) return classString;
+  return [...composed, ...(own.length ? [OWN_CLASSES, ...own] : [])].join(' ');
 }

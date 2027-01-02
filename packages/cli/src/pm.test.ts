@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { detectPackageManager, installCommand, runScriptCommand } from './pm';
+import { detectPackageManager, installCommand, packageSpec, runScriptCommand } from './pm';
 
 describe('detectPackageManager', () => {
   let dir: string;
@@ -43,6 +43,14 @@ describe('detectPackageManager', () => {
     mkdirSync(nested, { recursive: true });
     writeFileSync(join(nested, 'pnpm-lock.yaml'), '');
     expect(detectPackageManager(nested)).toBe('pnpm');
+  });
+});
+
+describe('which version is installed', () => {
+  it("adds a beta CLI's tag to Kbach's packages only, and none for a stable one", () => {
+    expect(packageSpec('kbach-react', '0.0.1-beta.3')).toBe('kbach-react@beta');
+    expect(packageSpec('babel-preset-expo', '0.0.1-beta.3')).toBe('babel-preset-expo');
+    expect(packageSpec('kbach-react', '0.0.1')).toBe('kbach-react');
   });
 });
 
